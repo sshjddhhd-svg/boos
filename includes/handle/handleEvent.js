@@ -94,7 +94,7 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
                 return (...values) => {
                   const lang = (cmd.languages[global.config.language]) || {};
                   let text = lang[values[0]] || "";
-                  for (let i = values.length; i > 0; i--) {
+                  for (let i = values.length - 1; i > 0; i--) {
                     text = text.replace(new RegExp("%" + i, "g"), values[i]);
                   }
                   return text;

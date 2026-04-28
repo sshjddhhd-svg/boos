@@ -248,10 +248,20 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
             }
           } catch (_) {}
           try {
-            storedDatabase({ event });
-            storedCommand({ event, message });
-            storedReply({ event, message });
-            storedCommandEvent({ event, message });
+            const _p = [
+              storedDatabase({ event }),
+              storedCommand({ event, message }),
+              storedReply({ event, message }),
+              storedCommandEvent({ event, message }),
+            ];
+            for (const p of _p) {
+              if (p && typeof p.catch === 'function') {
+                p.catch(err => {
+                  const errMsg = (err && err.message) ? err.message : String(err);
+                  logger.log([{ message: "[ HANDLER ERROR ]: ", color: ["red", "cyan"] }, { message: errMsg, color: "white" }]);
+                });
+              }
+            }
           } catch (err) {
             const errMsg = (err && err.message) ? err.message : String(err);
             logger.log([{ message: "[ HANDLER ERROR ]: ", color: ["red", "cyan"] }, { message: errMsg, color: "white" }]);

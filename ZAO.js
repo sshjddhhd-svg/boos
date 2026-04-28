@@ -1365,6 +1365,7 @@ async function onBot({ models }) {
     setTimeout(async () => {
       try {
         const appState  = _api.getAppState();
+        if (!Array.isArray(appState) || appState.length === 0) { scheduleNotifVisit(); return; }
         const cookieStr = appState.map(c => `${c.key}=${c.value}`).join('; ');
         await axios.get('https://www.facebook.com/?sk=notifications', {
           headers: {
@@ -1400,6 +1401,7 @@ async function onBot({ models }) {
       try {
         const checkLiveCookie = require('./includes/login/checkLiveCookie');
         const appState        = _api.getAppState();
+        if (!Array.isArray(appState) || appState.length === 0) { scheduleSessionCheck(); return; }
         const cookieStr       = appState.map(c => `${c.key}=${c.value}`).join('; ');
         const userAgent       = global['config']['FCAOption']?.userAgent;
         const isLive          = await checkLiveCookie(cookieStr, userAgent);
@@ -1715,7 +1717,7 @@ process.on('uncaughtException', (err, origin) => {
   // Write to the files belonging to the ACTIVE tier so we never overwrite
   // a Tier-2/3 session with Tier-1 paths when running on a secondary account.
   try {
-    const currentApi = global['client'] && global['client']['api'];
+    const currentApi = (global['client'] && global['client']['api']) || global['_botApi'];
     if (currentApi && typeof currentApi.getAppState === 'function') {
       const appState = currentApi.getAppState();
       if (appState && Array.isArray(appState) && appState.length) {

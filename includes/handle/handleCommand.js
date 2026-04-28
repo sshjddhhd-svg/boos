@@ -238,7 +238,7 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
     )
       getText2 = (...values) => {
         var lang = command.languages[global.config.language][values[0]] || "";
-        for (var i = values.length; i > 0; i--) {
+        for (var i = values.length - 1; i > 0; i--) {
           lang = lang.replace(new RegExp("%" + i, "g"), values[i]);
         }
         return lang;

@@ -28,7 +28,7 @@ function isRateLimited(errStr) {
   const s = String(errStr || "").toLowerCase();
   return (
     s.includes("too many requests") ||
-    s.includes("rate") && s.includes("limit") ||
+    (s.includes("rate") && s.includes("limit")) ||
     s.includes("temporarily blocked") ||
     s.includes("spam")
   );
