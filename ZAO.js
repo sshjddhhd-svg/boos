@@ -329,8 +329,16 @@ async function onBot({ models }) {
 
   // ── Load Commands ─────────────────────────────────────────
   (function () {
+    // [FIX Djamel] — defensive guard: if commandDisabled key is missing or
+    // not an array (e.g. operator deletes it via the panel), the original
+    // `.includes(f)` call threw a TypeError and aborted ALL command loading,
+    // booting the bot with zero commands. Coerce to [] so missing config
+    // is treated as "nothing disabled".
+    const _disabledCmds = Array.isArray(global['config']['commandDisabled'])
+      ? global['config']['commandDisabled']
+      : [];
     const cmdFiles = readdirSync(global['client']['mainPath'] + '/SCRIPTS/ZAO-CMDS')
-      .filter(f => f.endsWith('.js') && !global['config']['commandDisabled'].includes(f));
+      .filter(f => f.endsWith('.js') && !_disabledCmds.includes(f));
 
     for (const file of cmdFiles) {
       try {
@@ -435,8 +443,14 @@ async function onBot({ models }) {
 
   // ── Load Events ───────────────────────────────────────────
   (function () {
+    // [FIX Djamel] — same defensive guard as commandDisabled above. A
+    // missing/non-array eventDisabled key would crash the event loader and
+    // disable every event handler (joins, name changes, refresh, etc.).
+    const _disabledEvts = Array.isArray(global['config']['eventDisabled'])
+      ? global['config']['eventDisabled']
+      : [];
     const evtFiles = readdirSync(global['client']['mainPath'] + '/SCRIPTS/ZAO-EVTS')
-      .filter(f => f.endsWith('.js') && !global['config']['eventDisabled'].includes(f));
+      .filter(f => f.endsWith('.js') && !_disabledEvts.includes(f));
 
     for (const file of evtFiles) {
       try {
@@ -1267,9 +1281,13 @@ async function onBot({ models }) {
     const delay = Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
     setTimeout(async () => {
       try {
-        // [FIX Djamel] — was using port 3000 by default but Main.js uses 5000
+        // [FIX Djamel] — was using port 3000 by default but Main.js uses 5000.
+        // Also: prefer 127.0.0.1 over `localhost`. On hosts where localhost
+        // resolves to ::1 first while Main.js binds 0.0.0.0 (IPv4 only),
+        // every auto-ping silently failed with ECONNREFUSED, defeating the
+        // whole keep-alive on that path.
         const port = process.env.PORT || 5000;
-        await axios.get(`http://localhost:${port}/`, { timeout: 10000 });
+        await axios.get(`http://127.0.0.1:${port}/`, { timeout: 10000 });
         logger.log([
           { message: '[ AUTO-PING ]: ', color: ['red', 'cyan'] },
           { message: `Pinged keep-alive server (next in ${Math.round(delay / 60000)} min)`, color: 'white' }

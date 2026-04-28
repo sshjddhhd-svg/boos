@@ -41,6 +41,14 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
     if (!body || !body.trim()) return;
 
     const isDM = senderID === threadID;
+
+    // ── [FIX Djamel] — Honour `allowInbox: false` for ALL DM commands.
+    // The original ban-check block below only fired the early-return path
+    // when the sender or thread was *also* on the ban list, so a normal
+    // user DMing the bot when allowInbox=false still ran every command.
+    // handleEvent.js and handleCommandEvent.js already drop DM events here;
+    // commands must too. Admins bypass so the operator can always reach the bot.
+    if (allowInbox === false && isDM && !ADMINBOT.includes(senderID)) return;
     const threadSetting = threadData.get(threadID) || {};
     const activePrefix = threadSetting.hasOwnProperty("PREFIX")
       ? threadSetting.PREFIX
@@ -196,6 +204,10 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
     if (ADMINBOT.includes(senderID.toString())) permssion = 2;
     else if (!ADMINBOT.includes(senderID) && find) permssion = 1;
     if (command.config.hasPermssion > permssion)
+      // [FIX Djamel] — original passed `event.messageID` in the callback slot,
+      // so the reply-context was silently lost (and on stricter FCAs throws
+      // because it tries to invoke a string as a function). Pass `undefined`
+      // for the callback and `event.messageID` as the replyToMessageID arg.
       return api.sendMessage(
         global.getText(
           "handleCommand",
@@ -203,6 +215,7 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
           command.config.name
         ),
         event.threadID,
+        undefined,
         event.messageID
       );
     // ── [FIX] use destructured `cooldowns` (line 26) — `client` is undefined here ──
