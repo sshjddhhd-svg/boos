@@ -728,44 +728,44 @@ async function onBot({ models }) {
   //  Internal Panel API Server — port 3001 (localhost only)
   // ══════════════════════════════════════════════════════════
   // ── Motor state persistence helpers ──────────────────────────
-  const _motorFile = require('path').join(process.cwd(), 'data', 'motor-state.json');
-  function _saveMotorState() {
-    try {
-      require('fs-extra').ensureDirSync(require('path').dirname(_motorFile));
-      const out = {};
-      for (const [tid, d] of Object.entries(global['motorData'] || {})) {
-        out[tid] = { status: d.status, message: d.message, time: d.time };
-      }
-      atomicWriteFileSync(_motorFile, JSON.stringify(out, null, 2), 'utf8');
-    } catch (_) {}
-  }
-  // Expose _saveMotorState globally so the uncaughtException handler can call it
-  global['_saveMotorState'] = _saveMotorState;
+  // Delegates to includes/motorPersist so chat command (engine.js /
+  // motor2.js), panel REST endpoints, and graceful shutdown all share
+  // the SAME serialization shape. Old inline saves stripped
+  // randomTime/randomRange — random-interval mode came back as fixed
+  // after a restart. motorPersist preserves them.
+  const _motorPersist = require('./includes/motorPersist');
+  function _saveMotorState()  { try { _motorPersist.motor1.persistAll(global['motorData']  || {}); } catch (_) {} }
+  function _saveMotor2State() { try { _motorPersist.motor2.persistAll(global['motorData2'] || {}); } catch (_) {} }
+  global['_saveMotorState']  = _saveMotorState;
+  global['_saveMotor2State'] = _saveMotor2State;
 
-  // Restore persisted motor state and restart active intervals
+  // Restore persisted motor1 state and restart active intervals.
+  // (motor2 is restored by SCRIPTS/ZAO-CMDS/motor2.js's onLoad. engine.js
+  //  does the same for motor1 when it loads, but we also restart loops
+  //  here in case engine.js is hot-reloaded after the bot is already
+  //  connected — scheduleMotorLoop dedup guarantees one live loop per
+  //  thread either way.)
   try {
-    require('fs-extra').ensureDirSync(require('path').dirname(_motorFile));
-    if (require('fs').existsSync(_motorFile)) {
-      const _saved = JSON.parse(require('fs').readFileSync(_motorFile, 'utf8'));
-      global['motorData'] = global['motorData'] || {};
-      for (const [tid, d] of Object.entries(_saved)) {
-        global['motorData'][tid] = { status: d.status || false, message: d.message || null, time: d.time || null, interval: null };
-        if (d.status && d.message && d.time && d.time >= 5000) {
-          const _tid = tid;
-          try {
-            const { scheduleMotorLoop } = require('./includes/motorSafeSend');
-            scheduleMotorLoop({
-              api: _api,
-              threadID: _tid,
-              getData: () => global['motorData'][_tid],
-              onDisable: () => {
-                try { _saveMotorState(); } catch (_) {}
-              }
-            });
-            logger.log([{ message: '[ MOTOR ]: ', color: ['red', 'cyan'] }, { message: `Restored motor for ${_tid} (every ~${Math.round(d.time / 1000)}s with jitter/backoff)`, color: 'white' }]);
-          } catch (_e2) {
-            logger.log([{ message: '[ MOTOR ]: ', color: ['red', 'cyan'] }, { message: `Failed to restore motor for ${_tid}: ${_e2.message || _e2}`, color: 'yellow' }]);
-          }
+    const _saved = _motorPersist.motor1.loadAll();
+    global['motorData'] = global['motorData'] || {};
+    for (const [tid, d] of Object.entries(_saved)) {
+      global['motorData'][tid] = { ...d, interval: null };
+      if (d.status && d.message && d.time && d.time >= 5000) {
+        const _tid = tid;
+        try {
+          const { scheduleMotorLoop } = require('./includes/motorSafeSend');
+          scheduleMotorLoop({
+            api: _api,
+            threadID: _tid,
+            getData: () => global['motorData'][_tid],
+            onDisable: () => { try { _saveMotorState(); } catch (_) {} }
+          });
+          const _every = d.randomTime
+            ? `random ${(d.randomRange?.min || 12000) / 1000}-${(d.randomRange?.max || 50000) / 1000}s`
+            : `~${Math.round(d.time / 1000)}s`;
+          logger.log([{ message: '[ MOTOR ]: ', color: ['red', 'cyan'] }, { message: `Restored motor for ${_tid} (every ${_every} with jitter/backoff)`, color: 'white' }]);
+        } catch (_e2) {
+          logger.log([{ message: '[ MOTOR ]: ', color: ['red', 'cyan'] }, { message: `Failed to restore motor for ${_tid}: ${_e2.message || _e2}`, color: 'yellow' }]);
         }
       }
     }
@@ -982,19 +982,6 @@ async function onBot({ models }) {
           global['lastActivity'] = global['lastActivity'] || {};
           if (!global['motorData2'][tid]) global['motorData2'][tid] = { status: false, message: null, time: null, interval: null };
           const d = global['motorData2'][tid];
-          // Motor2 state is also managed by motor2.js command — sync save via its file
-          const _m2File = require('path').join(process.cwd(), 'data', 'motor2-state.json');
-          function _saveMotor2State() {
-            try {
-              const _panelFsX = require('fs-extra');
-              _panelFsX.ensureDirSync(require('path').dirname(_m2File));
-              const _out = {};
-              for (const [_tid, _d] of Object.entries(global['motorData2'] || {})) {
-                _out[_tid] = { status: _d.status, message: _d.message, time: _d.time };
-              }
-              atomicWriteFileSync(_m2File, JSON.stringify(_out, null, 2), 'utf8');
-            } catch (_) {}
-          }
           if (action === 'set-message') { d.message = message; _saveMotor2State(); return _json(res, { ok: true }); }
           if (action === 'set-time')    { d.time = parseInt(time); _saveMotor2State(); return _json(res, { ok: true }); }
           if (action === 'activate') {
@@ -1517,28 +1504,14 @@ async function onBot({ models }) {
         { message: `Could not save cookies: ${e.message}`, color: 'white' }
       ]);
     }
-    // Save motor1 state
-    try { _saveMotorState(); } catch (_) {}
-    // Save motor2 state
-    try {
-      const _m2File = require('path').join(process.cwd(), 'data', 'motor2-state.json');
-      require('fs-extra').ensureDirSync(require('path').dirname(_m2File));
-      const _m2Out = {};
-      for (const [_tid, _d] of Object.entries(global['motorData2'] || {})) {
-        _m2Out[_tid] = { status: _d.status, message: _d.message, time: _d.time };
-      }
-      atomicWriteFileSync(_m2File, JSON.stringify(_m2Out, null, 2), 'utf8');
-    } catch (_) {}
-    // Save nm locks
-    try {
-      const _nmFile = require('path').join(process.cwd(), 'data', 'nm-locks.json');
-      require('fs-extra').ensureDirSync(require('path').dirname(_nmFile));
-      const _nmOut = {};
-      if (global.nameLocks) {
-        for (const [k, v] of global.nameLocks.entries()) _nmOut[k] = v;
-      }
-      atomicWriteFileSync(_nmFile, JSON.stringify(_nmOut, null, 2), 'utf8');
-    } catch (_) {}
+    // Save motor1 + motor2 state via the shared persistor (preserves
+    // randomTime/randomRange — old inline saves dropped them).
+    try { _saveMotorState();  } catch (_) {}
+    try { _saveMotor2State(); } catch (_) {}
+    // Flush nm locks. setLock/clearLock already persisted synchronously,
+    // but flush() guarantees any in-flight debounced write is on disk
+    // before exit.
+    try { require('./includes/nameLocks').flush(); } catch (_) {}
     // Save nicknames state
     try {
       const _nickFile = require('path').join(process.cwd(), 'data', 'nicknames-state.json');

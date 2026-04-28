@@ -1,64 +1,99 @@
+"use strict";
+
+const { motor1 } = require("../../includes/motorPersist");
+
 module.exports.config = {
   name: "محرك",
-  version: "1.0.0",
+  version: "2.0.0",
   hasPermssion: 2,
   credits: "SAIN",
-  description: "إرسال رسالة تلقائية كل فترة زمنية محددة",
+  description: "إرسال رسالة تلقائية كل فترة زمنية محددة — يبقى بعد إعادة التشغيل",
   commandCategory: "إدارة البوت",
-  usages: "تفعيل | ايقاف | رسالة [نص] | وقت [مثال: 30s أو 0.5m]",
+  usages: "تفعيل | ايقاف | رسالة [نص] | وقت [30s | 0.5m | r] | حالة",
   cooldowns: 0
 };
 
-module.exports.languages = {
-  "vi": {},
-  "en": {}
-};
+module.exports.languages = { vi: {}, en: {} };
 
-module.exports.onLoad = () => {
+function _ensureRow(threadID) {
   global.motorData = global.motorData || {};
+  if (!global.motorData[threadID]) {
+    global.motorData[threadID] = {
+      status: false, message: null, time: null,
+      randomTime: false, randomRange: null, interval: null
+    };
+  }
+  return global.motorData[threadID];
+}
+
+function _save() {
+  // Snapshot current memory → disk; flushes synchronously so a restart
+  // milliseconds after a command still sees the change.
+  motor1.persistAll(global.motorData || {});
+}
+
+function _startLoop(api, threadID) {
+  const d = global.motorData[threadID];
+  if (!d || !d.status || !d.message || !d.time) return;
+  try { clearInterval(d.interval); } catch (_) {}
+  try { clearTimeout(d.interval);  } catch (_) {}
+  d.interval = null;
+
+  try {
+    const { scheduleMotorLoop } = require("../../includes/motorSafeSend");
+    scheduleMotorLoop({
+      api,
+      threadID,
+      getData: () => global.motorData[threadID],
+      onDisable: () => { try { _save(); } catch (_) {} }
+    });
+  } catch (_) {}
+}
+
+module.exports.onLoad = function ({ api }) {
+  global.motorData = global.motorData || {};
+
+  // Restore persisted rows (preserves randomTime/randomRange too — the
+  // old _saveMotorState in ZAO.js only stored status/message/time, so
+  // a random-interval motor could come back as a fixed-interval one
+  // after a restart. motorPersist fixes that.)
+  const saved = motor1.loadAll();
+  for (const [tid, d] of Object.entries(saved)) {
+    global.motorData[tid] = { ...d, interval: null };
+    if (d.status && d.message && d.time) _startLoop(api, tid);
+  }
 };
 
 module.exports.run = async function ({ api, event, args, permssion }) {
   const { threadID, messageID } = event;
-
-  if (permssion < 2) return api.sendMessage("⛔ هذا الأمر خاص بأدمن البوت فقط.", threadID, messageID);
-  if (!args[0]) return api.sendMessage(
-    "📌 الاستخدام:\nمحرك تفعيل\nمحرك ايقاف\nمحرك رسالة [النص]\nمحرك وقت [مثال: 30s أو 0.5m]",
-    threadID, messageID
-  );
-
-  if (!global.motorData[threadID]) {
-    global.motorData[threadID] = {
-      status: false,
-      message: null,
-      time: null,
-      interval: null
-    };
+  if (permssion < 2) {
+    return api.sendMessage("⛔ هذا الأمر خاص بأدمن البوت فقط.", threadID, messageID);
+  }
+  if (!args[0]) {
+    return api.sendMessage(
+      "📌 الاستخدام:\nمحرك تفعيل\nمحرك ايقاف\nمحرك رسالة [النص]\nمحرك وقت [30s أو 0.5m]\n🎲 محرك وقت r — عشوائي بين 12s و 50s\nمحرك حالة",
+      threadID, messageID
+    );
   }
 
-  const data = global.motorData[threadID];
+  const data = _ensureRow(threadID);
 
-  // ── رسالة المحرك ──
   if (args[0] === "رسالة") {
+    // Use raw body slice so multi-word/Arabic messages keep spacing.
     const body = event.body || "";
-    const subCmd = "رسالة";
-    const subCmdIdx = body.indexOf(subCmd);
-    let msg;
-    if (subCmdIdx !== -1) {
-      msg = body.slice(subCmdIdx + subCmd.length).replace(/^ /, "");
-    } else {
-      msg = args.slice(1).join(" ");
-    }
-    if (!msg) return api.sendMessage("⚠️ اكتب الرسالة بعد الأمر.\nمثال: محرك رسالة اهلا", threadID, messageID);
+    const idx  = body.indexOf("رسالة");
+    const msg  = (idx !== -1 ? body.slice(idx + "رسالة".length) : args.slice(1).join(" "))
+      .replace(/^ /, "");
+    if (!msg.trim()) return api.sendMessage("⚠️ اكتب الرسالة بعد الأمر.", threadID, messageID);
     data.message = msg;
-    return api.sendMessage(`✅ تم حفظ رسالة المحرك:\n"${msg}"`, threadID, messageID);
+    _save();
+    return api.sendMessage(`✅ تم حفظ رسالة المحرك:\n"${msg}"\n💾 سيبقى بعد إعادة التشغيل.`, threadID, messageID);
   }
 
-  // ── وقت المحرك ──
-  else if (args[0] === "وقت") {
+  if (args[0] === "وقت") {
     const input = args[1];
     if (!input) return api.sendMessage(
-      "⚠️ حدد الوقت.\nمثال: محرك وقت 30s أو محرك وقت 0.5m\n🎲 محرك وقت r — وقت عشوائي بين 12s و 50s",
+      "⚠️ حدد الوقت.\nمثال: محرك وقت 30s أو 0.5m\n🎲 محرك وقت r — عشوائي بين 12s و 50s",
       threadID, messageID
     );
 
@@ -66,51 +101,38 @@ module.exports.run = async function ({ api, event, args, permssion }) {
       data.randomTime  = true;
       data.randomRange = { min: 12000, max: 50000 };
       data.time        = 31000;
-      return api.sendMessage("🎲 تم تفعيل الوقت العشوائي للمحرك\nكل رسالة سترسل بفاصل عشوائي بين 12s و 50s", threadID, messageID);
+      _save();
+      return api.sendMessage("🎲 تم تفعيل الوقت العشوائي.\nكل رسالة بفاصل عشوائي بين 12s و 50s\n💾 يُحفظ بعد إعادة التشغيل.", threadID, messageID);
     }
 
     let ms = 0;
-    if (input.endsWith("s")) ms = parseFloat(input) * 1000;
+    if (input.endsWith("s"))      ms = parseFloat(input) * 1000;
     else if (input.endsWith("m")) ms = parseFloat(input) * 60 * 1000;
-    else return api.sendMessage("⚠️ صيغة الوقت غير صحيحة.\nاستخدم s للثواني أو m للدقائق.\nمثال: 30s أو 0.5m\n🎲 أو r للعشوائي", threadID, messageID);
-
-    if (ms < 5000) return api.sendMessage("⚠️ الحد الأدنى للوقت هو 5 ثواني.", threadID, messageID);
+    else return api.sendMessage("⚠️ صيغة الوقت غير صحيحة.\nاستخدم s للثواني أو m للدقائق.\n🎲 أو r للعشوائي.", threadID, messageID);
+    if (ms < 5000) return api.sendMessage("⚠️ الحد الأدنى 5 ثواني.", threadID, messageID);
 
     data.time        = ms;
     data.randomTime  = false;
     data.randomRange = null;
-    return api.sendMessage(`✅ تم حفظ وقت المحرك: ${input}`, threadID, messageID);
+    _save();
+    return api.sendMessage(`✅ تم حفظ الوقت: ${input}\n💾 يُحفظ بعد إعادة التشغيل.`, threadID, messageID);
   }
 
-  // ── تفعيل المحرك ──
-  else if (args[0] === "تفعيل") {
+  if (args[0] === "تفعيل") {
     if (data.status === true) return api.sendMessage("⚠️ المحرك مفعل مسبقاً.", threadID, messageID);
-    if (!data.message) return api.sendMessage("⚠️ لم تحدد رسالة المحرك بعد.\nاستخدم: محرك رسالة [النص]", threadID, messageID);
-    if (!data.time) return api.sendMessage("⚠️ لم تحدد وقت المحرك بعد.\nاستخدم: محرك وقت [مثال: 30s]", threadID, messageID);
-
+    if (!data.message)        return api.sendMessage("⚠️ لم تحدد الرسالة. استخدم: محرك رسالة [النص]", threadID, messageID);
+    if (!data.time)           return api.sendMessage("⚠️ لم تحدد الوقت. استخدم: محرك وقت [30s]", threadID, messageID);
     data.status = true;
-    try {
-      const { scheduleMotorLoop } = require("../../includes/motorSafeSend");
-      if (data.interval) {
-        try { clearInterval(data.interval); } catch (_) {}
-        try { clearTimeout(data.interval); } catch (_) {}
-        data.interval = null;
-      }
-      scheduleMotorLoop({
-        api,
-        threadID,
-        getData: () => global.motorData[threadID],
-        onDisable: () => {}
-      });
-    } catch (_) {}
-
-    return api.sendMessage(`✅ تم تفعيل المحرك.\n📝 الرسالة: "${data.message}"\n⏱ كل: ${data.time / 1000}s`, threadID, messageID);
+    _startLoop(api, threadID);
+    _save();
+    const tStr = data.randomTime
+      ? `🎲 عشوائي ${(data.randomRange?.min || 12000)/1000}s - ${(data.randomRange?.max || 50000)/1000}s`
+      : `${data.time/1000}s`;
+    return api.sendMessage(`✅ تم تفعيل المحرك.\n📝 الرسالة: "${data.message}"\n⏱ كل: ${tStr}\n💾 يبقى بعد إعادة التشغيل.`, threadID, messageID);
   }
 
-  // ── ايقاف المحرك ──
-  else if (args[0] === "ايقاف") {
+  if (args[0] === "ايقاف") {
     if (data.status === false) return api.sendMessage("⚠️ المحرك غير مفعل أصلاً.", threadID, messageID);
-
     // Mark stopped FIRST so any in-flight tick aborts before re-scheduling.
     data.status = false;
     try {
@@ -118,15 +140,27 @@ module.exports.run = async function ({ api, event, args, permssion }) {
       stopMotorLoop(threadID);
     } catch (_) {}
     try { clearInterval(data.interval); } catch (_) {}
-    try { clearTimeout(data.interval); } catch (_) {}
+    try { clearTimeout(data.interval);  } catch (_) {}
     data.interval = null;
-    return api.sendMessage("🔴 تم إيقاف المحرك.", threadID, messageID);
+    _save();   // Persists status:false → no zombie revival on restart.
+    return api.sendMessage("🔴 تم إيقاف المحرك.\nسيبقى موقوفاً حتى بعد إعادة التشغيل.", threadID, messageID);
   }
 
-  else {
+  if (args[0] === "حالة") {
+    const tStr = data.randomTime
+      ? `🎲 عشوائي ${(data.randomRange?.min || 12000)/1000}s - ${(data.randomRange?.max || 50000)/1000}s`
+      : (data.time ? data.time/1000 + "s" : "غير محدد");
     return api.sendMessage(
-      "📌 الاستخدام:\nمحرك تفعيل\nمحرك ايقاف\nمحرك رسالة [النص]\nمحرك وقت [مثال: 30s أو 0.5m]",
+      `📊 حالة المحرك (هذه المجموعة)\n\n` +
+      `الحالة  : ${data.status ? "✅ مفعّل" : "🔴 موقوف"}\n` +
+      `الرسالة : ${data.message || "غير محددة"}\n` +
+      `الوقت   : ${tStr}`,
       threadID, messageID
     );
   }
+
+  return api.sendMessage(
+    "📌 الاستخدام:\nمحرك تفعيل\nمحرك ايقاف\nمحرك رسالة [النص]\nمحرك وقت [30s | 0.5m | r]\nمحرك حالة",
+    threadID, messageID
+  );
 };
