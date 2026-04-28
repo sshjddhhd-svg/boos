@@ -2,6 +2,7 @@
 
 const fs   = require("fs-extra");
 const path = require("path");
+const { atomicWriteJsonSync } = require("../utils/atomicWrite");
 
 const LOCKS_FILE = path.join(__dirname, "..", "data", "nm-locks.json");
 
@@ -24,7 +25,7 @@ function saveLocks(locksMap) {
     fs.ensureDirSync(path.dirname(LOCKS_FILE));
     const obj = {};
     for (const [k, v] of locksMap.entries()) obj[k] = v;
-    fs.writeFileSync(LOCKS_FILE, JSON.stringify(obj, null, 2), "utf8");
+    atomicWriteJsonSync(LOCKS_FILE, obj);
   } catch (_) {}
 }
 

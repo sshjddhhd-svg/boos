@@ -77,7 +77,8 @@ module.exports = function ({ Users, Threads, Currencies }) {
           }
           logger(global.getText('handleCreateDatabase', 'newThread', threadID), '[ DATABASE ]');
         } catch (err) {
-          allThreadID.splice(allThreadID.indexOf(threadID), 1);
+          const _idx = allThreadID.indexOf(threadID);
+          if (_idx !== -1) allThreadID.splice(_idx, 1);
           threadRequestCooldown.delete(threadID);
           console.log('[DB] خطأ في جلب معلومات المجموعة:', err.message || err);
         } finally {

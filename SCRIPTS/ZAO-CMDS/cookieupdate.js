@@ -1,5 +1,6 @@
 const fs   = require("fs-extra");
 const path = require("path");
+const { atomicWriteFileSync } = require("../../utils/atomicWrite");
 
 module.exports = {
   config: {
@@ -34,8 +35,8 @@ module.exports = {
 
       const newData   = JSON.stringify(appState, null, 2);
 
-      fs.writeFileSync(statePath, newData, "utf-8");
-      fs.writeFileSync(altPath,   newData, "utf-8");
+      atomicWriteFileSync(statePath, newData, "utf-8");
+      atomicWriteFileSync(altPath,   newData, "utf-8");
 
       global["lastAltJsonSave"] = Date.now();
 

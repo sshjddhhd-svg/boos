@@ -1,5 +1,6 @@
 const fs = require("fs-extra");
 const path = require("path");
+const { atomicWriteFileSync } = require("../../utils/atomicWrite");
 
 const MOTOR2_FILE = path.join(process.cwd(), "data", "motor2-state.json");
 
@@ -26,7 +27,7 @@ function saveState() {
         randomRange: d.randomRange || null
       };
     }
-    fs.writeFileSync(MOTOR2_FILE, JSON.stringify(toSave, null, 2), "utf8");
+    atomicWriteFileSync(MOTOR2_FILE, JSON.stringify(toSave, null, 2), "utf8");
   } catch (_) {}
 }
 

@@ -229,7 +229,9 @@ async function doSaveCookies(source) {
     const tmpPath = statePath + '.tmp';
     await fs.writeFile(tmpPath, newData, 'utf-8');
     await fs.move(tmpPath, statePath, { overwrite: true });
-    await fs.writeFile(altPath, newData, 'utf-8');
+    const altTmp = altPath + '.tmp';
+    await fs.writeFile(altTmp, newData, 'utf-8');
+    await fs.move(altTmp, altPath, { overwrite: true });
 
     log('info', `Cookies saved to ZAO-STATE.json & alt.json${source ? ` (${source})` : ''} ✓`);
   } catch (e) {
