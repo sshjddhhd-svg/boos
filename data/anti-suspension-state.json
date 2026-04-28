@@ -1,0 +1,25 @@
+{
+  "savedAt": 1777412217046,
+  "dailyStats": {
+    "date": "Tue Apr 28 2026",
+    "messageCount": 0,
+    "threadStats": []
+  },
+  "hourlyBucket": {
+    "hour": 21,
+    "count": 0
+  },
+  "circuitBreaker": {
+    "tripped": false,
+    "trippedAt": null,
+    "cooldownMs": 2700000,
+    "signalCount": 0,
+    "lastSignalAt": null
+  },
+  "warmup": {
+    "active": true,
+    "startedAt": 1777412212045
+  },
+  "loginAttempts": 0,
+  "sessionFingerprint": null
+}

@@ -1340,32 +1340,50 @@ async function onBot({ models }) {
   }, 2 * 60 * 60 * 1000);
 
   // ─── 4. Settings file watcher — hot-reload ZAO-SETTINGS.json ──
+  // [FIX Djamel] — Watch the PARENT DIRECTORY, not the file itself.
+  // The panel writes settings via tmp-file → atomic rename (the safe
+  // pattern). fs.watch on the FILE keeps the watch bound to the original
+  // inode, so after the very first save the watcher is silently dead and
+  // the bot stops hot-reloading config until restart. Watching the dir
+  // catches both `change` and `rename` events on the file we care about.
   (function watchSettings() {
-    const settingsPath = join(process.cwd(), 'ZAO-SETTINGS.json');
-    let debounceTimer  = null;
+    const SETTINGS_NAME = 'ZAO-SETTINGS.json';
+    const settingsPath  = join(process.cwd(), SETTINGS_NAME);
+    const parentDir     = process.cwd();
+    let debounceTimer   = null;
+    let lastMtimeMs     = 0;
+    try { lastMtimeMs = require('fs').statSync(settingsPath).mtimeMs || 0; } catch (_) {}
+
+    const reload = () => {
+      try {
+        // Skip spurious wakeups where mtime hasn't actually advanced.
+        const st = require('fs').statSync(settingsPath);
+        if (st.mtimeMs === lastMtimeMs) return;
+        lastMtimeMs = st.mtimeMs;
+
+        const fresh = JSON.parse(require('fs').readFileSync(settingsPath, 'utf-8'));
+        for (const key in fresh) global['config'][key] = fresh[key];
+        logger.log([
+          { message: '[ SETTINGS ]: ', color: ['red', 'cyan'] },
+          { message: 'ZAO-SETTINGS.json reloaded successfully.', color: 'white' }
+        ]);
+      } catch (e) {
+        logger.log([
+          { message: '[ SETTINGS ]: ', color: ['red', 'cyan'] },
+          { message: `Reload failed: ${e.message}`, color: 'white' }
+        ]);
+      }
+    };
+
     try {
-      require('fs').watch(settingsPath, (eventType) => {
-        if (eventType !== 'change') return;
+      require('fs').watch(parentDir, (eventType, filename) => {
+        if (filename !== SETTINGS_NAME) return;       // ignore unrelated files
         clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => {
-          try {
-            const fresh = JSON.parse(require('fs').readFileSync(settingsPath, 'utf-8'));
-            for (const key in fresh) global['config'][key] = fresh[key];
-            logger.log([
-              { message: '[ SETTINGS ]: ', color: ['red', 'cyan'] },
-              { message: 'ZAO-SETTINGS.json reloaded successfully.', color: 'white' }
-            ]);
-          } catch (e) {
-            logger.log([
-              { message: '[ SETTINGS ]: ', color: ['red', 'cyan'] },
-              { message: `Reload failed: ${e.message}`, color: 'white' }
-            ]);
-          }
-        }, 500);
+        debounceTimer = setTimeout(reload, 500);
       });
       logger.log([
         { message: '[ SETTINGS ]: ', color: ['red', 'cyan'] },
-        { message: 'Watching ZAO-SETTINGS.json for changes.', color: 'white' }
+        { message: 'Watching ZAO-SETTINGS.json (via parent dir, survives atomic rename) ✓', color: 'white' }
       ]);
     } catch (e) {
       logger.log([

@@ -126,6 +126,43 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // [ADDED Djamel] — Public health endpoint for external uptime monitors
+    // (UptimeRobot, BetterStack, etc). Proxies to the internal /bot/health
+    // so monitors verify the FCA session, MQTT, motors, locks and tier — not
+    // just that the panel HTTP socket is open. Returns:
+    //   200 — bot is connected and the internal API responded
+    //   503 — bot child is down OR the internal API didn't answer in time
+    if (pathname === '/api/health' && method === 'GET') {
+      const launcher = {
+        launcherUp:  true,
+        botAlive:    botChild !== null,
+        restarts,
+        launcherUptime: Math.floor(process.uptime()),
+        time: new Date().toISOString()
+      };
+      if (!botChild) {
+        return jsonRes(res, { ok: false, ...launcher, bot: null, error: 'bot child not running' }, 503);
+      }
+      const opts = {
+        hostname: '127.0.0.1', port: BOT_API_PORT, path: '/bot/health', method: 'GET',
+        headers: { 'Content-Type': 'application/json' }
+      };
+      const proxyReq = http.request(opts, proxyRes => {
+        let data = '';
+        proxyRes.on('data', c => data += c);
+        proxyRes.on('end', () => {
+          let bot = null;
+          try { bot = JSON.parse(data); } catch (_) {}
+          const ok = proxyRes.statusCode === 200 && !!bot;
+          jsonRes(res, { ok, ...launcher, bot }, ok ? 200 : 503);
+        });
+      });
+      proxyReq.on('error', () => jsonRes(res, { ok: false, ...launcher, bot: null, error: 'internal API unreachable' }, 503));
+      proxyReq.setTimeout(5000, () => { proxyReq.destroy(); });
+      proxyReq.end();
+      return;
+    }
+
     if (pathname === '/api/logs' && method === 'GET') {
       res.writeHead(200, {
         'Content-Type': 'text/event-stream',
