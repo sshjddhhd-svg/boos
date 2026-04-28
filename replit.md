@@ -206,3 +206,39 @@ state:
   `ZAO-STATEX.json` or `ZAO-STATEV.json` was never restored from its
   sibling alt file, so a crash on Tier 2 or 3 would permanently nuke
   that tier on disk. Now iterates through all three tier pairs.
+
+## Security/Protection Audit — 2026-04-28 (continued)
+Round 2 fixes after re-audit of the protection stack:
+- **`motorSafeSend.js` `_activeLoops` set leak.** The loop bookkeeping set
+  was added to but never removed when `tick()` exited via `consecErrors`
+  early-return or via the `else` branch in the `finally` clause, so dead
+  thread IDs accumulated forever. Added `_cleanupHandle()` that drops the
+  ID from `_activeLoops` and is invoked from both code paths.
+- **`handleCreateDatabase.js` `threadRequestCooldown` Map leak.** Per-thread
+  cooldown timestamps were inserted but never pruned, so over weeks the
+  Map grew unbounded. Added `_ensureCooldownPruner()` that runs every
+  10 minutes (unref'd) and drops entries older than 5× the cooldown.
+- **`notiWhenListenError.js` token leakage in axios error logs.** A
+  failing Telegram or Discord webhook call could echo back the request
+  URL via `error.message`, exposing `bot<TOKEN>` and Discord webhook
+  IDs/tokens in plain text logs. Added `_redactSecrets()` that strips
+  both forms before logging, applied in both Telegram and Discord
+  catch branches.
+- **`mqttHealthCheck.js` `restartCount` increments without an actual
+  restart.** When `_restartListener` wasn't wired up yet, the watcher
+  still incremented `restartCount` and burned its `maxRestarts` quota,
+  silently disabling itself after `maxRestarts` boot cycles. Now early-
+  returns and rolls back the count when the function isn't available.
+- **`accountHealthMonitor.js` status-broadcast `setInterval` was never
+  tracked or cleared, and fired during relogin.** Stored the handle in
+  `_statusBroadcastTimer`, clear it in `_stop()`, unref'd it, and the
+  interval now skips the send while `global.isRelogining` is true and
+  uses the live `global._botApi` reference instead of the captured one.
+- **`autoLockGuard.js` stale unlock timer on manual lock.** `setLock(true)`
+  didn't cancel a pending `_unlockTimer`, leaving a wasted handle and a
+  potential race with future `_scheduleUnlock()` calls. Now cleared
+  unconditionally at the top of `setLock()`.
+- **`keepAlive.js` `getCookieStr` unguarded.** A throw from
+  `api.getAppState()` during a tier swap killed the keep-alive cycle
+  until next process restart. Wrapped in try/catch returning `null`
+  and added defensive checks on `appState` shape.

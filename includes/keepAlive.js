@@ -35,9 +35,21 @@ function getRandomMs(minMin, maxMin) {
 }
 
 function getCookieStr(api) {
-  const appState = api.getAppState();
-  if (!appState || !appState.length) return null;
-  return appState.map(c => `${c.key}=${c.value}`).join('; ');
+  // [FIX] During relogin / tier-switch the api object can throw from
+  // getAppState() (internal state torn down). A throw here used to crash
+  // the keep-alive cycle and leave the bot un-pinged until the next
+  // restart. Defensive guard returns null and lets the caller no-op.
+  try {
+    if (!api || typeof api.getAppState !== 'function') return null;
+    const appState = api.getAppState();
+    if (!Array.isArray(appState) || !appState.length) return null;
+    return appState
+      .filter(c => c && c.key && c.value)
+      .map(c => `${c.key}=${c.value}`)
+      .join('; ');
+  } catch (_) {
+    return null;
+  }
 }
 
 const MODERN_USER_AGENTS = [

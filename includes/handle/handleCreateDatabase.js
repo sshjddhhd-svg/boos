@@ -2,8 +2,29 @@ const pendingThreadRequests = new Set();
 const threadRequestCooldown = new Map();
 const THREAD_COOLDOWN_MS = 30000;
 
+// [FIX] Periodic prune of the cooldown map. Without this, every brand-new
+// thread the bot ever sees gets a permanent entry. Over weeks of operation
+// in a busy bot pool this can grow to tens of thousands of stale entries.
+// Entries older than 5× the cooldown window are guaranteed irrelevant.
+const _COOLDOWN_PRUNE_INTERVAL_MS = 10 * 60 * 1000;   // every 10 min
+const _COOLDOWN_STALE_AGE_MS      = THREAD_COOLDOWN_MS * 5;
+let _cooldownPruneTimer = null;
+function _ensureCooldownPruner() {
+  if (_cooldownPruneTimer) return;
+  _cooldownPruneTimer = setInterval(() => {
+    try {
+      const cutoff = Date.now() - _COOLDOWN_STALE_AGE_MS;
+      for (const [tid, ts] of threadRequestCooldown.entries()) {
+        if (ts < cutoff) threadRequestCooldown.delete(tid);
+      }
+    } catch (_) {}
+  }, _COOLDOWN_PRUNE_INTERVAL_MS);
+  if (typeof _cooldownPruneTimer.unref === 'function') _cooldownPruneTimer.unref();
+}
+
 module.exports = function ({ Users, Threads, Currencies }) {
   const logger = require("../../utils/log.js");
+  _ensureCooldownPruner();
   return async function ({ event }) {
     const { allUserID, allCurrenciesID, allThreadID, userName, threadInfo } = global.data;
     const { autoCreateDB } = global.config;

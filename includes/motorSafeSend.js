@@ -105,8 +105,15 @@ function scheduleMotorLoop({ api, threadID, getData, onDisable }) {
     return false;
   }
 
+  function _cleanupHandle() {
+    // [FIX] Drop the handle so _activeLoops doesn't accumulate dead entries
+    // for every thread the bot has ever spammed in. Guarded by identity
+    // so we don't yank a fresh handle scheduled by a concurrent caller.
+    if (_activeLoops.get(threadID) === handle) _activeLoops.delete(threadID);
+  }
+
   async function tick() {
-    if (isStopped()) return;
+    if (isStopped()) { _cleanupHandle(); return; }
 
     const data = getData();
     const shouldSend = typeof data.shouldSend === "function" ? data.shouldSend : null;
@@ -127,7 +134,7 @@ function scheduleMotorLoop({ api, threadID, getData, onDisable }) {
 
     pendingTimer = setTimeout(async () => {
       pendingTimer = null;
-      if (isStopped()) return;
+      if (isStopped()) { _cleanupHandle(); return; }
 
       try {
         const botApi = global._botApi || api;
@@ -173,6 +180,7 @@ function scheduleMotorLoop({ api, threadID, getData, onDisable }) {
         }
       } finally {
         if (!isStopped()) tick();
+        else _cleanupHandle();
       }
     }, delay);
 

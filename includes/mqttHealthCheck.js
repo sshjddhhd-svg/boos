@@ -96,6 +96,17 @@ async function doHealthCheck() {
     );
   }
 
+  // [FIX] If `_restartListener` isn't wired up there is no real restart we
+  // can perform, so don't burn a `restartCount` slot — otherwise after
+  // `maxRestarts` boot cycles the watcher silently disables itself even
+  // though it never actually rebooted anything.
+  if (typeof global._restartListener !== 'function') {
+    log('warn', 'دالة إعادة تشغيل المستمع غير متوفرة بعد — سيُعاد المحاولة في الدورة القادمة. البوت يبقى يعمل.');
+    global.lastMqttActivity = Date.now();
+    restartCount = Math.max(0, restartCount - 1);
+    return scheduleNextCheck();
+  }
+
   try {
     if (global.handleListen) {
       try { global.handleListen.stopListening(); } catch (_) {}
@@ -103,17 +114,11 @@ async function doHealthCheck() {
     const pauseMs = randomBetween(800, 2500);
     await new Promise(r => setTimeout(r, pauseMs));
 
-    if (typeof global._restartListener === 'function') {
-      global.lastMqttActivity = Date.now();
-      log('info', 'إعادة تشغيل المستمع لاسترداد MQTT...');
-      global._restartListener();
-      restartCount = 0;
-      backoffMs    = 0;
-    } else {
-      // دالة الإعادة غير جاهزة بعد — تحديث الطابع الزمني والمحاولة لاحقاً
-      log('warn', 'دالة إعادة تشغيل المستمع غير متوفرة بعد — سيُعاد المحاولة في الدورة القادمة. البوت يبقى يعمل.');
-      global.lastMqttActivity = Date.now();
-    }
+    global.lastMqttActivity = Date.now();
+    log('info', 'إعادة تشغيل المستمع لاسترداد MQTT...');
+    global._restartListener();
+    restartCount = 0;
+    backoffMs    = 0;
   } catch (e) {
     log('error', 'خطأ أثناء إعادة التشغيل: ' + (e?.message || e));
   }
