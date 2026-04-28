@@ -8,7 +8,7 @@ const NickLocks = require("../../includes/nicknameLocks");
 
 module.exports.config = {
   name: "التحكم",
-  version: "1.2.0",
+  version: "1.3.0",
   hasPermssion: 2,
   credits: "Saint",
   description: "إدارة الغروبات وطلبات المراسلة",
@@ -16,6 +16,49 @@ module.exports.config = {
   usages: "",
   cooldowns: 5
 };
+
+// [FIX] Always reach for the live api so tier-swaps don't strand calls
+// against a stale handle (mirrors the helper used in nicknames.js / nm.js).
+function _live(api) { return global._botApi || api; }
+
+// [FIX] This FCA (@neoaz07/nkxfca) does NOT expose api.setTitle — the
+// group-name MQTT call is api.gcname(newName, threadID, callback). Wrap
+// it as a Promise so callers can `await` cleanly, the same way nm.js does.
+function gcnameP(api, newName, threadID) {
+  const live = _live(api);
+  return new Promise((resolve, reject) => {
+    if (!live || typeof live.gcname !== "function") {
+      return reject(new Error("api.gcname unavailable"));
+    }
+    try {
+      const r = live.gcname(newName, threadID, (err) => {
+        if (err) reject(err);
+        else resolve();
+      });
+      if (r && typeof r.then === "function") r.then(resolve, reject);
+    } catch (e) {
+      reject(e);
+    }
+  });
+}
+
+function changeNicknameP(api, nickname, threadID, userID) {
+  const live = _live(api);
+  return new Promise((resolve, reject) => {
+    if (!live || typeof live.changeNickname !== "function") {
+      return reject(new Error("api.changeNickname unavailable"));
+    }
+    try {
+      const r = live.changeNickname(nickname, threadID, userID, (err) => {
+        if (err) reject(err);
+        else resolve();
+      });
+      if (r && typeof r.then === "function") r.then(resolve, reject);
+    } catch (e) {
+      reject(e);
+    }
+  });
+}
 
 module.exports.languages = {
   "vi": {},
@@ -567,7 +610,9 @@ module.exports.handleEvent = async function ({ api, event }) {
     }
 
     try {
-      await api.setTitle(input, selected.threadID);
+      // [FIX] Was `api.setTitle` — that method doesn't exist in this FCA.
+      // The MQTT group-name change is exposed as `api.gcname`.
+      await gcnameP(api, input, selected.threadID);
       selected.name = input;
       setLock(selected.threadID, input);
       return sendGroupMenu(
@@ -599,9 +644,18 @@ module.exports.handleEvent = async function ({ api, event }) {
     }
 
     try {
-      const botId = String(global.botUserID || (api.getCurrentUserID ? api.getCurrentUserID() : ""));
-      await api.changeNickname(input, selected.threadID, botId);
+      const live = _live(api);
+      const botId = String(
+        global.botUserID ||
+        (live && live.getCurrentUserID ? live.getCurrentUserID() : "") ||
+        (api && api.getCurrentUserID ? api.getCurrentUserID() : "")
+      );
+      // [FIX] Route through wrapper so we use the live api after tier swaps
+      // and fall back gracefully if changeNickname binding is missing.
+      await changeNicknameP(api, input, selected.threadID, botId);
     } catch (_) {}
+    // The 500ms sweep loop in nicknames.js (شارك global.nicknameLocks) سيلتقط
+    // هذا القفل تلقائياً ويعيد التطبيق على البوت بعد تسجيله هنا.
     NickLocks.setLock(selected.threadID, input, "bot");
     return sendGroupMenu(
       api, threadID, senderID, selected, selected.threadID,
@@ -636,10 +690,12 @@ module.exports.handleEvent = async function ({ api, event }) {
     else if (event.mentions && Object.keys(event.mentions).length > 0) targetId = String(Object.keys(event.mentions)[0]);
     if (!targetId) return api.sendMessage("⚠️ لازم رد على رسالة العضو أو اعمل منشن.", threadID);
     try {
-      await api.changeNickname(input, selected.threadID, targetId);
+      // [FIX] Use the wrapper so the call hits the live api (post tier-swap)
+      // and surfaces a real error message if the FCA binding is missing.
+      await changeNicknameP(api, input, selected.threadID, targetId);
       return sendGroupMenu(api, threadID, senderID, selected, selected.threadID, `✅ تم تغيير لقب العضو.`);
     } catch (e) {
-      return sendGroupMenu(api, threadID, senderID, selected, selected.threadID, `❌ فشل تغيير لقب العضو: ${e.message?.slice(0, 100)}`);
+      return sendGroupMenu(api, threadID, senderID, selected, selected.threadID, `❌ فشل تغيير لقب العضو: ${String(e?.message || e).slice(0, 100)}`);
     }
   }
 };

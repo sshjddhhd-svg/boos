@@ -154,6 +154,33 @@ module.exports.handleEvent = async function ({ api, event }) {
   try {
     const { threadID, logMessageType, logMessageData } = event;
     if (!threadID) return;
+
+    // [FIX] Invalidate the participants cache as soon as the roster changes
+    // so the sweep loop discovers new members within one tick (previously
+    // up to 5 minutes of stale data). This is the bridge that makes the
+    // "scope:all" lock — set either via this command or via cp.js menu — feel
+    // instant when somebody joins.
+    if (logMessageType === "log:subscribe" || logMessageType === "log:unsubscribe") {
+      _participantsCache.delete(String(threadID));
+
+      // Also push the lock immediately to fresh joiners so they don't wait
+      // a sweep cycle. Only meaningful for scope:"all".
+      if (logMessageType === "log:subscribe") {
+        const lock = getLock(threadID);
+        if (lock && lock.scope === "all" && isMqttUp()) {
+          const botApi = getBotApi(api);
+          const added  = Array.isArray(logMessageData?.addedParticipants)
+            ? logMessageData.addedParticipants
+            : [];
+          for (const p of added) {
+            const uid = String(p?.userFbId || p?.userID || p?.id || "");
+            if (uid) await changeNicknameP(botApi, lock.nickname, threadID, uid);
+          }
+        }
+      }
+      return;
+    }
+
     if (logMessageType !== "log:subscribe:update-nickname" && logMessageType !== "log:user-nickname") return;
 
     const lock = getLock(threadID);

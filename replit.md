@@ -242,3 +242,25 @@ Round 2 fixes after re-audit of the protection stack:
   `api.getAppState()` during a tier swap killed the keep-alive cycle
   until next process restart. Wrapped in try/catch returning `null`
   and added defensive checks on `appState` shape.
+
+## 2026-04-28 — `nicknames.js` ↔ `cp.js` (التحكم) linkage fix
+
+- **`api.setTitle is not a function` in `cp.js` line 570.** The bot uses
+  `@neoaz07/nkxfca` which exposes the MQTT group-name change as
+  `api.gcname(newName, threadID, callback, initiatorID)` — there is no
+  `api.setTitle`. Replaced the call with a new `gcnameP()` Promise
+  wrapper inside `cp.js` that mirrors the helper already used by `nm.js`.
+- **Stale api handle inside `cp.js`.** The `group_lock_bot_nick` and
+  `group_set_user_nick` flows reached `api.changeNickname` directly on
+  the captured handler `api`, which goes stale across tier swaps.
+  Introduced `_live(api)` returning `global._botApi || api` and routed
+  both calls through a `changeNicknameP()` wrapper.
+- **`nicknames.js` participants cache stayed stale up to 5 minutes after
+  someone joined or left the group.** Added a `log:subscribe` /
+  `log:unsubscribe` branch in `handleEvent` that immediately invalidates
+  `_participantsCache` for that thread, so the 500 ms sweep picks up
+  the new roster on the next tick.
+- **New joiners weren't named instantly under `scope:"all"` locks.** Same
+  branch now pushes `lock.nickname` to every `addedParticipants` entry
+  on `log:subscribe` (gated on MQTT health), so joiners see the locked
+  nickname before the sweep cycles around.
