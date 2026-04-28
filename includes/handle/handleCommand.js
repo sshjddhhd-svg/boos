@@ -59,7 +59,24 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
       ? new RegExp(`^(<@!?${senderID}>|${escapeRegex(activePrefix)}|)`, "i")
       : new RegExp(`^(<@!?${senderID}>|${escapeRegex(activePrefix)})`);
 
-    if (!isDM && !prefixRegex.test(body)) return;
+    // ── No-prefix commands ─────────────────────────────────
+    // Commands may opt into being callable without the configured prefix
+    // by setting `config.noPrefix = true`. We test the very first word of
+    // the message against the registered command map (exact match only —
+    // similarity matching would falsely trigger on every Arabic message
+    // starting with a substring of a command name). When the first word
+    // matches a noPrefix command we let processing continue even though
+    // the prefix regex would otherwise reject the message.
+    const firstRawWord = body.trim().split(/\s+/)[0] || "";
+    const firstWord = firstRawWord.replace(/[a-zA-Z]/g, c => c.toLowerCase());
+    const noPrefixHit = (() => {
+      try {
+        const cmd = commands.get(firstWord);
+        return !!(cmd && cmd.config && cmd.config.noPrefix === true);
+      } catch (_) { return false; }
+    })();
+
+    if (!isDM && !noPrefixHit && !prefixRegex.test(body)) return;
 
     if (
       userBanned.has(senderID) ||
@@ -106,8 +123,11 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
     }
 
     
-    const [matchedPrefix] = body.match(prefixRegex),
-      args = body.slice(matchedPrefix.length).trim().split(/ +/);
+    // For noPrefix hits in groups the prefixRegex won't match — treat the
+    // matched prefix as empty so the body itself becomes the command stream.
+    const _prefixMatch = body.match(prefixRegex);
+    const matchedPrefix = (_prefixMatch && _prefixMatch[0]) || "";
+    const args = body.slice(matchedPrefix.length).trim().split(/ +/);
     var commandName = args.shift();
     if (!commandName) return;
     // Lowercase only for ASCII — preserve Arabic/non-Latin characters

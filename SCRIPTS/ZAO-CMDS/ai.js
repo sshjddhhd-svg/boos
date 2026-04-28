@@ -11,7 +11,8 @@ module.exports.config = {
   description: "محادثة مع Groq AI",
   commandCategory: "ذكاء اصطناعي",
   usages: "زاو [رسالتك]",
-  cooldowns: 3
+  cooldowns: 3,
+  noPrefix: true
 };
 
 module.exports.languages = {
