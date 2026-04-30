@@ -136,6 +136,36 @@ Key npm packages: `@neoaz07/nkxfca`, `express`, `fastify`, `mongoose`, `sequeliz
   while calling `sseClients.delete(client)` from the catch. The behaviour
   worked in V8 today but relied on implementation detail. Snapshotted into
   `Array.from(sseClients)` so the live iterator is never mutated.
+
+## Bug Fix Audit — 2026-04-30 Round 2
+Targeted scan of dispatcher / database / event paths after Round 1.
+Two real bugs (one wrong-behavior, one unhandled-rejection) confirmed and
+fixed; explorer-flagged items in `keepAlive.js`, `mqttHealthCheck.js`,
+`Main.js`, and the `Object.create(api)` wrappers were re-verified and
+ruled out as non-bugs in current code paths.
+
+- **`includes/handle/handleCreateDatabase.js` shadow-cached new users.**
+  When a brand-new sender's `Users.getInfo` returned null/undefined or
+  threw, the code at line 92 had already pushed `senderID` into
+  `global.data.allUserID`, then crashed on `infoUsers.name` and the
+  silent catch swallowed the error. Result: the user lived in the
+  in-memory cache forever with **no matching DB row**. Every
+  subsequent message skipped the create branch, fell through to the
+  `!userName.has` branch, and `setData` no-op'd silently — the user
+  permanently had no profile, no currency record, blank `/profile`,
+  etc. Now: fall back to a `User_<id>` placeholder so the row is
+  always created (real name fills in on next message via the
+  `!userName.has` path), and on `createData` failure roll back the
+  `allUserID.push` so the next message retries cleanly.
+- **`includes/listen.js` unhandled rejection from `handleRefresh`.**
+  The `case "event"` branch wrapped `storedRefresh({ event })` in a
+  synchronous `try/catch`, but `handleRefresh` is `async` and rejects
+  on `Threads.getData`/`setData`/`delData` failures (very common during
+  DB hiccups, admin add/remove storms, or while the bot is being
+  removed from a thread). Sync `try/catch` cannot catch promise
+  rejections, so each failure became an `unhandledRejection` warning
+  and risks process termination on stricter Node versions. Now
+  attaches a real `.catch(_ => {})` to the returned promise.
 - **handleCommand.js cooldown crash**: lines 208–210 referenced `client.cooldowns`
   but `client` was never declared in scope — the destructure on line 26 only
   exposes `commands` and `cooldowns`. Every command would have thrown

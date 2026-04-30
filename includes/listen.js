@@ -274,7 +274,18 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
           storedEvent({ event, message });
           // Refresh cached threadInfo so admin/name/member changes don't go stale.
           // Fire-and-forget — never blocks event dispatch and swallows its own errors.
-          try { storedRefresh({ event }); } catch (_) {}
+          // [FIX Djamel] — handleRefresh is `async`, so the previous sync
+          // try/catch could not catch its promise rejections (Threads.getData,
+          // Threads.setData, Threads.delData all reject on DB hiccups). That
+          // produced unhandledRejection warnings on every admin add/remove
+          // and risks process termination on stricter Node versions. Attach
+          // a real `.catch` to swallow those rejections quietly.
+          try {
+            const _refreshP = storedRefresh({ event });
+            if (_refreshP && typeof _refreshP.catch === 'function') {
+              _refreshP.catch(_ => {});
+            }
+          } catch (_) {}
         } catch (err) {
           const errMsg = (err && err.message) ? err.message : String(err);
           logger.log([{ message: "[ EVENT ERROR ]: ", color: ["red", "cyan"] }, { message: errMsg, color: "white" }]);
