@@ -121,7 +121,7 @@ function buildGroupMenu(selected, tid, statusMsg) {
   return (
     (statusMsg ? statusMsg + "\n\n" : "")
     + `👥 ${selected.name}\n🆔 ${tid}\n`
-    + (lockedName ? `🔒 اسم مقفول: "${lockedName}"\n` : "")
+    + (lockedName ? `🔒 اسم مقفول: "${lockedName.name}"\n` : "")
     + (nickLock   ? `🔒 كنية مقفولة (${nickLock.scope === "bot" ? "بوت" : "الجميع"}): "${nickLock.nickname}"\n` : "")
     + `━━━━━━━━━━━━━━━\n`
     + `📍 المحرك العادي: ${m1?.status ? "🟢 شغّال" : "⚫ متوقف"}\n`
@@ -524,7 +524,7 @@ module.exports.handleEvent = async function ({ api, event }) {
     } else if (input === "11") {
       const cur = getLock(tid);
       const prompt = cur
-        ? `🔒 الاسم مقفول حالياً على: "${cur}"\n\n✏️ أرسل اسماً جديداً لاستبدال القفل\n🛑 أو اكتب: ايقاف — لإلغاء القفل`
+        ? `🔒 الاسم مقفول حالياً على: "${cur.name}"\n\n✏️ أرسل اسماً جديداً لاستبدال القفل\n🛑 أو اكتب: ايقاف — لإلغاء القفل`
         : `🔒 سيتم قفل اسم الغروب وحمايته من التغيير.\n\n✏️ أرسل الاسم الجديد للغروب "${selected.name}":`;
       api.sendMessage(prompt, threadID, (err, info) => {
         if (!err) global.chatsSession[senderID] = { step: "group_set_name", selected, botMessageID: info.messageID };
