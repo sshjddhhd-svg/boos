@@ -303,6 +303,9 @@ module.exports = async function (databaseType, threadModel, api, fakeGraphql) {
                                         }
                                         const threadInfo = await get_(threadID);
                                         newThreadInfo = newThreadInfo || await api.getThreadInfo(threadID);
+                                        if (!newThreadInfo || typeof newThreadInfo !== "object") {
+                                                throw new Error(`getThreadInfo returned null/undefined for threadID=${threadID}`);
+                                        }
                                         const { userInfo, adminIDs, nicknames } = newThreadInfo;
                                         let oldMembers = threadInfo.members;
                                         const newMembers = [];

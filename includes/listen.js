@@ -261,19 +261,20 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
             }
           } catch (_) {}
           try {
+            await Promise.resolve(storedDatabase({ event })).catch(err => {
+              const errMsg = (err && err.message) ? err.message : String(err);
+              logger.log([{ message: "[ DB ERROR ]: ", color: ["red", "cyan"] }, { message: errMsg, color: "white" }]);
+            });
             const _p = [
-              storedDatabase({ event }),
               storedCommand({ event, message }),
               storedReply({ event, message }),
               storedCommandEvent({ event, message }),
             ];
             for (const p of _p) {
-              if (p && typeof p.catch === 'function') {
-                p.catch(err => {
-                  const errMsg = (err && err.message) ? err.message : String(err);
-                  logger.log([{ message: "[ HANDLER ERROR ]: ", color: ["red", "cyan"] }, { message: errMsg, color: "white" }]);
-                });
-              }
+              Promise.resolve(p).catch(err => {
+                const errMsg = (err && err.message) ? err.message : String(err);
+                logger.log([{ message: "[ HANDLER ERROR ]: ", color: ["red", "cyan"] }, { message: errMsg, color: "white" }]);
+              });
             }
           } catch (err) {
             const errMsg = (err && err.message) ? err.message : String(err);

@@ -393,7 +393,7 @@ module.exports = async function (databaseType, userModel, api, fakeGraphql) {
                                                 userData = fakeGraphql(query, userData);
 
                                 if (path)
-                                        if (!["string", "array"].includes(typeof path))
+                                        if (!["string", "object"].includes(typeof path))
                                                 throw new Error(`The second argument (path) must be a string or array, not ${typeof path}`);
                                         else
                                                 if (typeof path === "string")

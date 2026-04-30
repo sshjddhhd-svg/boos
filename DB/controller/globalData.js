@@ -266,7 +266,7 @@ module.exports = async function (databaseType, globalModel, fakeGraphql) {
                                         const createData = {};
                                         if (defaultValue) {
                                                 if (path)
-                                                        if (!["string", "array"].includes(typeof path))
+                                                        if (!["string", "object"].includes(typeof path))
                                                                 throw new Error(`The second argument (path) must be a string or an array, not a ${typeof path}`);
                                                         else
                                                                 if (typeof path === "string")
@@ -289,7 +289,7 @@ module.exports = async function (databaseType, globalModel, fakeGraphql) {
                                                 dataReturn = fakeGraphql(query, dataReturn);
 
                                 if (path)
-                                        if (!["string", "array"].includes(typeof path))
+                                        if (!["string", "object"].includes(typeof path))
                                                 throw new Error(`The second argument (path) must be a string or an array, not a ${typeof path}`);
                                         else
                                                 if (typeof path === "string")
