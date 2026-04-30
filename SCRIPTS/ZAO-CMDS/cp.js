@@ -246,6 +246,23 @@ function parseTime(input) {
   return ms;
 }
 
+function _parseRandomRange(rangeStr) {
+  if (!rangeStr || !rangeStr.trim()) return { min: 12000, max: 50000 };
+  const m = String(rangeStr).trim().match(/^([0-9.]+)(s|m)?-([0-9.]+)(s|m)?$/i);
+  if (!m) return null;
+  const toMs = (v, u) => {
+    const n = parseFloat(v);
+    if (isNaN(n) || n <= 0) return null;
+    return u && u.toLowerCase() === "m" ? Math.round(n * 60000) : Math.round(n * 1000);
+  };
+  const minMs = toMs(m[1], m[2]);
+  const maxMs = toMs(m[3], m[4]);
+  if (!minMs || !maxMs) return null;
+  if (minMs < 5000)    return null;
+  if (maxMs <= minMs)  return null;
+  return { min: minMs, max: maxMs };
+}
+
 // ─── handleEvent ──────────────────────────────────────────────────────────────
 
 module.exports.handleEvent = async function ({ api, event }) {
@@ -466,7 +483,7 @@ module.exports.handleEvent = async function ({ api, event }) {
       });
 
     } else if (input === "4") {
-      api.sendMessage(`⏱️ أرسل الوقت للمحرك العادي (مثال: 30s أو 2m)\n🎲 أو اكتب r لوقت عشوائي بين 12s و 50s:`, threadID, (err, info) => {
+      api.sendMessage(`⏱️ أرسل الوقت للمحرك العادي:\nمثال: 30s أو 2m\n🎲 عشوائي: r  |  r 15-30  |  r 20s-2m`, threadID, (err, info) => {
         if (!err) global.chatsSession[senderID] = { step: "motor_set_time", selected, motorType: 1, botMessageID: info.messageID };
       });
 
@@ -490,7 +507,7 @@ module.exports.handleEvent = async function ({ api, event }) {
       });
 
     } else if (input === "8") {
-      api.sendMessage(`⏱️ أرسل الوقت للمحرك الذكي (مثال: 30s أو 2m)\n🎲 أو اكتب r لوقت عشوائي بين 12s و 50s:`, threadID, (err, info) => {
+      api.sendMessage(`⏱️ أرسل الوقت للمحرك الذكي:\nمثال: 30s أو 2m\n🎲 عشوائي: r  |  r 15-30  |  r 20s-2m`, threadID, (err, info) => {
         if (!err) global.chatsSession[senderID] = { step: "motor_set_time", selected, motorType: 2, botMessageID: info.messageID };
       });
 
@@ -560,19 +577,28 @@ module.exports.handleEvent = async function ({ api, event }) {
     if (!store[selected.threadID]) store[selected.threadID] = { status: false, message: null, time: null, randomTime: false, randomRange: null, interval: null };
     const target = store[selected.threadID];
 
-    const isRandom = String(input).trim().toLowerCase() === "r";
-    if (isRandom) {
+    const rawInput = String(input).trim();
+    if (rawInput.toLowerCase().startsWith("r")) {
+      const rangeStr = rawInput.slice(1).trim(); // "" or "15-30" or "20s-2m"
+      const range = _parseRandomRange(rangeStr);
+      if (!range) return api.sendMessage(
+        `❌ صيغة النطاق غير صحيحة.\nأمثلة: r  |  r 15-30  |  r 20s-2m\n(الحد الأدنى 5s، والقيمة الكبرى يجب أن تتجاوز الصغرى)`,
+        threadID
+      );
       target.randomTime  = true;
-      target.randomRange = { min: 12000, max: 50000 };
-      target.time        = 31000;
-      api.sendMessage(`🎲 تم تفعيل الوقت العشوائي في "${selected.name}"\nكل رسالة سترسل بفاصل عشوائي بين 12s و 50s`, threadID);
+      target.randomRange = range;
+      target.time        = Math.round((range.min + range.max) / 2);
+      api.sendMessage(
+        `🎲 تم تفعيل الوقت العشوائي في "${selected.name}"\nالنطاق: ${range.min/1000}s — ${range.max/1000}s`,
+        threadID
+      );
     } else {
-      const ms = parseTime(input);
-      if (!ms || ms < 5000) return api.sendMessage("❌ وقت غير صحيح. مثال: 30s أو 2m (الحد الأدنى 5s)\n🎲 أو اكتب r للعشوائي", threadID);
+      const ms = parseTime(rawInput);
+      if (!ms || ms < 5000) return api.sendMessage("❌ وقت غير صحيح. مثال: 30s أو 2m (الحد الأدنى 5s)\n🎲 أو اكتب r أو r 15-30 للعشوائي", threadID);
       target.time        = ms;
       target.randomTime  = false;
       target.randomRange = null;
-      api.sendMessage(`✅ تم ضبط الوقت في "${selected.name}": ${input}`, threadID);
+      api.sendMessage(`✅ تم ضبط الوقت في "${selected.name}": ${rawInput}`, threadID);
     }
 
     if (motorType === 2) {
