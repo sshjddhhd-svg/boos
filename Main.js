@@ -392,14 +392,41 @@ function restoreCookies() {
     { state: path.join(__dir, 'ZAO-STATEV.json'),     alt: path.join(__dir, 'altv.json') },
   ];
 
+  // [PROTECT] Cookie snapshot ring — load lazily so a missing module never
+  // breaks the watchdog's startup path.
+  const snap = (() => { try { return require('./includes/cookieSnapshot'); } catch (_) { return null; } })();
+
   for (const pair of TIER_PAIRS) {
     try {
       if (_validAppStateFile(pair.state)) continue;
-      if (!_validAppStateFile(pair.alt))  continue;
 
-      const altRaw = fs.readFileSync(pair.alt, 'utf-8').trim();
-      atomicWriteFileSync(pair.state, altRaw, 'utf-8');
-      log('PROTECT', `تم استعادة ${path.basename(pair.state)} من ${path.basename(pair.alt)} ✓`);
+      // Path 1 (preferred): mirror the sibling alt file when it's intact.
+      if (_validAppStateFile(pair.alt)) {
+        const altRaw = fs.readFileSync(pair.alt, 'utf-8').trim();
+        atomicWriteFileSync(pair.state, altRaw, 'utf-8');
+        log('PROTECT', `تم استعادة ${path.basename(pair.state)} من ${path.basename(pair.alt)} ✓`);
+        continue;
+      }
+
+      // Path 2 (fallback): both state and alt are gone/corrupt — try the
+      // snapshot ring before giving up. This is the situation that would
+      // otherwise force a full re-login (the most account-risky operation).
+      if (snap && typeof snap.restoreLatestValid === 'function') {
+        const r = snap.restoreLatestValid(pair.state);
+        if (r && r.ok) {
+          // Mirror the restored state back to the alt file too, so future
+          // restoreCookies() calls find a valid alt and the watchdog stays
+          // on the fast path.
+          try {
+            const restored = fs.readFileSync(pair.state, 'utf-8').trim();
+            if (restored) atomicWriteFileSync(pair.alt, restored, 'utf-8');
+          } catch (_) {}
+          log('PROTECT', `تم استعادة ${path.basename(pair.state)} من snapshot (${path.basename(r.file)}) ✓ — لا حاجة لإعادة تسجيل الدخول`);
+          continue;
+        } else if (r) {
+          log('PROTECT', `لا يوجد snapshot صالح لـ ${path.basename(pair.state)} — ${r.reason || 'unknown'}`);
+        }
+      }
     } catch (e) {
       log('PROTECT', `خطأ في الاستعادة (${path.basename(pair.state)}): ${e.message}`);
     }

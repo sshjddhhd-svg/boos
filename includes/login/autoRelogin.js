@@ -101,6 +101,12 @@ function saveState(stateFile, altFile, appState) {
     if (altFile && fs.existsSync(path.dirname(altFile))) {
       atomicWriteFileSync(altFile, data, "utf-8");
     }
+    // [PROTECT] Cookie snapshot ring — fresh login = great moment to capture
+    // a known-good snapshot for the watchdog's restore path.
+    try {
+      const snap = require("../cookieSnapshot");
+      snap.snapshot(appState, stateFile);
+    } catch (_) {}
   } catch (_) {}
 }
 

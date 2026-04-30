@@ -1718,6 +1718,12 @@ async function onBot({ models }) {
       const appStatePath = join(process.cwd(), global['config']['APPSTATEPATH'] || 'ZAO-STATE.json');
       atomicWriteFileSync(appStatePath, JSON.stringify(appState, null, 2), 'utf-8');
       atomicWriteFileSync(join(process.cwd(), 'alt.json'), JSON.stringify(appState, null, 2), 'utf-8');
+      // [PROTECT] Cookie snapshot ring — capture on shutdown so the very
+      // last known-good state is always available to the watchdog on restart.
+      try {
+        const snap = require('./includes/cookieSnapshot');
+        snap.snapshot(appState, appStatePath);
+      } catch (_) {}
       logger.log([
         { message: '[ SHUTDOWN ]: ', color: ['red', 'cyan'] },
         { message: 'Cookies saved successfully.', color: 'white' }

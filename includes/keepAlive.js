@@ -278,6 +278,14 @@ async function doSaveCookies(source) {
     await fs.move(altTmp, altPath, { overwrite: true });
 
     log('info', `Cookies saved to ZAO-STATE.json & alt.json${source ? ` (${source})` : ''} ✓`);
+
+    // [PROTECT] Cookie snapshot ring — capture a validated copy so we can
+    // restore from a known-good backup if the live file ever turns corrupt.
+    try {
+      const snap = require('./cookieSnapshot');
+      const r = snap.snapshot(appState, statePath);
+      if (r.ok) log('info', `Snapshot saved → ${path.basename(r.file)} ✓`);
+    } catch (_) {}
   } catch (e) {
     log('warn', `Failed to save cookies: ${e.message || e}`);
   } finally {
