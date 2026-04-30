@@ -20,7 +20,10 @@ function shouldDisableOnThreadError(errStr) {
     s.includes("thread may not exist") ||
     s.includes("access may be restricted") ||
     s.includes("not a participant") ||
-    s.includes("not found")
+    // "not found" alone is far too broad — Facebook returns it for missing
+    // stickers, users, and temporary server errors that are totally transient.
+    // Only treat it as fatal when it clearly refers to the thread itself.
+    (s.includes("not found") && (s.includes("thread") || s.includes("conversation") || s.includes("inbox")))
   );
 }
 
@@ -81,6 +84,7 @@ function scheduleMotorLoop({ api, threadID, getData, onDisable }) {
   let stopped = false;
   let backoffMs = 0;
   let pendingTimer = null;
+  let consecutiveErrors = 0;
 
   function clearPending() {
     if (pendingTimer) {
@@ -99,16 +103,12 @@ function scheduleMotorLoop({ api, threadID, getData, onDisable }) {
 
   function isStopped() {
     if (stopped) return true;
-    // Honor user-driven stop via state flags
     const d = getData();
     if (!d || d.status !== true || !d.message || !d.time) return true;
     return false;
   }
 
   function _cleanupHandle() {
-    // [FIX] Drop the handle so _activeLoops doesn't accumulate dead entries
-    // for every thread the bot has ever spammed in. Guarded by identity
-    // so we don't yank a fresh handle scheduled by a concurrent caller.
     if (_activeLoops.get(threadID) === handle) _activeLoops.delete(threadID);
   }
 
@@ -137,6 +137,7 @@ function scheduleMotorLoop({ api, threadID, getData, onDisable }) {
       if (isStopped()) { _cleanupHandle(); return; }
 
       try {
+        // Always prefer the freshest API reference so reconnects are transparent.
         const botApi = global._botApi || api;
         if (!botApi) return;
 
@@ -158,9 +159,12 @@ function scheduleMotorLoop({ api, threadID, getData, onDisable }) {
           releaseSendSlot();
         }
 
+        // Successful send — reset all error tracking.
         backoffMs = 0;
+        consecutiveErrors = 0;
       } catch (e) {
         const errStr = String(e && (e.message || e));
+        consecutiveErrors++;
 
         if (shouldDisableOnThreadError(errStr)) {
           stopped = true;
@@ -172,11 +176,20 @@ function scheduleMotorLoop({ api, threadID, getData, onDisable }) {
         }
 
         if (isRateLimited(errStr)) {
-          const next = backoffMs > 0 ? Math.min(backoffMs * 2, 30 * 60 * 1000) : 2 * 60 * 1000;
+          // Cap at 5 minutes so the motor never appears dead for too long.
+          const next = backoffMs > 0 ? Math.min(backoffMs * 2, 5 * 60 * 1000) : 2 * 60 * 1000;
           backoffMs = next;
         } else {
-          const next = backoffMs > 0 ? Math.min(backoffMs * 1.5, 10 * 60 * 1000) : 30 * 1000;
-          backoffMs = Math.floor(next + Math.random() * 5000);
+          // Generic error — cap at 3 minutes. If errors keep coming,
+          // reset backoff after 10 consecutive failures so the loop
+          // keeps retrying instead of silently waiting forever.
+          if (consecutiveErrors >= 10) {
+            backoffMs = 30 * 1000;
+            consecutiveErrors = 0;
+          } else {
+            const next = backoffMs > 0 ? Math.min(backoffMs * 1.5, 3 * 60 * 1000) : 30 * 1000;
+            backoffMs = Math.floor(next + Math.random() * 5000);
+          }
         }
       } finally {
         if (!isStopped()) tick();
@@ -217,4 +230,10 @@ function stopAllMotorLoops() {
   }
 }
 
-module.exports = { scheduleMotorLoop, stopMotorLoop, stopAllMotorLoops };
+// Returns true if a live loop is registered for the given threadID.
+// Used by the watchdog in engine.js / motor2.js.
+function isActiveLoop(threadID) {
+  return _activeLoops.has(String(threadID));
+}
+
+module.exports = { scheduleMotorLoop, stopMotorLoop, stopAllMotorLoops, isActiveLoop };

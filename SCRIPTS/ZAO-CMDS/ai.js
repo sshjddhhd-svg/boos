@@ -1,6 +1,6 @@
 const axios = require("axios");
 
-const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "";
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "k-or-v1-b5c8180843bb2f2ea7fa5e456e9a1503a7f6299ea617f7f6023fe645f358122c";
 const OPENROUTER_MODEL = "openai/gpt-4o";
 
 module.exports.config = {
@@ -189,7 +189,7 @@ async function askAI(history) {
     }
   );
 
-  const raw = res.data.choices?.[0]?.message?.content || "مش لاقي رد";
+  const raw = res.data.choices?.[0]?.message?.content || "خويا سير تقود";
   return raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 }
 

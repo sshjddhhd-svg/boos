@@ -62,6 +62,26 @@ module.exports.onLoad = function ({ api }) {
     global.motorData[tid] = { ...d, interval: null };
     if (d.status && d.message && d.time) _startLoop(api, tid);
   }
+
+  // Watchdog: every 60 s scan all active motor1 entries and revive any
+  // loop that has died silently (e.g. after a listen-error reconnect or
+  // a transient fatal-looking error that wrongly killed the loop).
+  if (!global.__motorWatchdog1) {
+    global.__motorWatchdog1 = setInterval(() => {
+      try {
+        const { isActiveLoop } = require("../../includes/motorSafeSend");
+        const currentApi = global._botApi || api;
+        for (const [tid, d] of Object.entries(global.motorData || {})) {
+          if (d && d.status && d.message && d.time && !isActiveLoop(tid)) {
+            _startLoop(currentApi, tid);
+          }
+        }
+      } catch (_) {}
+    }, 60 * 1000);
+    if (typeof global.__motorWatchdog1.unref === "function") {
+      global.__motorWatchdog1.unref();
+    }
+  }
 };
 
 module.exports.run = async function ({ api, event, args, permssion }) {
