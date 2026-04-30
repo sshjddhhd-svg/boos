@@ -69,7 +69,11 @@ class StealthEngine {
   }
 
   _startPruner() {
-    const timer = setInterval(() => {
+    // [FIX M1] — store the handle on the instance so stop() can cancel it.
+    // Previously the timer was stored in a local `timer` variable that went
+    // out of scope immediately, making the interval impossible to cancel and
+    // causing it to outlive any engine instance that was replaced or disabled.
+    this._prunerTimer = setInterval(() => {
       try {
         const now    = Date.now();
         const cutoff = now - _MAP_STALE_AGE_MS;
@@ -94,7 +98,15 @@ class StealthEngine {
       } catch (_) {}
     }, _MAP_PRUNE_INTERVAL_MS);
     // Don't hold the event loop open for this housekeeping timer
-    if (typeof timer.unref === 'function') timer.unref();
+    if (typeof this._prunerTimer.unref === 'function') this._prunerTimer.unref();
+  }
+
+  /** Stop all background timers — call this before discarding the engine instance. */
+  stop() {
+    if (this._prunerTimer) {
+      clearInterval(this._prunerTimer);
+      this._prunerTimer = null;
+    }
   }
 
   _lockFingerprint() {
@@ -194,10 +206,21 @@ class StealthEngine {
     if (!cfg.enabled || !cfg.randomizeReadReceipts) return;
     if (typeof api?.markAsRead !== 'function') return;
 
+    // [FIX L5] — track and cap the number of outstanding read-receipt
+    // setTimeout callbacks. During a message flood (e.g. a group spam burst),
+    // the previous code would queue hundreds of detached timeouts, each holding
+    // a closure over `api` and `threadID`, gradually consuming memory and GC
+    // time. Cap at 20 pending receipts and silently drop new ones beyond that.
+    if (!this._pendingReceipts) this._pendingReceipts = 0;
+    const MAX_PENDING_RECEIPTS = 20;
+    if (this._pendingReceipts >= MAX_PENDING_RECEIPTS) return;
+
     const baseDelay = cfg.readReceiptDelay || 1500;
     const delay     = baseDelay + Math.floor(Math.random() * baseDelay);
 
+    this._pendingReceipts++;
     setTimeout(() => {
+      this._pendingReceipts = Math.max(0, (this._pendingReceipts || 1) - 1);
       try {
         api.markAsRead(threadID, () => {});
       } catch (_) {}

@@ -797,9 +797,15 @@ async function onBot({ models }) {
     const _panelFs   = require('fs-extra');
 
     function _parseBody(req) {
+      const MAX_BODY = 512 * 1024; // [FIX L3] — 512 KB cap; oversized bodies buffered forever before
       return new Promise((resolve) => {
         let body = '';
-        req.on('data', chunk => body += chunk);
+        let size = 0;
+        req.on('data', chunk => {
+          size += chunk.length;
+          if (size > MAX_BODY) { req.destroy(); return resolve({}); }
+          body += chunk;
+        });
         req.on('end', () => {
           try { resolve(body ? JSON.parse(body) : {}); } catch (_) { resolve({}); }
         });
@@ -816,6 +822,17 @@ async function onBot({ models }) {
     function _reloadCommands() {
       const cmdDir = _panelPath.join(__dirname, 'SCRIPTS', 'ZAO-CMDS');
       const files  = _panelFs.readdirSync(cmdDir).filter(f => f.endsWith('.js'));
+
+      // [FIX H2] — call onUnload() on each currently-loaded command before
+      // wiping the Map. This lets commands clean up their own setIntervals,
+      // file watchers, or other resources they started in onLoad/run, so hot
+      // reload doesn't accumulate duplicate background activity over time.
+      for (const [, cmd] of global['client']['commands'].entries()) {
+        if (typeof cmd['onUnload'] === 'function') {
+          try { cmd['onUnload'](); } catch (_) {}
+        }
+      }
+
       for (const file of files) {
         const fp = _panelPath.join(cmdDir, file);
         try { delete require.cache[require.resolve(fp)]; } catch (_) {}
@@ -845,9 +862,21 @@ async function onBot({ models }) {
       return { loaded, errors, total: global['client']['commands'].size };
     }
 
+    // [FIX L2] — the original check used three exact strings, but Node.js can
+    // present the loopback address in several forms depending on whether the
+    // OS/container resolves it as IPv4 or IPv6. Using a Set + regex covers all
+    // standard variants without accidentally allowing non-loopback addresses.
+    const _LOOPBACK_ADDRS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1', 'localhost']);
+    function _isLoopback(addr) {
+      if (!addr) return false;
+      if (_LOOPBACK_ADDRS.has(addr)) return true;
+      // ::ffff:127.x.x.x — any IPv4-mapped loopback address
+      return /^::ffff:127\./.test(addr);
+    }
+
     const _panelServer = _panelHttp.createServer(async (req, res) => {
       const remote = req.socket.remoteAddress;
-      if (remote !== '127.0.0.1' && remote !== '::1' && remote !== '::ffff:127.0.0.1') {
+      if (!_isLoopback(remote)) {
         res.writeHead(403); return res.end('Forbidden');
       }
       const { method } = req;
@@ -1310,6 +1339,13 @@ async function onBot({ models }) {
   logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: `Cookie-Refresh   ✓  forced credential re-login every ${global['config']['intervalGetNewCookieMinutes'] || 1440} min`, color: 'white' }]);
   console.log(grad2('━'.repeat(50), { interpolation: 'hsv' }));
 
+  // [FIX M10] — guard all self-rescheduling timer chains so they only start
+  // once per process lifetime. If onBot() were ever re-entered (e.g. via a
+  // reconnect path that doesn't fully restart the process), duplicate timer
+  // chains would accumulate silently, doubling network traffic and CPU load.
+  if (!global.__onBotTimersStarted) {
+  global.__onBotTimersStarted = true;
+
   // ─── 1. Auto-Ping — keep process alive, random 8-18 min ───────
   (function scheduleAutoPing() {
     const minMs = 8  * 60 * 1000;
@@ -1571,6 +1607,23 @@ async function onBot({ models }) {
     } catch (_) {}
     // Save reply/reaction callbacks
     try { require('./includes/login/statePersist').save(); } catch (_) {}
+    // [FIX M4] — close DB connections before exit so in-flight writes are
+    // flushed and file locks / WAL journals are released cleanly. Without this,
+    // SQLite's WAL is left open (data loss risk) and Mongoose keeps the TCP
+    // socket alive, which can prevent the process from actually terminating
+    // when the event loop still has pending I/O from those connections.
+    try {
+      const _dbType = global?.config?.data?.type;
+      if (_dbType === 'mongodb') {
+        const mongoose = require('mongoose');
+        // disconnect() is async but we can't await here; call and swallow
+        mongoose.disconnect().catch(() => {});
+      } else if (_dbType === 'sqlite') {
+        // threadModel.sequelize is the shared Sequelize instance
+        const _seq = global?.db?.threadModel?.sequelize;
+        if (_seq && typeof _seq.close === 'function') _seq.close().catch(() => {});
+      }
+    } catch (_) {}
     logger.log([
       { message: '[ SHUTDOWN ]: ', color: ['red', 'cyan'] },
       { message: 'All state saved. Goodbye.', color: 'white' }
@@ -1661,6 +1714,8 @@ async function onBot({ models }) {
       scheduleForcedCookieRefresh();
     }, intervalMs);
   }());
+
+  } // end global.__onBotTimersStarted guard
 }
 
 // ─── Connect to DB then launch ────────────────────────────────

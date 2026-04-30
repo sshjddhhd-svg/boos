@@ -57,7 +57,11 @@ function _sweepZaoHistory() {
 }
 
 module.exports.onLoad = () => {
-  global.zaoHistory = global.zaoHistory || {};
+  // [FIX H4] — use Object.create(null) instead of {} so the history store has
+  // no inherited properties (no __proto__, constructor, etc.). This eliminates
+  // the prototype-pollution risk that existed when senderID was used as a key
+  // on a plain object, since any key including "__proto__" is now just data.
+  global.zaoHistory = global.zaoHistory || Object.create(null);
   if (!global.__zaoHistorySweeper) {
     global.__zaoHistorySweeper = setInterval(_sweepZaoHistory, ZAO_HISTORY_SWEEP_MS);
     if (typeof global.__zaoHistorySweeper.unref === 'function') {

@@ -326,15 +326,19 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
       Obj.Currencies = Currencies;
       Obj.permssion = permssion;
       Obj.getText = getText2;
-      const runResult = command.run(Obj);
-      if (runResult && typeof runResult.catch === 'function') {
-        runResult.catch(e => {
+      // [FIX L1] — wrap in Promise.resolve().then() so BOTH synchronous throws
+      // AND async rejections from command.run() are caught by the same .catch().
+      // The previous code only attached .catch() when the return value had a
+      // .catch method, meaning a sync throw after a non-promise return (or a
+      // command that returns undefined) would escape error handling entirely.
+      Promise.resolve()
+        .then(() => command.run(Obj))
+        .catch(e => {
           logger.log([
             { message: '[ CMD-PROMISE ]: ', color: ['red', 'cyan'] },
             { message: `Unhandled rejection in command "${commandName}": ${e && e.message ? e.message : String(e)}`, color: 'white' }
           ]);
         });
-      }
       // [FIX Djamel] — cooldown now set BEFORE command.run (above), so
       // we don't double-write here. Kept the comment for future readers.
       if (DeveloperMode == !![])

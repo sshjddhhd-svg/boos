@@ -153,7 +153,19 @@ module.exports = function modernizeNkxApi(api) {
     ].some((k) => str.includes(k));
   }
 
+  // [FIX M2] — hard queue length cap. Under sustained sendMessage failures
+  // the pump() never drains, and each new command pushes another entry
+  // onto rateState.queue with no ceiling, growing without bound until the
+  // process is OOM-killed. Reject immediately when the queue is full so the
+  // caller (command runner) gets a real error instead of a silent memory leak.
+  const SEND_QUEUE_MAX = 500;
+
   async function enqueueSend(run) {
+    if (rateState.queue.length >= SEND_QUEUE_MAX) {
+      return Promise.reject(new Error(
+        `Send queue full (${SEND_QUEUE_MAX} items) — dropping message to prevent memory overflow`
+      ));
+    }
     return new Promise((resolve, reject) => {
       rateState.queue.push({ run, resolve, reject });
       pump();
