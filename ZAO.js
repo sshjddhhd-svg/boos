@@ -199,10 +199,28 @@ global['GoatBot'] = {
 
 // ─── Load Sequelize + language file ──────────────────────────
 const { Sequelize, sequelize } = require('./includes/database');
-const langFile = readFileSync(
-  __dirname + '/languages/' + (global['config']['language'] || 'en') + '.lang',
-  { encoding: 'utf-8' }
-).split(/\r?\n|\r/);
+// [FIX Djamel] — original called readFileSync with no try/catch, so a
+// missing or mistyped `language` value in ZAO-SETTINGS.json (e.g. "english"
+// instead of "en") crashed the entire process at boot with no useful log.
+// Now we fall back to en.lang and, if even that's gone, to an empty file
+// so the bot still starts (getText returns the diagnostic stub anyway).
+let langFile;
+try {
+  langFile = readFileSync(
+    __dirname + '/languages/' + (global['config']['language'] || 'en') + '.lang',
+    { encoding: 'utf-8' }
+  ).split(/\r?\n|\r/);
+} catch (e) {
+  logger.log([
+    { message: '[ LANG ]: ', color: ['red', 'cyan'] },
+    { message: `Could not load language "${global['config']['language']}" — falling back to en. (${e.message})`, color: 'yellow' }
+  ]);
+  try {
+    langFile = readFileSync(__dirname + '/languages/en.lang', { encoding: 'utf-8' }).split(/\r?\n|\r/);
+  } catch (_) {
+    langFile = [];
+  }
+}
 
 const langData = langFile.filter(line => line.indexOf('#') != 0 && line != '');
 

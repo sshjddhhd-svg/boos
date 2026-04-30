@@ -20,8 +20,50 @@ module.exports.languages = {
   "en": {}
 };
 
+// [FIX Djamel] — bound the in-memory chat history. The original code never
+// pruned global.zaoHistory: every replying user accumulated up to 20
+// messages forever, plus every dormant user kept their entry on the heap
+// for the lifetime of the process. On a busy bot that's a slow leak that
+// also widens the GC pause. We now:
+//   • cap the number of tracked users (LRU-evict by lastTouched)
+//   • drop sessions whose last activity is older than the TTL
+const ZAO_HISTORY_MAX_USERS = 500;
+const ZAO_HISTORY_TTL_MS    = 6 * 60 * 60 * 1000;   // 6 hours
+const ZAO_HISTORY_SWEEP_MS  = 30 * 60 * 1000;       // sweep every 30 min
+
+function _sweepZaoHistory() {
+  try {
+    const h = global.zaoHistory;
+    if (!h) return;
+    const now = Date.now();
+    const ids = Object.keys(h);
+    // 1) drop expired sessions
+    for (const id of ids) {
+      const s = h[id];
+      if (!s || !s.lastTouched || (now - s.lastTouched) > ZAO_HISTORY_TTL_MS) {
+        delete h[id];
+      }
+    }
+    // 2) cap by LRU if we're still over budget
+    const remaining = Object.keys(h);
+    if (remaining.length > ZAO_HISTORY_MAX_USERS) {
+      remaining
+        .map(id => ({ id, t: h[id].lastTouched || 0 }))
+        .sort((a, b) => a.t - b.t)                       // oldest first
+        .slice(0, remaining.length - ZAO_HISTORY_MAX_USERS)
+        .forEach(({ id }) => { delete h[id]; });
+    }
+  } catch (_) { /* best-effort cleanup */ }
+}
+
 module.exports.onLoad = () => {
   global.zaoHistory = global.zaoHistory || {};
+  if (!global.__zaoHistorySweeper) {
+    global.__zaoHistorySweeper = setInterval(_sweepZaoHistory, ZAO_HISTORY_SWEEP_MS);
+    if (typeof global.__zaoHistorySweeper.unref === 'function') {
+      global.__zaoHistorySweeper.unref();
+    }
+  }
 };
 
 const SYSTEM_PROMPT = `##  Identity 
@@ -155,12 +197,14 @@ module.exports.handleEvent = async function ({ api, event }) {
   const session = global.zaoHistory[senderID];
   if (messageReply.messageID !== session.lastBotMessageID) return;
 
+  session.lastTouched = Date.now();
   session.history.push({ role: "user", content: body.trim() });
   if (session.history.length > 20) session.history = session.history.slice(-20);
 
   try {
     const reply = await askGroq(session.history);
     session.history.push({ role: "assistant", content: reply });
+    session.lastTouched = Date.now();
 
     api.sendMessage(reply, threadID, (err, info) => {
       if (!err) session.lastBotMessageID = info.messageID;
@@ -178,16 +222,18 @@ module.exports.run = async function ({ api, event, args }) {
   if (!userMsg) return api.sendMessage("شني", threadID, messageID);
 
   if (!global.zaoHistory[senderID]) {
-    global.zaoHistory[senderID] = { history: [], lastBotMessageID: null };
+    global.zaoHistory[senderID] = { history: [], lastBotMessageID: null, lastTouched: Date.now() };
   }
 
   const session = global.zaoHistory[senderID];
+  session.lastTouched = Date.now();
   session.history.push({ role: "user", content: userMsg });
   if (session.history.length > 20) session.history = session.history.slice(-20);
 
   try {
     const reply = await askGroq(session.history);
     session.history.push({ role: "assistant", content: reply });
+    session.lastTouched = Date.now();
 
     api.sendMessage(reply, threadID, (err, info) => {
       if (!err) session.lastBotMessageID = info.messageID;

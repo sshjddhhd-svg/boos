@@ -49,7 +49,11 @@ function appendLog(line) {
   logBuffer.push(entry);
   if (logBuffer.length > MAX_BUFFER) logBuffer.shift();
   const payload = `data: ${JSON.stringify(entry)}\n\n`;
-  for (const client of sseClients) {
+  // [FIX Djamel] — snapshot the Set into an array before iterating so that
+  // delete() inside the catch can never confuse the live iterator. The
+  // previous in-place delete during for…of worked in V8 today but relied on
+  // implementation behaviour and risked dropping fan-out to peer clients.
+  for (const client of Array.from(sseClients)) {
     try { client.write(payload); } catch (_) { sseClients.delete(client); }
   }
 }

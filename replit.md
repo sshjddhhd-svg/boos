@@ -120,6 +120,22 @@ Key npm packages: `@neoaz07/nkxfca`, `express`, `fastify`, `mongoose`, `sequeliz
 - Logs stream to the panel via Server-Sent Events at `/api/logs`
 
 ## Recent Bug Fixes
+- **ZAO.js language file boot crash**: `readFileSync` for the language file
+  ran with no try/catch. A missing or mistyped `language` value in
+  `ZAO-SETTINGS.json` (e.g. `"english"` instead of `"en"`) crashed the entire
+  process at boot with no useful log. Now wrapped with a fall-back to
+  `en.lang`, and a final fall-back to an empty file so the bot still starts
+  (`getText` already returns a diagnostic stub for missing keys).
+- **SCRIPTS/ZAO-CMDS/ai.js `global.zaoHistory` memory leak**: the in-memory
+  Groq chat history was never pruned — every replying user accumulated up to
+  20 messages forever, and dormant entries persisted for the lifetime of the
+  process. Added a 30-min sweeper that drops sessions older than 6 h and
+  LRU-evicts down to 500 users. Each session now records `lastTouched` on
+  every read/write so the sweeper can age them out cleanly.
+- **Main.js SSE iteration**: `appendLog()` did `for (const client of sseClients)`
+  while calling `sseClients.delete(client)` from the catch. The behaviour
+  worked in V8 today but relied on implementation detail. Snapshotted into
+  `Array.from(sseClients)` so the live iterator is never mutated.
 - **handleCommand.js cooldown crash**: lines 208–210 referenced `client.cooldowns`
   but `client` was never declared in scope — the destructure on line 26 only
   exposes `commands` and `cooldowns`. Every command would have thrown
