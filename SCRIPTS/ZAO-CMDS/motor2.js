@@ -2,6 +2,30 @@
 
 const { motor2 } = require("../../includes/motorPersist");
 
+function _getThreadName(tid) {
+  try {
+    const info = global.data?.threadInfo?.get(String(tid));
+    if (info?.threadName) return info.threadName;
+    if (info?.name) return info.name;
+  } catch (_) {}
+  return String(tid);
+}
+
+function _fmtRelTime(ts) {
+  if (!ts) return "—";
+  const diff = Date.now() - ts;
+  const future = diff < 0;
+  const abs = Math.abs(diff);
+  const s = Math.floor(abs / 1000);
+  const m = Math.floor(s / 60);
+  const h = Math.floor(m / 60);
+  let str;
+  if (s < 60)      str = `${s}ث`;
+  else if (m < 60) str = `${m}د ${s % 60}ث`;
+  else              str = `${h}س ${m % 60}د`;
+  return future ? `خلال ${str}` : `منذ ${str}`;
+}
+
 function _save() {
   motor2.persistAll(global.motorData2 || {});
 }
@@ -178,16 +202,34 @@ module.exports.run = async function ({ api, event, args, permssion }) {
   }
 
   if (args[0] === "حالة") {
-    const tStr = data.randomTime
-      ? `🎲 عشوائي ${(data.randomRange?.min || 12000)/1000}s - ${(data.randomRange?.max || 50000)/1000}s`
-      : (data.time ? data.time/1000 + "s" : "غير محدد");
-    return api.sendMessage(
-      `📊 حالة المحرك الذكي (هذه المجموعة)\n\n` +
-      `الحالة  : ${data.status ? "✅ مفعّل" : "🔴 موقوف"}\n` +
-      `الرسالة : ${data.message || "غير محددة"}\n` +
-      `الوقت   : ${tStr}`,
-      threadID, messageID
-    );
+    const { getLoopStats } = require("../../includes/motorSafeSend");
+    const allData = global.motorData2 || {};
+    const activeEntries = Object.entries(allData).filter(([, d]) => d && d.status);
+
+    if (!activeEntries.length) {
+      return api.sendMessage("📊 المحرك الذكي\n\n⚫ لا يوجد أي غروب مفعّل حالياً.", threadID, messageID);
+    }
+
+    let msg = `📊 المحرك الذكي — ${activeEntries.length} غروب نشط\n${"━".repeat(18)}\n`;
+    for (const [tid, d] of activeEntries) {
+      const name = _getThreadName(tid);
+      const stats = getLoopStats(tid);
+      const tStr = d.randomTime && d.randomRange
+        ? `🎲 ${(d.randomRange.min||12000)/1000}s-${(d.randomRange.max||50000)/1000}s`
+        : (d.time ? d.time/1000 + "s" : "—");
+      const lastAct = (global.lastActivity || {})[tid];
+      const alive = stats ? "🟢" : "⚠️";
+      const last  = stats ? _fmtRelTime(stats.lastSentAt) : "—";
+      const next  = stats ? _fmtRelTime(stats.nextSendAt)  : "—";
+      const actStr = lastAct ? _fmtRelTime(lastAct) : "لا نشاط";
+      msg += `\n${alive} ${name.slice(0, 28)}\n`;
+      msg += `   ⏱ كل ${tStr}  |  📝 "${(d.message || "").slice(0, 20)}"\n`;
+      msg += `   آخر إرسال:  ${last}\n`;
+      msg += `   التالي:     ${next}\n`;
+      msg += `   آخر نشاط:  ${actStr}\n`;
+    }
+
+    return api.sendMessage(msg, threadID, messageID);
   }
 
   return api.sendMessage(

@@ -71,7 +71,8 @@ async function preSendEvasion(threadID) {
 
 // Track active loops per thread so we can guarantee a single live loop
 // even after restarts/restored state (prevents duplicate-send → ban).
-const _activeLoops = new Map(); // threadID -> { stop }
+// Each entry: { stop, lastSentAt, nextSendAt }
+const _activeLoops = new Map();
 
 function scheduleMotorLoop({ api, threadID, getData, onDisable }) {
   // Hard guarantee: only ONE live loop per threadID at any time.
@@ -85,6 +86,8 @@ function scheduleMotorLoop({ api, threadID, getData, onDisable }) {
   let backoffMs = 0;
   let pendingTimer = null;
   let consecutiveErrors = 0;
+  let lastSentAt = null;
+  let nextSendAt = null;
 
   function clearPending() {
     if (pendingTimer) {
@@ -132,8 +135,14 @@ function scheduleMotorLoop({ api, threadID, getData, onDisable }) {
       delay = pickJitter(base);
     }
 
+    // Record when the next send is expected so callers can display it.
+    nextSendAt = Date.now() + delay;
+    if (handle) handle.nextSendAt = nextSendAt;
+
     pendingTimer = setTimeout(async () => {
       pendingTimer = null;
+      nextSendAt = null;
+      if (handle) handle.nextSendAt = null;
       if (isStopped()) { _cleanupHandle(); return; }
 
       try {
@@ -159,7 +168,9 @@ function scheduleMotorLoop({ api, threadID, getData, onDisable }) {
           releaseSendSlot();
         }
 
-        // Successful send — reset all error tracking.
+        // Successful send — record timing and reset error tracking.
+        lastSentAt = Date.now();
+        if (handle) handle.lastSentAt = lastSentAt;
         backoffMs = 0;
         consecutiveErrors = 0;
       } catch (e) {
@@ -206,7 +217,9 @@ function scheduleMotorLoop({ api, threadID, getData, onDisable }) {
       stopped = true;
       clearPending();
       _activeLoops.delete(threadID);
-    }
+    },
+    lastSentAt: null,
+    nextSendAt: null
   };
   _activeLoops.set(threadID, handle);
 
@@ -236,4 +249,12 @@ function isActiveLoop(threadID) {
   return _activeLoops.has(String(threadID));
 }
 
-module.exports = { scheduleMotorLoop, stopMotorLoop, stopAllMotorLoops, isActiveLoop };
+// Returns timing stats for a thread's loop, or null if no loop is active.
+// { lastSentAt: number|null, nextSendAt: number|null }
+function getLoopStats(threadID) {
+  const h = _activeLoops.get(String(threadID));
+  if (!h) return null;
+  return { lastSentAt: h.lastSentAt || null, nextSendAt: h.nextSendAt || null };
+}
+
+module.exports = { scheduleMotorLoop, stopMotorLoop, stopAllMotorLoops, isActiveLoop, getLoopStats };

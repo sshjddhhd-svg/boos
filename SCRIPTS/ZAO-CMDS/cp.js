@@ -80,11 +80,44 @@ function fmtMotorTime(d) {
   return d.time ? d.time / 1000 + "s" : "—";
 }
 
+function _fmtRelTime(ts) {
+  if (!ts) return "—";
+  const diff = Date.now() - ts;
+  const future = diff < 0;
+  const abs = Math.abs(diff);
+  const s = Math.floor(abs / 1000);
+  const m = Math.floor(s / 60);
+  const h = Math.floor(m / 60);
+  let str;
+  if (s < 60)      str = `${s}ث`;
+  else if (m < 60) str = `${m}د ${s % 60}ث`;
+  else              str = `${h}س ${m % 60}د`;
+  return future ? `خلال ${str}` : `منذ ${str}`;
+}
+
 function buildGroupMenu(selected, tid, statusMsg) {
   const m1 = global.motorData[tid];
   const m2 = global.motorData2[tid];
   const lockedName = getLock(tid);
   const nickLock   = NickLocks.getLock(tid);
+
+  let m1Stats = null, m2Stats = null;
+  try {
+    const { getLoopStats } = require("../../includes/motorSafeSend");
+    if (m1?.status) m1Stats = getLoopStats(tid);
+    if (m2?.status) m2Stats = getLoopStats(tid);
+  } catch (_) {}
+
+  function motorLine(d, stats) {
+    if (!d?.status) return `   📝 "${d?.message || "لم تُضبط"}" · ⏱ ${fmtMotorTime(d)}\n`;
+    const last = stats ? _fmtRelTime(stats.lastSentAt) : "—";
+    const next = stats ? _fmtRelTime(stats.nextSendAt)  : "—";
+    return (
+      `   📝 "${(d.message || "لم تُضبط").slice(0, 22)}" · ⏱ ${fmtMotorTime(d)}\n`
+      + `   آخر إرسال: ${last}  |  التالي: ${next}\n`
+    );
+  }
+
   return (
     (statusMsg ? statusMsg + "\n\n" : "")
     + `👥 ${selected.name}\n🆔 ${tid}\n`
@@ -92,9 +125,9 @@ function buildGroupMenu(selected, tid, statusMsg) {
     + (nickLock   ? `🔒 كنية مقفولة (${nickLock.scope === "bot" ? "بوت" : "الجميع"}): "${nickLock.nickname}"\n` : "")
     + `━━━━━━━━━━━━━━━\n`
     + `📍 المحرك العادي: ${m1?.status ? "🟢 شغّال" : "⚫ متوقف"}\n`
-    + `   📝 "${m1?.message || "لم تُضبط"}" · ⏱ ${fmtMotorTime(m1)}\n\n`
-    + `📍 المحرك الذكي: ${m2?.status ? "🟢 شغّال" : "⚫ متوقف"}\n`
-    + `   📝 "${m2?.message || "لم تُضبط"}" · ⏱ ${fmtMotorTime(m2)}\n`
+    + motorLine(m1, m1Stats)
+    + `\n📍 المحرك الذكي: ${m2?.status ? "🟢 شغّال" : "⚫ متوقف"}\n`
+    + motorLine(m2, m2Stats)
     + `━━━━━━━━━━━━━━━\n`
     + "1 - تفعيل المحرك العادي\n"
     + "2 - إيقاف المحرك العادي\n"
