@@ -1,12 +1,22 @@
 {
   "29764253159885334": {
     "status": false,
-    "message": null,
-    "time": 40000,
+    "message": "test",
+    "time": 5000,
     "randomTime": true,
     "randomRange": {
       "min": 20000,
       "max": 60000
+    }
+  },
+  "test123": {
+    "status": false,
+    "message": "hello",
+    "time": 20000,
+    "randomTime": true,
+    "randomRange": {
+      "min": 12000,
+      "max": 40000
     }
   }
 }

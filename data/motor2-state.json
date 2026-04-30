@@ -1,8 +1,8 @@
 {
   "29764253159885334": {
     "status": false,
-    "message": null,
-    "time": null,
+    "message": "test",
+    "time": 5000,
     "randomTime": false,
     "randomRange": null
   }

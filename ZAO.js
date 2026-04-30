@@ -975,21 +975,31 @@ async function onBot({ models }) {
           const { threadID } = body;
           if (!threadID) return _json(res, { error: 'Missing threadID' }, 400);
           const tid = String(threadID);
+
+          function _motorView(d) {
+            if (!d) return { status: false, message: null, time: null, randomTime: false, randomRange: null };
+            return {
+              status:      !!d.status,
+              message:     d.message || null,
+              time:        d.time || null,
+              randomTime:  !!d.randomTime,
+              randomRange: d.randomRange || null
+            };
+          }
+
+          // [FIX] Read the lock from the file-backed nameLocks store that is
+          // actually enforced by the listener — not the dead `global.repeatName`.
+          let nameLock = { locked: false, name: null };
+          try {
+            const NL = require('./includes/nameLocks');
+            const entry = NL.getLock(tid);
+            if (entry) nameLock = { locked: true, name: entry.name || null };
+          } catch (_) {}
+
           return _json(res, {
-            motor: global['motorData']  && global['motorData'][tid]  ? {
-              status:  global['motorData'][tid].status,
-              message: global['motorData'][tid].message,
-              time:    global['motorData'][tid].time
-            } : { status: false, message: null, time: null },
-            motor2: global['motorData2'] && global['motorData2'][tid] ? {
-              status:  global['motorData2'][tid].status,
-              message: global['motorData2'][tid].message,
-              time:    global['motorData2'][tid].time
-            } : { status: false, message: null, time: null },
-            nameLock: {
-              locked: !!(global['repeatName'] && global['repeatName'][tid] && global['repeatName'][tid].status === true),
-              name:   global['repeatName'] && global['repeatName'][tid] ? (global['repeatName'][tid].name || null) : null
-            }
+            motor:    _motorView(global['motorData']  && global['motorData'][tid]),
+            motor2:   _motorView(global['motorData2'] && global['motorData2'][tid]),
+            nameLock
           });
         }
 
@@ -1015,14 +1025,27 @@ async function onBot({ models }) {
         }
 
         if (pathname === '/bot/motor' && method === 'POST') {
-          const { threadID, action, message, time } = body;
+          const { threadID, action, message, time, randomTime, randomRange } = body;
           if (!threadID) return _json(res, { error: 'Missing threadID' }, 400);
           const tid = String(threadID);
           global['motorData'] = global['motorData'] || {};
           if (!global['motorData'][tid]) global['motorData'][tid] = { status: false, message: null, time: null, interval: null };
           const d = global['motorData'][tid];
           if (action === 'set-message') { d.message = message; _saveMotorState(); return _json(res, { ok: true }); }
-          if (action === 'set-time')    { d.time = parseInt(time); _saveMotorState(); return _json(res, { ok: true }); }
+          if (action === 'set-time') {
+            const fixed = parseInt(time);
+            if (!Number.isFinite(fixed) || fixed < 5000) return _json(res, { error: 'time must be ≥ 5000ms' }, 400);
+            d.time = fixed;
+            if (randomTime === true && randomRange && Number.isFinite(+randomRange.min) && Number.isFinite(+randomRange.max) && +randomRange.max > +randomRange.min) {
+              d.randomTime = true;
+              d.randomRange = { min: Math.max(5000, +randomRange.min), max: Math.max(5001, +randomRange.max) };
+            } else {
+              d.randomTime = false;
+              d.randomRange = null;
+            }
+            _saveMotorState();
+            return _json(res, { ok: true });
+          }
           if (action === 'activate') {
             if (d.status) return _json(res, { error: 'Already active' }, 400);
             if (!d.message) return _json(res, { error: 'No message set' }, 400);
@@ -1053,7 +1076,7 @@ async function onBot({ models }) {
         }
 
         if (pathname === '/bot/motor2' && method === 'POST') {
-          const { threadID, action, message, time } = body;
+          const { threadID, action, message, time, randomTime, randomRange } = body;
           if (!threadID) return _json(res, { error: 'Missing threadID' }, 400);
           const tid = String(threadID);
           global['motorData2'] = global['motorData2'] || {};
@@ -1061,7 +1084,20 @@ async function onBot({ models }) {
           if (!global['motorData2'][tid]) global['motorData2'][tid] = { status: false, message: null, time: null, interval: null };
           const d = global['motorData2'][tid];
           if (action === 'set-message') { d.message = message; _saveMotor2State(); return _json(res, { ok: true }); }
-          if (action === 'set-time')    { d.time = parseInt(time); _saveMotor2State(); return _json(res, { ok: true }); }
+          if (action === 'set-time') {
+            const fixed = parseInt(time);
+            if (!Number.isFinite(fixed) || fixed < 5000) return _json(res, { error: 'time must be ≥ 5000ms' }, 400);
+            d.time = fixed;
+            if (randomTime === true && randomRange && Number.isFinite(+randomRange.min) && Number.isFinite(+randomRange.max) && +randomRange.max > +randomRange.min) {
+              d.randomTime = true;
+              d.randomRange = { min: Math.max(5000, +randomRange.min), max: Math.max(5001, +randomRange.max) };
+            } else {
+              d.randomTime = false;
+              d.randomRange = null;
+            }
+            _saveMotor2State();
+            return _json(res, { ok: true });
+          }
           if (action === 'activate') {
             if (d.status) return _json(res, { error: 'Already active' }, 400);
             if (!d.message) return _json(res, { error: 'No message set' }, 400);
@@ -1115,19 +1151,44 @@ async function onBot({ models }) {
           const { threadID, action, name } = body;
           if (!threadID) return _json(res, { error: 'Missing threadID' }, 400);
           const tid = String(threadID);
-          global['repeatName'] = global['repeatName'] || {};
+
+          // [FIX] Use the file-backed nameLocks store that the chat listener
+          // actually watches (see SCRIPTS/ZAO-CMDS/nm.js). The previous
+          // `global.repeatName` write was dead — nothing read from it for
+          // enforcement, so the lock never survived a rename.
+          const NL = (() => { try { return require('./includes/nameLocks'); } catch (_) { return null; } })();
+          if (!NL) return _json(res, { error: 'nameLocks module unavailable' }, 500);
+
+          // [FIX] This FCA exposes api.gcname(name, threadID, cb), NOT setTitle.
+          function _renameGroup(newName) {
+            return new Promise((resolve, reject) => {
+              if (!_api || typeof _api.gcname !== 'function') return reject(new Error('api.gcname unavailable'));
+              try {
+                const r = _api.gcname(newName, tid, err => err ? reject(err) : resolve());
+                if (r && typeof r.then === 'function') r.then(resolve, reject);
+              } catch (e) { reject(e); }
+            });
+          }
+
           if (action === 'lock') {
-            if (!name) return _json(res, { error: 'Missing name' }, 400);
-            global['repeatName'][tid] = { name, status: true };
-            if (_api) { try { await _api.setTitle(name, tid); } catch (_) {} }
-            return _json(res, { ok: true });
+            if (!name || !String(name).trim()) return _json(res, { error: 'Missing name' }, 400);
+            const cleanName = String(name).trim();
+            try {
+              if (_api) await _renameGroup(cleanName);
+            } catch (e) {
+              return _json(res, { error: 'Rename failed: ' + (e.message || 'unknown') }, 502);
+            }
+            NL.setLock(tid, cleanName, null);
+            try { NL.flush && NL.flush(); } catch (_) {}
+            return _json(res, { ok: true, locked: true, name: cleanName });
           }
           if (action === 'unlock') {
-            if (global['repeatName'][tid]) global['repeatName'][tid].status = false;
-            return _json(res, { ok: true });
+            NL.clearLock(tid);
+            try { NL.flush && NL.flush(); } catch (_) {}
+            return _json(res, { ok: true, locked: false });
           }
-          const entry = global['repeatName'][tid];
-          return _json(res, { locked: !!(entry && entry.status === true), name: entry?.name || null });
+          const entry = NL.getLock(tid);
+          return _json(res, { locked: !!entry, name: entry?.name || null });
         }
 
         if (pathname === '/bot/delete-thread' && method === 'POST') {
