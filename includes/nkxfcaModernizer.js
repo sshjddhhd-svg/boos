@@ -85,11 +85,26 @@ module.exports = function modernizeNkxApi(api) {
     queue: []
   };
 
+  // Size caps prevent unbounded Map growth over long uptimes.
+  // When the limit is hit the oldest entries (first inserted) are evicted.
+  const CACHE_MAX_THREADS = 800;
+  const CACHE_MAX_USERS   = 2000;
+
   const cache = {
     threads: new Map(),
     users: new Map(),
     dirty: false
   };
+
+  function _evict(map, maxSize) {
+    if (map.size <= maxSize) return;
+    const excess = map.size - maxSize;
+    let i = 0;
+    for (const key of map.keys()) {
+      if (i++ >= excess) break;
+      map.delete(key);
+    }
+  }
 
   const cachePath = path.join(process.cwd(), cfg.sqliteCacheFile);
   try {
@@ -238,6 +253,7 @@ module.exports = function modernizeNkxApi(api) {
       const p = Promise.resolve(original.getThreadInfo(threadID)).then((info) => {
         if (info) {
           cache.threads.set(key, info);
+          _evict(cache.threads, CACHE_MAX_THREADS);
           cache.dirty = true;
         }
         return info;
@@ -255,6 +271,7 @@ module.exports = function modernizeNkxApi(api) {
         const data = info && info[key] ? info[key] : null;
         if (data) {
           cache.users.set(key, data);
+          _evict(cache.users, CACHE_MAX_USERS);
           cache.dirty = true;
         }
         return info;

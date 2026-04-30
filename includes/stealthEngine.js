@@ -53,6 +53,11 @@ function isNightMode() {
   return hour >= start || hour < end;
 }
 
+// Stale-entry eviction: any thread that had no burst activity within this
+// window (15 min) is safe to remove from the counter and jitter Maps.
+const _MAP_PRUNE_INTERVAL_MS = 5 * 60 * 1000;   // run prune every 5 min
+const _MAP_STALE_AGE_MS      = 15 * 60 * 1000;  // entries older than 15 min
+
 class StealthEngine {
   constructor() {
     this._burstCounters   = new Map();
@@ -60,6 +65,36 @@ class StealthEngine {
     this._threadJitter    = new Map();
     this._fingerprint     = null;
     this._lockFingerprint();
+    this._startPruner();
+  }
+
+  _startPruner() {
+    const timer = setInterval(() => {
+      try {
+        const now    = Date.now();
+        const cutoff = now - _MAP_STALE_AGE_MS;
+        // Remove threads whose last burst stamp is older than the stale window
+        for (const [key, entry] of this._burstCounters.entries()) {
+          const lastStamp = Array.isArray(entry.stamps) && entry.stamps.length
+            ? entry.stamps[entry.stamps.length - 1]
+            : (entry.windowStart || 0);
+          if (lastStamp < cutoff) {
+            this._burstCounters.delete(key);
+            this._threadJitter.delete(key);
+          }
+        }
+        // Also evict expired cooldown entries that were never queried
+        for (const [key, until] of this._burstCooldowns.entries()) {
+          if (now >= until) this._burstCooldowns.delete(key);
+        }
+        // Evict jitter entries for threads not seen in burstCounters at all
+        for (const key of this._threadJitter.keys()) {
+          if (!this._burstCounters.has(key)) this._threadJitter.delete(key);
+        }
+      } catch (_) {}
+    }, _MAP_PRUNE_INTERVAL_MS);
+    // Don't hold the event loop open for this housekeeping timer
+    if (typeof timer.unref === 'function') timer.unref();
   }
 
   _lockFingerprint() {

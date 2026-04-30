@@ -123,6 +123,11 @@ module.exports = function ({ Users, Threads, Currencies }) {
         // single message and silently loop forever.
         try {
           const infoUsers = await Users.getInfo(senderID);
+          // Guard: getInfo can return null/undefined on rate limits or FB
+          // permission errors. Without this check, infoUsers.name throws
+          // a TypeError that is silently swallowed by the catch block,
+          // leaving the user permanently without a resolved name.
+          if (!infoUsers || typeof infoUsers.name !== 'string' || !infoUsers.name) return;
           userName.set(senderID, infoUsers.name);
           await Users.setData(senderID, { name: infoUsers.name });
         } catch (e) {}

@@ -826,7 +826,9 @@ async function onBot({ models }) {
       global['client']['handleReaction']  = [];
 
       const loaded = [], errors = [];
-      const disabled = global['config']['commandDisabled'] || [];
+      const disabled = Array.isArray(global['config']['commandDisabled'])
+        ? global['config']['commandDisabled']
+        : [];
 
       for (const file of files) {
         if (disabled.includes(file)) continue;
