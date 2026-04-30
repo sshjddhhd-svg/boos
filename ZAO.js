@@ -871,6 +871,35 @@ async function onBot({ models }) {
           return _json(res, { ok: true, ...result });
         }
 
+        if (pathname === '/bot/mqtt-status' && method === 'GET') {
+          try {
+            const mqttHealth = require('./includes/mqttHealthCheck');
+            const status = typeof mqttHealth.getStatus === 'function'
+              ? mqttHealth.getStatus()
+              : {};
+            return _json(res, {
+              ok: true,
+              ...status,
+              listenerGen: typeof _listenerGen !== 'undefined' ? _listenerGen : null,
+              botID: global['botUserID'] || null
+            });
+          } catch (e) {
+            return _json(res, { error: e.message }, 500);
+          }
+        }
+
+        if (pathname === '/bot/restart-listener' && method === 'POST') {
+          if (!_api) return _json(res, { error: 'Bot not connected' }, 503);
+          if (typeof global['_restartListener'] !== 'function')
+            return _json(res, { error: 'Listener restart not wired yet — bot still initialising' }, 503);
+          try {
+            global['_restartListener']('manual-panel');
+            return _json(res, { ok: true, message: 'MQTT listener restart triggered' });
+          } catch (e) {
+            return _json(res, { error: e.message }, 500);
+          }
+        }
+
         if (pathname === '/bot/groups' && method === 'GET') {
           if (!_api) return _json(res, []);
           try {

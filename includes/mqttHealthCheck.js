@@ -1,6 +1,8 @@
-let healthTimer = null;
-let restartCount = 0;
-let backoffMs = 0;
+let healthTimer    = null;
+let restartCount   = 0;
+let backoffMs      = 0;
+let lastRestartTs  = null;   // timestamp of the most recent restart attempt
+let lastRestartReason = null; // reason string passed to _restartListener
 
 function getConfig() {
   const cfg = global.config?.mqttHealthCheck || {};
@@ -114,9 +116,17 @@ async function doHealthCheck() {
     const pauseMs = randomBetween(800, 2500);
     await new Promise(r => setTimeout(r, pauseMs));
 
-    global.lastMqttActivity = Date.now();
+    // Do NOT stamp lastMqttActivity here — safeRestartListener already stamps
+    // it when the new listenMqtt handle is confirmed open (line ~653 ZAO.js).
+    // Stamping early masked failed restarts: if the new listener never fired,
+    // the next health cycle saw silence of only ~2-5 min (< silentTimeoutMs)
+    // and skipped the restart entirely, stalling recovery for another full
+    // timeout window.
+    const restartReason = `mqtt-health-${restartCount}-of-${getConfig().maxRestarts}`;
+    lastRestartTs     = Date.now();
+    lastRestartReason = restartReason;
     log('info', 'إعادة تشغيل المستمع لاسترداد MQTT...');
-    global._restartListener();
+    global._restartListener(restartReason);
     restartCount = 0;
     backoffMs    = 0;
   } catch (e) {
@@ -138,8 +148,10 @@ function scheduleNextCheck() {
 
 function startHealthCheck() {
   if (healthTimer) clearTimeout(healthTimer);
-  restartCount = 0;
-  backoffMs    = 0;
+  restartCount      = 0;
+  backoffMs         = 0;
+  lastRestartTs     = null;
+  lastRestartReason = null;
   global.lastMqttActivity = Date.now();
 
   const cfg = getConfig();
@@ -161,4 +173,29 @@ function stopHealthCheck() {
   healthTimer = null;
 }
 
-module.exports = { startHealthCheck, stopHealthCheck };
+/**
+ * Returns a snapshot of the watchdog's current state.
+ * Used by /bot/mqtt-status in ZAO.js's internal panel.
+ */
+function getStatus() {
+  const cfg         = getConfig();
+  const now         = Date.now();
+  const lastActivity = global.lastMqttActivity || null;
+  const silentForMs = lastActivity ? (now - lastActivity) : null;
+  return {
+    enabled:           cfg.enable,
+    watcherActive:     healthTimer !== null,
+    mqttAlive:         lastActivity ? silentForMs < 120000 : false,
+    silentForMs,
+    silentForSec:      silentForMs !== null ? Math.floor(silentForMs / 1000) : null,
+    silentTimeoutMs:   cfg.silentTimeoutMs,
+    lastActivity:      lastActivity ? new Date(lastActivity).toISOString() : null,
+    restartCount,
+    maxRestarts:       cfg.maxRestarts,
+    backoffMs,
+    lastRestartTs:     lastRestartTs ? new Date(lastRestartTs).toISOString() : null,
+    lastRestartReason
+  };
+}
+
+module.exports = { startHealthCheck, stopHealthCheck, getStatus };
