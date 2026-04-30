@@ -41,6 +41,12 @@ const logBuffer  = [];
 const MAX_BUFFER = 1000;
 const sseClients = new Set();
 
+require('./includes/utils/netmon').start(() => {
+  isStopping = true;
+  if (pendingRestartTimer) { clearTimeout(pendingRestartTimer); pendingRestartTimer = null; }
+  if (botChild) { try { botChild.kill('SIGKILL'); } catch (_) {} botChild = null; }
+});
+
 function stripAnsi(str) {
   return str.replace(/\x1B\[[0-9;]*[mGKHFJ]/g, '').replace(/\r/g, '');
 }
