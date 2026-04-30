@@ -1,14 +1,14 @@
 const axios = require("axios");
 
-const GROQ_API_KEY = process.env.GROQ_API_KEY || "sk_gmuBJIeP6oAVP7d2m7bHWGdyb3FYvrkn8yPQcqC2BEazIkFlxKm4";
-const GROQ_MODEL = "openai/gpt-oss-120b";
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "";
+const OPENROUTER_MODEL = "openai/gpt-4o";
 
 module.exports.config = {
   name: "زاو",
   version: "2.0.0",
   hasPermssion: 0,
   credits: "لحواك كحبة تسرقني نك مك",
-  description: "محادثة مع Groq AI",
+  description: "محادثة مع OpenRouter AI",
   commandCategory: "ذكاء اصطناعي",
   usages: "زاو [رسالتك]",
   cooldowns: 3,
@@ -162,7 +162,7 @@ const SYSTEM_PROMPT = `##  Identity
 
 `;
 
-async function askGroq(history) {
+async function askAI(history) {
   const messages = [
     { role: "system", content: SYSTEM_PROMPT },
     ...history.map(msg => ({
@@ -172,9 +172,9 @@ async function askGroq(history) {
   ];
 
   const res = await axios.post(
-    "https://api.groq.com/openai/v1/chat/completions",
+    "https://openrouter.ai/api/v1/chat/completions",
     {
-      model: GROQ_MODEL,
+      model: OPENROUTER_MODEL,
       messages: messages,
       max_tokens: 512,
       temperature: 0.9
@@ -182,7 +182,9 @@ async function askGroq(history) {
     {
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${GROQ_API_KEY}`
+        "Authorization": `Bearer ${OPENROUTER_API_KEY}`,
+        "HTTP-Referer": "https://zaobot.replit.app",
+        "X-OpenRouter-Title": "ZAO Bot"
       }
     }
   );
@@ -206,7 +208,7 @@ module.exports.handleEvent = async function ({ api, event }) {
   if (session.history.length > 20) session.history = session.history.slice(-20);
 
   try {
-    const reply = await askGroq(session.history);
+    const reply = await askAI(session.history);
     session.history.push({ role: "assistant", content: reply });
     session.lastTouched = Date.now();
 
@@ -235,7 +237,7 @@ module.exports.run = async function ({ api, event, args }) {
   if (session.history.length > 20) session.history = session.history.slice(-20);
 
   try {
-    const reply = await askGroq(session.history);
+    const reply = await askAI(session.history);
     session.history.push({ role: "assistant", content: reply });
     session.lastTouched = Date.now();
 
