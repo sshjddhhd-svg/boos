@@ -59,14 +59,17 @@ function rotateLargeLogs(dir, maxBytes, keepBytes) {
   return rotated;
 }
 
-/** Keep only the newest `maxFiles` regular files in `dir`. Returns count removed. */
-function pruneDirectory(dir, maxFiles) {
+/** Keep only the newest `maxFiles` regular files in `dir`. Returns count removed.
+ *  Files matching `excludeRegex` are never considered for deletion (so e.g.
+ *  cookieSnapshot's per-basename ring isn't clobbered by a generic mtime sort). */
+function pruneDirectory(dir, maxFiles, excludeRegex) {
   if (typeof maxFiles !== 'number') maxFiles = 10;
   let removed = 0;
   try {
     if (!fs.existsSync(dir)) return 0;
     const entries = [];
     for (const name of fs.readdirSync(dir)) {
+      if (excludeRegex && excludeRegex.test(name)) continue;
       const fp = path.join(dir, name);
       try {
         const st = fs.statSync(fp);
@@ -82,6 +85,11 @@ function pruneDirectory(dir, maxFiles) {
   return removed;
 }
 
+// Cookie snapshots are managed by includes/cookieSnapshot.js (per-basename
+// ring). Skip them in any generic backups/ pruning so we never delete a
+// known-good cookie snapshot just because the backups dir grew.
+const SNAPSHOT_EXCLUDE = /-snap-\d{8}-\d{6}\.json$/;
+
 function tick(opts) {
   const log = _logger();
   const cwd = process.cwd();
@@ -93,7 +101,7 @@ function tick(opts) {
   if (r1) tasks.push(`rotated ${r1} file(s) in logs/`);
   const r2 = rotateLargeLogs('/tmp/logs', 5 * 1024 * 1024, 1 * 1024 * 1024);
   if (r2) tasks.push(`rotated ${r2} file(s) in /tmp/logs`);
-  const p1 = pruneDirectory(path.join(cwd, 'backups'), 10);
+  const p1 = pruneDirectory(path.join(cwd, 'backups'), 10, SNAPSHOT_EXCLUDE);
   if (p1) tasks.push(`pruned ${p1} backup(s)`);
 
   // Pressure escalation — much tighter caps when disk is filling
@@ -104,7 +112,7 @@ function tick(opts) {
   if (cwdHigh || tmpHigh) {
     const r3 = rotateLargeLogs(path.join(cwd, 'logs'),  1 * 1024 * 1024, 256 * 1024);
     const r4 = rotateLargeLogs('/tmp/logs',             1 * 1024 * 1024, 256 * 1024);
-    const p2 = pruneDirectory(path.join(cwd, 'backups'), 3);
+    const p2 = pruneDirectory(path.join(cwd, 'backups'), 3, SNAPSHOT_EXCLUDE);
     const p3 = pruneDirectory(path.join(cwd, 'data', 'tmp'), 5);
     const p4 = pruneDirectory('/tmp', 100);
     if (r3) tasks.push(`HIGH-USAGE rotated ${r3} logs/`);
