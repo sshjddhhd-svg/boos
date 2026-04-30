@@ -1,6 +1,6 @@
 const axios = require("axios");
 
-const GROQ_API_KEY = process.env.GROQ_API_KEY || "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";
+const GROQ_API_KEY = process.env.GROQ_API_KEY || "sk_gmuBJIeP6oAVP7d2m7bHWGdyb3FYvrkn8yPQcqC2BEazIkFlxKm4";
 const GROQ_MODEL = "openai/gpt-oss-120b";
 
 module.exports.config = {
