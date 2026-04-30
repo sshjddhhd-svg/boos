@@ -2,105 +2,112 @@
   {
     "key": "dbln",
     "value": "%7B%2261589253352500%22%3A%22oEACL7Ci%22%7D",
-    "expires": "2027-04-30T18:57:13.000Z",
+    "expires": "2027-04-30T19:17:26.000Z",
     "domain": "facebook.com",
     "path": "/",
     "hostOnly": false,
-    "creation": "2026-04-30T18:57:13.596Z",
-    "lastAccessed": "2026-04-30T19:07:17.303Z"
+    "creation": "2026-04-30T19:17:26.463Z",
+    "lastAccessed": "2026-04-30T19:18:17.056Z"
   },
   {
     "key": "datr",
     "value": "93XzadkM1N3L5r3pe-eZiUuU",
-    "expires": "2027-04-30T18:57:13.000Z",
+    "expires": "2027-04-30T19:17:26.000Z",
     "domain": "facebook.com",
     "path": "/",
     "hostOnly": false,
-    "creation": "2026-04-30T18:57:13.598Z",
-    "lastAccessed": "2026-04-30T19:07:17.303Z"
+    "creation": "2026-04-30T19:17:26.465Z",
+    "lastAccessed": "2026-04-30T19:18:17.056Z"
   },
   {
     "key": "ps_l",
     "value": "1",
-    "expires": "2027-04-30T18:57:13.000Z",
+    "expires": "2027-04-30T19:17:26.000Z",
     "domain": "facebook.com",
     "path": "/",
     "hostOnly": false,
-    "creation": "2026-04-30T18:57:13.599Z",
-    "lastAccessed": "2026-04-30T19:07:17.303Z"
+    "creation": "2026-04-30T19:17:26.465Z",
+    "lastAccessed": "2026-04-30T19:18:17.056Z"
   },
   {
     "key": "ps_n",
     "value": "1",
-    "expires": "2027-04-30T18:57:13.000Z",
+    "expires": "2027-04-30T19:17:26.000Z",
     "domain": "facebook.com",
     "path": "/",
     "hostOnly": false,
-    "creation": "2026-04-30T18:57:13.599Z",
-    "lastAccessed": "2026-04-30T19:07:17.303Z"
+    "creation": "2026-04-30T19:17:26.465Z",
+    "lastAccessed": "2026-04-30T19:18:17.056Z"
   },
   {
     "key": "sb",
     "value": "93Xzadey4IFy0sUEuey_FvHH",
-    "expires": "2027-04-30T18:57:13.000Z",
+    "expires": "2027-04-30T19:17:26.000Z",
     "domain": "facebook.com",
     "path": "/",
     "hostOnly": false,
-    "creation": "2026-04-30T18:57:13.599Z",
-    "lastAccessed": "2026-04-30T19:07:17.303Z"
+    "creation": "2026-04-30T19:17:26.466Z",
+    "lastAccessed": "2026-04-30T19:18:17.056Z"
   },
   {
     "key": "wd",
     "value": "1600x779",
-    "expires": "2027-04-30T18:57:13.000Z",
+    "expires": "2027-04-30T19:17:26.000Z",
     "domain": "facebook.com",
     "path": "/",
     "hostOnly": false,
-    "creation": "2026-04-30T18:57:13.599Z",
-    "lastAccessed": "2026-04-30T19:07:17.303Z"
+    "creation": "2026-04-30T19:17:26.466Z",
+    "lastAccessed": "2026-04-30T19:18:17.056Z"
   },
   {
     "key": "c_user",
     "value": "61589253352500",
-    "expires": "2027-04-30T18:57:13.000Z",
+    "expires": "2027-04-30T19:17:39.000Z",
+    "maxAge": 31536000,
     "domain": "facebook.com",
     "path": "/",
+    "secure": true,
     "hostOnly": false,
-    "creation": "2026-04-30T18:57:13.600Z",
-    "lastAccessed": "2026-04-30T19:07:17.303Z"
+    "creation": "2026-04-30T19:17:26.466Z",
+    "lastAccessed": "2026-04-30T19:18:17.056Z",
+    "sameSite": "none"
   },
   {
     "key": "xs",
-    "value": "49%3A2GUfu-09CuKsBQ%3A2%3A1777563494%3A-1%3A-1%3A%3AAczlJgQPFFBtJoN1r0iukEZBXNJXNqWSCBrjUgrHNz8",
-    "expires": "2027-04-30T18:57:13.000Z",
+    "value": "49%3A2GUfu-09CuKsBQ%3A2%3A1777563494%3A-1%3A-1%3A%3AAcwgz5Hk3VlTeJ0Y3LyoCfT8gYmhxZg0d_nwrmiKBK8",
+    "expires": "2027-04-30T19:17:39.000Z",
+    "maxAge": 31536000,
     "domain": "facebook.com",
     "path": "/",
+    "secure": true,
+    "httpOnly": true,
     "hostOnly": false,
-    "creation": "2026-04-30T18:57:13.600Z",
-    "lastAccessed": "2026-04-30T19:07:17.303Z"
+    "creation": "2026-04-30T19:17:26.466Z",
+    "lastAccessed": "2026-04-30T19:18:17.056Z",
+    "sameSite": "none"
   },
   {
     "key": "fr",
-    "value": "1WRHJkLi3j9SEtDWv.AWeRhe0yPTNYxrj4HIrn5_7XdJ_Hq0T-sEz1zl0ZFwQ30Ku0GYE.Bp86XP..AAA.0.0.Bp86YJ.AWcbxlmY3Vqex6kLXHWkHCi1nPg",
-    "expires": "2026-07-29T18:57:13.000Z",
+    "value": "19FjFgFIkbmb3lc7X.AWfDPjrFzJaJcwVWOF4h4Kzu-yyqwn4TNs5-fV4VsME77-p-t6Q.Bp86rT..AAA.0.0.Bp86rT.AWelBAhG5OJZooVS8oo5XZTCYnE",
+    "expires": "2026-07-29T19:17:39.000Z",
     "maxAge": 7776000,
     "domain": "facebook.com",
     "path": "/",
     "secure": true,
     "httpOnly": true,
     "hostOnly": false,
-    "creation": "2026-04-30T18:57:13.600Z",
-    "lastAccessed": "2026-04-30T19:07:17.303Z",
+    "creation": "2026-04-30T19:17:26.466Z",
+    "lastAccessed": "2026-04-30T19:18:17.056Z",
     "sameSite": "none"
   },
   {
     "key": "presence",
     "value": "C%7B%22lm3%22%3A%22g.29764253159885334%22%2C%22t3%22%3A%5B%5D%2C%22utc3%22%3A1777591226066%2C%22v%22%3A1%7D",
-    "expires": "2027-04-30T18:57:13.000Z",
+    "expires": "2027-04-30T19:17:26.000Z",
     "domain": "facebook.com",
     "path": "/",
     "hostOnly": false,
-    "creation": "2026-04-30T18:57:13.600Z",
-    "lastAccessed": "2026-04-30T19:07:17.303Z"
+    "creation": "2026-04-30T19:17:26.466Z",
+    "lastAccessed": "2026-04-30T19:18:17.056Z"
   }
 ]

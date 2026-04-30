@@ -13,6 +13,9 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
     logger = require("../../utils/log.js");
   const chalk = require("chalk");
   const moment = require("moment-timezone");
+  // [PROTECT] sandbox + per-command error budget
+  const _sandbox    = (() => { try { return require("../commandSandbox");      } catch (_) { return null; } })();
+  const _errBudget  = (() => { try { return require("../commandErrorBudget");  } catch (_) { return null; } })();
   
  return async function ({ event, message: _message }) {
     const message = _message;
@@ -143,6 +146,9 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
         require("../autoLockGuard").record(senderID);
       }
     } catch (_) {}
+    // [PROTECT] graceful-shutdown drain — once draining, accept no new dispatches.
+    if (global.__draining === true) return;
+
     var command = commands.get(commandName);
     if (!command) {
       var allCommandName = [];
@@ -158,6 +164,12 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
       else
         return;
     }
+
+    // [PROTECT] error-budget trip — silently skip commands currently in cooldown
+    // due to repeated unhandled errors (admins were already notified once).
+    try {
+      if (_errBudget && _errBudget.isTripped(command.config.name)) return;
+    } catch (_) {}
   
     if (commandBanned.get(threadID) || commandBanned.get(senderID)) {
       if (!ADMINBOT.includes(senderID)) {
@@ -328,17 +340,19 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
       Obj.getText = getText2;
       // [FIX L1] — wrap in Promise.resolve().then() so BOTH synchronous throws
       // AND async rejections from command.run() are caught by the same .catch().
-      // The previous code only attached .catch() when the return value had a
-      // .catch method, meaning a sync throw after a non-promise return (or a
-      // command that returns undefined) would escape error handling entirely.
-      Promise.resolve()
-        .then(() => command.run(Obj))
-        .catch(e => {
-          logger.log([
-            { message: '[ CMD-PROMISE ]: ', color: ['red', 'cyan'] },
-            { message: `Unhandled rejection in command "${commandName}": ${e && e.message ? e.message : String(e)}`, color: 'white' }
-          ]);
-        });
+      // [PROTECT] commandSandbox enforces a 30s wall-clock timeout so a hung
+      // command can never freeze the listener; commandErrorBudget tallies any
+      // rejection so a chronically-broken command auto-disables for 1h.
+      const _runPromise = _sandbox
+        ? _sandbox.runWithTimeout(() => command.run(Obj), 'cmd:' + commandName)
+        : Promise.resolve().then(() => command.run(Obj));
+      _runPromise.catch(e => {
+        logger.log([
+          { message: '[ CMD-PROMISE ]: ', color: ['red', 'cyan'] },
+          { message: `Unhandled rejection in command "${commandName}": ${e && e.message ? e.message : String(e)}`, color: 'white' }
+        ]);
+        try { if (_errBudget) _errBudget.record(command.config.name, e); } catch (_) {}
+      });
       // [FIX Djamel] — cooldown now set BEFORE command.run (above), so
       // we don't double-write here. Kept the comment for future readers.
       if (DeveloperMode == !![])

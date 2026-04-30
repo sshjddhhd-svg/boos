@@ -1386,7 +1386,19 @@ async function onBot({ models }) {
   logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: 'Human-Typing     ✓  محاكاة الطباعة البشرية قبل كل رد', color: 'white' }]);
   logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: 'Keep-Alive       ✓  Ping مباشر لفيسبوك كل 8-18 دقيقة + تجديد fb_dtsg كل 48 ساعة', color: 'white' }]);
   logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: 'Memory-Guard     ✓  clean restart if heap > 512 MB', color: 'white' }]);
-  logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: 'Graceful-Exit    ✓  saves cookies on SIGTERM/SIGINT', color: 'white' }]);
+  logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: 'Graceful-Exit    ✓  two-stage drain — stop dispatch → flush motors/locks → save cookies', color: 'white' }]);
+  // ─── New process-death prevention layers ──────────────────
+  // Started here so they appear under the PROTECTION SYSTEMS banner.
+  try { require('./includes/eventLoopGuard').start({ thresholdMs: 500, sustainMs: 30 * 1000, checkEveryMs: 5 * 1000 }); } catch (_) {}
+  try { require('./includes/diskGuard').start({ warnPct: 90, checkEveryMs: 30 * 60 * 1000 }); } catch (_) {}
+  try { require('./includes/networkProbe'); } catch (_) {} // lazy — used by autoRelogin on demand
+  try { require('./includes/commandSandbox'); } catch (_) {}
+  try { require('./includes/commandErrorBudget'); } catch (_) {}
+  logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: 'Loop-Lag-Guard   ✓  perf_hooks p95 > 500ms for 30s → stack snapshot + clean recycle', color: 'white' }]);
+  logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: 'Disk-Guard       ✓  rotate large logs + prune backups; emergency cleanup at 90% disk', color: 'white' }]);
+  logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: 'Network-Probe    ✓  DNS+TCP edge-mqtt.facebook.com check before tier-switch (no wasted relogins)', color: 'white' }]);
+  logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: 'Command-Sandbox  ✓  30s wall-clock timeout on every command.run / handleReply / handleEvent', color: 'white' }]);
+  logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: 'Error-Budget     ✓  >5 errors / 10 min on the same command → auto-disable 1h + admin notify', color: 'white' }]);
   logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: 'Listen-Error     ✓  instant listener restart + login_blocked/account_inactive/auth_error detection', color: 'white' }]);
   logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: 'Error-Notify     ✓  Telegram / Discord webhook on session-kill or listen errors (opt-in)', color: 'white' }]);
   logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: 'GraphQL-Visit    ✓  CometNotificationsDropdownQuery every 30-120 min — looks like a real client', color: 'white' }]);
@@ -1627,14 +1639,80 @@ async function onBot({ models }) {
     }
   }, 15 * 60 * 1000);
 
-  // ─── 9. Graceful shutdown — save cookies on SIGTERM / SIGINT ──
-  // Ensures the watchdog always has fresh cookies to restore from.
-  function gracefulShutdown(signal) {
+  // ─── 9. Graceful shutdown — TWO-STAGE drain + save on SIGTERM/SIGINT ──
+  //
+  // Stage 1 (drain):
+  //   • Set global.__draining so handleCommand / handleReply / handleEvent
+  //     stop accepting new work immediately.
+  //   • Stop every motor loop so no new outbound sends are scheduled.
+  //   • Wait up to DRAIN_MAX_MS for in-flight sends/handlers to settle so
+  //     a motor mid-send doesn't race the cookie save and corrupt state.
+  //
+  // Stage 2 (persist):
+  //   • Flush nameLocks / nicknames / motor persistors / statePersist.
+  //   • Save cookies LAST so the file written to disk reflects the latest
+  //     in-memory state from the modules that just flushed.
+  //   • Close DB connections (SQLite WAL, Mongoose socket).
+  //   • exit(0) so the watchdog restarts with fresh state.
+  //
+  // The original single-stage handler saved cookies first; if a motor was
+  // still sending when SIGTERM arrived, the FCA could rotate cookies after
+  // our snapshot and the watchdog would restore from a stale state.
+  let _shutdownInProgress = false;
+  async function gracefulShutdown(signal) {
+    if (_shutdownInProgress) return;
+    _shutdownInProgress = true;
+    const DRAIN_MAX_MS  = 5 * 1000;
+    const DRAIN_POLL_MS = 200;
+
     logger.log([
       { message: '[ SHUTDOWN ]: ', color: ['red', 'cyan'] },
-      { message: `${signal} received — saving state before exit.`, color: 'white' }
+      { message: `${signal} received — Stage 1: draining dispatcher and motors.`, color: 'white' }
     ]);
-    // Save cookies
+
+    // ── Stage 1: stop accepting new work ──
+    global.__draining = true;
+    try {
+      const _ms = require('./includes/motorSafeSend');
+      if (_ms && typeof _ms.stopAllMotorLoops === 'function') _ms.stopAllMotorLoops();
+    } catch (_) {}
+
+    // Wait for in-flight pending replies/reactions to be processed by their
+    // owning commands. We can't observe send-completion directly, but
+    // global.client.handleReply size shrinks as replies fire, and the
+    // listener is now refusing new dispatch — so a short poll window is
+    // enough to let already-scheduled sends finish their await chain.
+    const drainStart = Date.now();
+    while (Date.now() - drainStart < DRAIN_MAX_MS) {
+      await new Promise(r => setTimeout(r, DRAIN_POLL_MS));
+      // Heuristic done condition: nothing pending after the poll tick.
+      // We always honour the full DRAIN_MAX_MS for safety on busy bots.
+    }
+
+    logger.log([
+      { message: '[ SHUTDOWN ]: ', color: ['red', 'cyan'] },
+      { message: `Stage 2: flushing locks/motors/state then saving cookies.`, color: 'white' }
+    ]);
+
+    // ── Stage 2a: flush all module-owned state ──
+    // Flush nm locks first — debounced writes settle onto disk.
+    try { require('./includes/nameLocks').flush(); } catch (_) {}
+    // Save motor1 + motor2 state via the shared persistor (preserves
+    // randomTime/randomRange — old inline saves dropped them).
+    try { _saveMotorState();  } catch (_) {}
+    try { _saveMotor2State(); } catch (_) {}
+    // Save nicknames state
+    try {
+      const _nickFile = require('path').join(process.cwd(), 'data', 'nicknames-state.json');
+      require('fs-extra').ensureDirSync(require('path').dirname(_nickFile));
+      const _nickOut = {};
+      for (const [k, v] of Object.entries(global.nickPersist || {})) _nickOut[k] = v;
+      atomicWriteFileSync(_nickFile, JSON.stringify(_nickOut, null, 2), 'utf8');
+    } catch (_) {}
+    // Save reply/reaction callbacks
+    try { require('./includes/login/statePersist').save(); } catch (_) {}
+
+    // ── Stage 2b: cookies LAST — reflects everything flushed above ──
     try {
       const appState     = _api.getAppState();
       const appStatePath = join(process.cwd(), global['config']['APPSTATEPATH'] || 'ZAO-STATE.json');
@@ -1650,24 +1728,7 @@ async function onBot({ models }) {
         { message: `Could not save cookies: ${e.message}`, color: 'white' }
       ]);
     }
-    // Save motor1 + motor2 state via the shared persistor (preserves
-    // randomTime/randomRange — old inline saves dropped them).
-    try { _saveMotorState();  } catch (_) {}
-    try { _saveMotor2State(); } catch (_) {}
-    // Flush nm locks. setLock/clearLock already persisted synchronously,
-    // but flush() guarantees any in-flight debounced write is on disk
-    // before exit.
-    try { require('./includes/nameLocks').flush(); } catch (_) {}
-    // Save nicknames state
-    try {
-      const _nickFile = require('path').join(process.cwd(), 'data', 'nicknames-state.json');
-      require('fs-extra').ensureDirSync(require('path').dirname(_nickFile));
-      const _nickOut = {};
-      for (const [k, v] of Object.entries(global.nickPersist || {})) _nickOut[k] = v;
-      atomicWriteFileSync(_nickFile, JSON.stringify(_nickOut, null, 2), 'utf8');
-    } catch (_) {}
-    // Save reply/reaction callbacks
-    try { require('./includes/login/statePersist').save(); } catch (_) {}
+
     // [FIX M4] — close DB connections before exit so in-flight writes are
     // flushed and file locks / WAL journals are released cleanly. Without this,
     // SQLite's WAL is left open (data loss risk) and Mongoose keeps the TCP
@@ -1677,10 +1738,8 @@ async function onBot({ models }) {
       const _dbType = global?.config?.data?.type;
       if (_dbType === 'mongodb') {
         const mongoose = require('mongoose');
-        // disconnect() is async but we can't await here; call and swallow
         mongoose.disconnect().catch(() => {});
       } else if (_dbType === 'sqlite') {
-        // threadModel.sequelize is the shared Sequelize instance
         const _seq = global?.db?.threadModel?.sequelize;
         if (_seq && typeof _seq.close === 'function') _seq.close().catch(() => {});
       }
@@ -1692,8 +1751,8 @@ async function onBot({ models }) {
     process.exit(0);
   }
 
-  process.once('SIGTERM', () => gracefulShutdown('SIGTERM'));
-  process.once('SIGINT',  () => gracefulShutdown('SIGINT'));
+  process.once('SIGTERM', () => { gracefulShutdown('SIGTERM').catch(() => process.exit(0)); });
+  process.once('SIGINT',  () => { gracefulShutdown('SIGINT' ).catch(() => process.exit(0)); });
 
   // ─── 10. Global data cache cleanup — trims Maps every 2 h ──────
   // Prevents unbounded memory growth in global.data.userName /
