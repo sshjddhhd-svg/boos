@@ -2,7 +2,7 @@ const axios = require("axios");
 const fs    = require("fs");
 const path  = require("path");
 
-const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "k-or-v1-605e230f26afcc665dc794070ea067800d3af0d2f3d40fe20ac60f878a95f603";
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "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";
 const OPENROUTER_MODEL = "x-ai/grok-4.3";
 
 const AI_USERS_PATH = path.join(__dirname, "..", "..", "data", "ai-users.json");
