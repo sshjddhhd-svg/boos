@@ -343,6 +343,7 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
       // [PROTECT] commandSandbox enforces a 30s wall-clock timeout so a hung
       // command can never freeze the listener; commandErrorBudget tallies any
       // rejection so a chronically-broken command auto-disables for 1h.
+      try { require("../liveStats").trackCommand(); } catch (_) {}
       const _runPromise = _sandbox
         ? _sandbox.runWithTimeout(() => command.run(Obj), 'cmd:' + commandName)
         : Promise.resolve().then(() => command.run(Obj));

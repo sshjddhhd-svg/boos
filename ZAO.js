@@ -1282,6 +1282,26 @@ async function onBot({ models }) {
           });
         }
 
+        // ── Live stats ───────────────────────────────────────────────────────
+        if (pathname === '/bot/stats' && method === 'GET') {
+          try {
+            const stats = require('./includes/liveStats').getStats();
+            return _json(res, stats);
+          } catch (e) {
+            return _json(res, { error: e.message }, 500);
+          }
+        }
+
+        // ── Dead group activity data ─────────────────────────────────────────
+        if (pathname === '/bot/dead-groups' && method === 'GET') {
+          try {
+            const data = require('./includes/groupActivityTracker').getActivity();
+            return _json(res, data);
+          } catch (e) {
+            return _json(res, { error: e.message }, 500);
+          }
+        }
+
         res.writeHead(404); res.end('Not found');
       } catch (e) {
         _json(res, { error: e.message }, 500);

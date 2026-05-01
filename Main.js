@@ -344,6 +344,14 @@ const server = http.createServer(async (req, res) => {
       return jsonRes(res, { tiers, activeTier: null, loginMethod: null });
     }
 
+    if (pathname === '/api/stats' && method === 'GET') {
+      return proxyToBot('GET', '/bot/stats', null, res);
+    }
+
+    if (pathname === '/api/dead-groups' && method === 'GET') {
+      return proxyToBot('GET', '/bot/dead-groups', null, res);
+    }
+
     if (pathname.startsWith('/api/bot/')) {
       const botPath = pathname.replace('/api', '');
       const body = (method === 'POST' || method === 'PUT') ? await readBody(req) : null;
