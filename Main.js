@@ -348,9 +348,6 @@ const server = http.createServer(async (req, res) => {
       return proxyToBot('GET', '/bot/stats', null, res);
     }
 
-    if (pathname === '/api/dead-groups' && method === 'GET') {
-      return proxyToBot('GET', '/bot/dead-groups', null, res);
-    }
 
     if (pathname.startsWith('/api/bot/')) {
       const botPath = pathname.replace('/api', '');

@@ -21,11 +21,9 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
    const handleCreateDatabase = require("./handle/handleCreateDatabase");
    const handleRefresh = require("./handle/handleRefresh");
 
-   // ── Live stats + dead-group tracker ─────────────────────────────────────
+   // ── Live stats ───────────────────────────────────────────────────────────
    let _liveStats = null;
-   let _groupTracker = null;
    try { _liveStats     = require("./liveStats"); }              catch (_) {}
-   try { _groupTracker  = require("./groupActivityTracker"); _groupTracker.start(api); } catch (_) {}
 
    // Auto cleanup setup
   const cacheDirectory = __dirname + '/../SCRIPTS/ZAO-CMDS/cache';
@@ -263,13 +261,6 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
         ;(async () => {
           // ── Track live stats + group activity ──────────────────────────
           try { if (_liveStats)    _liveStats.trackMessage(); }    catch (_) {}
-          try {
-            if (_groupTracker && event.isGroup) {
-              const _tid  = String(event.threadID || "");
-              const _name = global.data?.threadInfo?.get(_tid)?.threadName || _tid;
-              _groupTracker.trackMessage(_tid, _name);
-            }
-          } catch (_) {}
 
           try {
             if (global._stealthEngine) {
