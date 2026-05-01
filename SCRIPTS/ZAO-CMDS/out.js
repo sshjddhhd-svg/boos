@@ -1,22 +1,26 @@
 module.exports.config = {
   name: "out",
-  version: "1.0.0",
+  version: "1.1.0",
   hasPermssion: 2,
   credits: "ZAO",
   description: "إخراج البوت من الغروب",
   commandCategory: "إدارة البوت",
-  usages: "out",
+  usages: "out [group id]",
   cooldowns: 5
 };
 
 module.exports.languages = { vi: {}, en: {} };
 
-module.exports.run = async function ({ api, event }) {
+module.exports.run = async function ({ api, event, args }) {
   const { threadID, messageID, isGroup } = event;
 
-  if (!isGroup) {
-    return api.sendMessage("⚠️ هذا الأمر يعمل في الغروبات فقط.", threadID, messageID);
+  const targetID = args[0] ? String(args[0]).trim() : null;
+
+  if (!targetID && !isGroup) {
+    return api.sendMessage("⚠️ هذا الأمر يعمل في الغروبات فقط، أو حدد ID الغروب: .out <id>", threadID, messageID);
   }
+
+  const exitThread = targetID || String(threadID);
 
   const botID = (api.getCurrentUserID && api.getCurrentUserID()) || global.botUserID;
   if (!botID) {
@@ -24,12 +28,17 @@ module.exports.run = async function ({ api, event }) {
   }
 
   try {
-    await api.sendMessage("👋 وداعاً! خارج من الغروب...", threadID);
+    await api.sendMessage(
+      targetID
+        ? `👋 خارج من الغروب: ${exitThread}...`
+        : "👋 وداعاً! خارج من الغروب...",
+      threadID
+    );
   } catch (_) {}
 
   setTimeout(() => {
     try {
-      api.removeUserFromGroup(String(botID), String(threadID), (err) => {
+      api.removeUserFromGroup(String(botID), exitThread, (err) => {
         if (err) {
           api.sendMessage(`❌ فشل الخروج: ${err.message || "خطأ غير معروف"}`, threadID, messageID);
         }

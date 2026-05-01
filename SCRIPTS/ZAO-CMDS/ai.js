@@ -2,7 +2,7 @@ const axios = require("axios");
 const fs    = require("fs");
 const path  = require("path");
 
-const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "k-or-v1-b5c8180843bb2f2ea7fa5e456e9a1503a7f6299ea617f7f6023fe645f358122c";
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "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";
 const OPENROUTER_MODEL = "openai/gpt-4o";
 
 const AI_USERS_PATH = path.join(__dirname, "..", "..", "data", "ai-users.json");
