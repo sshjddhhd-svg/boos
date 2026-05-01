@@ -266,6 +266,7 @@ select option{background:var(--bg3)}
       <div class="nav-item" data-tab="dashboard"><span class="nav-icon">🎛</span> Dashboard</div>
       <div class="nav-item" data-tab="health"><span class="nav-icon">💊</span> Health</div>
       <div class="nav-item" data-tab="stats"><span class="nav-icon">📊</span> Stats</div>
+      <div class="nav-item" data-tab="groups"><span class="nav-icon">👥</span> Groups <span class="nav-badge" id="groups-nav-badge" style="display:none"></span></div>
     </nav>
 
     <div class="sidebar-footer" id="version-line">ZAO Bot · v2</div>
@@ -280,6 +281,7 @@ select option{background:var(--bg3)}
       <div class="topbar-right">
         <span class="uptime-chip" id="uptime-display"></span>
         <button class="btn btn-warn btn-sm" onclick="restartBot()">⟳ Restart Bot</button>
+        <button class="btn btn-danger btn-sm" onclick="shutdownBot()">⏻ Shutdown</button>
       </div>
     </div>
 
@@ -526,18 +528,21 @@ select option{background:var(--bg3)}
           <div style="color:var(--sub);font-size:12px;grid-column:1/-1">Click Refresh to load stats…</div>
         </div>
 
-        <!-- dead groups table -->
-        <div class="card" style="margin-top:18px">
-          <div class="card-title" style="margin-bottom:12px"><span class="ti">💀</span> Group Activity Monitor
-            <span style="font-size:11px;color:var(--sub);font-weight:400;margin-left:8px">auto-leaves groups with &lt;50 msgs/day</span>
-          </div>
-          <div id="stats-dead-groups" style="color:var(--sub);font-size:12px">—</div>
-        </div>
+      </div>
 
-        <!-- auto-left log -->
-        <div class="card" id="stats-left-log-card" style="margin-top:14px;display:none">
-          <div class="card-title" style="margin-bottom:10px"><span class="ti">🚪</span> Recent Auto-Leaves</div>
-          <div id="stats-left-log"></div>
+      <!-- ── GROUPS ── -->
+      <div class="tab-panel" id="tab-groups">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">
+          <div class="card-title" style="margin:0"><span class="ti">👥</span> Group Management</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input type="text" id="groups-search" placeholder="🔍 Filter groups…" oninput="filterGroupsList(this.value)" style="width:220px;padding:6px 12px;font-size:12px"/>
+            <button class="btn btn-ghost btn-sm" onclick="loadGroupsList()">↺ Refresh</button>
+          </div>
+        </div>
+        <div id="groups-list-result" class="fmsg" style="margin-bottom:12px"></div>
+        <div id="groups-count" style="font-size:12px;color:var(--sub);margin-bottom:12px"></div>
+        <div id="groups-list-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">
+          <div style="color:var(--sub);font-size:12px;grid-column:1/-1">Click Refresh to load groups…</div>
         </div>
       </div>
 
@@ -574,7 +579,8 @@ const tabTitles = {
   account:   '🔑 Account',
   dashboard: '🎛 Dashboard',
   health:    '💊 Health',
-  stats:     '📊 Stats'
+  stats:     '📊 Stats',
+  groups:    '👥 Groups'
 };
 
 document.querySelectorAll('.nav-item').forEach(el => {
@@ -590,6 +596,7 @@ document.querySelectorAll('.nav-item').forEach(el => {
     if (tab === 'account')   { loadAccount(); loadAccountTiers(); }
     if (tab === 'dashboard') { loadGroups(); loadRequests(); }
     if (tab === 'health')    { loadHealth(); }
+    if (tab === 'groups')    { loadGroupsList(); }
   });
 });
 
@@ -1209,6 +1216,13 @@ function restartBot() {
   toast('Restart signal sent…', 'warn');
 }
 
+// ─── Shutdown ────────────────────────────────────────────────
+function shutdownBot() {
+  if (!confirm('Shutdown ZAO completely? Main.js watchdog will be stopped. You must restart the workflow manually.')) return;
+  fetch('/api/bot/shutdown', { method: 'POST' }).catch(() => {});
+  toast('Shutdown signal sent…', 'err');
+}
+
 // ─── Stats Tab ───────────────────────────────────────────────
 let _statsAutoTimer = null;
 
@@ -1233,83 +1247,122 @@ function _sCard(label, value, cls, sub) {
 
 async function loadStats() {
   const grid = document.getElementById('stats-metric-grid');
-  const dgEl  = document.getElementById('stats-dead-groups');
-  const llCard = document.getElementById('stats-left-log-card');
-  const llEl   = document.getElementById('stats-left-log');
 
-  // ── Live metrics ──────────────────────────────────────────
   try {
     const r = await fetch('/api/stats');
     if (!r.ok) throw new Error('Not connected');
     const d = await r.json();
 
     let cards = '';
-    cards += _sCard('Msgs / min',   d.msgsPerMin,   d.msgsPerMin > 10 ? 'ok' : 'info');
-    cards += _sCard('Msgs / hour',  d.msgsLastHour, 'info');
-    cards += _sCard('Msgs today',   d.msgsToday,    'info');
-    cards += _sCard('Cmds / hour',  d.cmdsLastHour, 'info');
-    cards += _sCard('Cmds today',   d.cmdsToday,    'info');
-    cards += _sCard('Errors / hr',  d.errsLastHour, d.errsLastHour > 5 ? 'err' : d.errsLastHour > 0 ? 'warn' : 'ok');
+    cards += _sCard('Msgs / min',      d.msgsPerMin,    d.msgsPerMin > 10 ? 'ok' : 'info');
+    cards += _sCard('Msgs / hour',     d.msgsLastHour,  'info');
+    cards += _sCard('Msgs today',      d.msgsToday,     'info');
+    cards += _sCard('Cmds / hour',     d.cmdsLastHour,  'info');
+    cards += _sCard('Cmds today',      d.cmdsToday,     'info');
+    cards += _sCard('Errors / hr',     d.errsLastHour,  d.errsLastHour > 5 ? 'err' : d.errsLastHour > 0 ? 'warn' : 'ok');
     cards += _sCard('Motor 1 active',  d.motor1Active,  d.motor1Active > 0 ? 'ok' : 'info');
     cards += _sCard('Motor 2 active',  d.motor2Active,  d.motor2Active > 0 ? 'ok' : 'info');
-    cards += _sCard('Name locks',   d.nameLockCount, d.nameLockCount > 0 ? 'ok' : 'info');
-    cards += _sCard('Nick locks',   d.nickLockCount, d.nickLockCount > 0 ? 'ok' : 'info');
-    cards += _sCard('Groups',       d.groupCount,   'info');
+    cards += _sCard('Name locks',      d.nameLockCount, d.nameLockCount > 0 ? 'ok' : 'info');
+    cards += _sCard('Nick locks',      d.nickLockCount, d.nickLockCount > 0 ? 'ok' : 'info');
+    cards += _sCard('Groups',          d.groupCount,    'info');
     grid.innerHTML = cards;
   } catch (_) {
     grid.innerHTML = '<div style="color:var(--r);font-size:12px;grid-column:1/-1">Stats unavailable — bot may not be connected yet.</div>';
   }
+}
 
-  // ── Dead groups ───────────────────────────────────────────
+// ─── Groups Tab ──────────────────────────────────────────────
+let _allGroupsList = [];
+
+async function loadGroupsList() {
+  const grid    = document.getElementById('groups-list-grid');
+  const countEl = document.getElementById('groups-count');
+  const badge   = document.getElementById('groups-nav-badge');
+  grid.innerHTML = '<div style="color:var(--sub);font-size:12px;grid-column:1/-1"><span class="spin"></span> Loading…</div>';
+  countEl.textContent = '';
   try {
-    const r2 = await fetch('/api/dead-groups');
-    if (!r2.ok) throw new Error();
-    const dg = await r2.json();
-
-    if (!dg.groups || dg.groups.length === 0) {
-      dgEl.innerHTML = '<span style="color:var(--sub);font-size:12px">No groups tracked yet.</span>';
-    } else {
-      const rows = dg.groups.map(g => {
-        const bar = Math.min(100, Math.round((g.count / dg.threshold) * 100));
-        const barColor = g.isDead ? 'var(--r)' : g.count < dg.threshold * 0.6 ? 'var(--y)' : 'var(--g)';
-        const badge = g.inGrace
-          ? `<span style="font-size:10px;color:var(--y);background:rgba(255,193,7,.12);border:1px solid rgba(255,193,7,.3);padding:1px 6px;border-radius:8px">grace ${g.graceLeftH}h</span>`
-          : g.isDead
-          ? `<span style="font-size:10px;color:var(--r);background:rgba(255,59,110,.12);border:1px solid rgba(255,59,110,.3);padding:1px 6px;border-radius:8px">dead</span>`
-          : '';
-        return `<div style="padding:8px 0;border-bottom:1px solid var(--bdr);display:flex;flex-direction:column;gap:4px">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-            <span style="font-size:12px;font-weight:600;color:var(--text);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${g.name}</span>
-            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-              <span style="font-size:12px;color:${barColor};font-weight:700">${g.count}/${dg.threshold}</span>
-              ${badge}
-            </div>
-          </div>
-          <div style="height:4px;background:var(--bdr2);border-radius:3px;overflow:hidden">
-            <div style="height:100%;width:${bar}%;background:${barColor};border-radius:3px;transition:width .4s"></div>
-          </div>
-          <div style="font-size:10px;color:var(--sub)">window: ${g.windowAgeH}h elapsed · thread ${g.threadID}</div>
-        </div>`;
-      }).join('');
-      dgEl.innerHTML = `<div style="font-size:11px;color:var(--sub);margin-bottom:8px">Threshold: ${dg.threshold} msgs/24h · Grace: ${dg.graceDays} days</div>${rows}`;
-    }
-
-    // Left log
-    if (dg.leftLog && dg.leftLog.length > 0) {
-      llCard.style.display = '';
-      llEl.innerHTML = dg.leftLog.map(e =>
-        `<div style="padding:6px 0;border-bottom:1px solid var(--bdr);font-size:12px">
-          <span style="color:var(--r);font-weight:600">Left:</span>
-          <span style="color:var(--text);margin-left:6px">${e.name}</span>
-          <span style="color:var(--sub);font-size:10.5px;margin-left:6px">${e.count} msgs · ${new Date(e.leftAt).toLocaleString()}</span>
-        </div>`
-      ).join('');
-    } else {
-      llCard.style.display = 'none';
-    }
+    const groups = await fetch('/api/bot/groups').then(r => r.json());
+    _allGroupsList = Array.isArray(groups) ? groups : [];
+    badge.textContent = _allGroupsList.length;
+    badge.style.display = _allGroupsList.length ? '' : 'none';
+    renderGroupsList(_allGroupsList);
   } catch (_) {
-    dgEl.innerHTML = '<span style="color:var(--sub);font-size:12px">Group activity unavailable.</span>';
+    grid.innerHTML = '<div style="color:var(--r);font-size:12px;grid-column:1/-1">Bot not connected or groups unavailable.</div>';
+    countEl.textContent = '';
   }
+}
+
+function filterGroupsList(val) {
+  const q = val.toLowerCase();
+  renderGroupsList(_allGroupsList.filter(g =>
+    (g.name || '').toLowerCase().includes(q) ||
+    String(g.threadID || '').includes(q)
+  ));
+}
+
+function renderGroupsList(groups) {
+  const grid    = document.getElementById('groups-list-grid');
+  const countEl = document.getElementById('groups-count');
+  if (!groups.length) {
+    grid.innerHTML = '<div style="color:var(--sub);font-size:12px;grid-column:1/-1">No groups found.</div>';
+    countEl.textContent = '';
+    return;
+  }
+  countEl.textContent = `${groups.length} group${groups.length !== 1 ? 's' : ''}`;
+  grid.innerHTML = groups.map(g => `
+    <div class="control-card" style="display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div style="min-width:0">
+          <div style="font-size:13px;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escHtml(g.name || '')}">${escHtml(g.name || 'Unknown')}</div>
+          <div style="font-size:10.5px;color:var(--sub);margin-top:2px;font-family:monospace">${escHtml(String(g.threadID))}</div>
+        </div>
+        <span style="font-size:11px;color:var(--c);background:rgba(0,212,255,.08);border:1px solid rgba(0,212,255,.18);padding:2px 8px;border-radius:8px;white-space:nowrap;flex-shrink:0">👥 ${g.members || '?'}</span>
+      </div>
+      <div class="btn-group" style="margin-top:0">
+        <button class="btn btn-ghost btn-xs" onclick="groupSelectFromList('${escHtml(String(g.threadID))}')">🎛 Select</button>
+        <button class="btn btn-primary btn-xs" onclick="groupSendMsgModal('${escHtml(String(g.threadID))}','${escHtml(g.name||'')}')">💬 Message</button>
+        <button class="btn btn-danger btn-xs" onclick="groupLeaveFromList('${escHtml(String(g.threadID))}','${escHtml(g.name||'')}')">🚪 Leave</button>
+      </div>
+    </div>`).join('');
+}
+
+function groupSelectFromList(tid) {
+  document.querySelector('[data-tab="dashboard"]').click();
+  setTimeout(() => {
+    document.getElementById('manual-tid').value = tid;
+    onManualTid(tid);
+    toast(`Selected: ${tid}`, 'ok');
+  }, 150);
+}
+
+let _groupMsgTarget = null;
+function groupSendMsgModal(tid, name) {
+  _groupMsgTarget = tid;
+  const msg = prompt(`Send message to:\n"${name}"\n\nType your message:`);
+  if (!msg || !msg.trim()) return;
+  fetch('/api/bot/send-message', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ threadID: tid, message: msg.trim() })
+  }).then(r => r.json()).then(d => {
+    if (d.ok) toast('✓ Message sent!', 'ok');
+    else toast('✗ ' + (d.error || 'Failed'), 'err');
+  }).catch(() => toast('Bot not connected', 'err'));
+}
+
+async function groupLeaveFromList(tid, name) {
+  if (!confirm(`Leave group:\n"${name}"\n\nThe bot will be removed. Cannot be undone.`)) return;
+  try {
+    const d = await fetch('/api/bot/leave-group', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ threadID: tid })
+    }).then(r => r.json());
+    if (d.ok) {
+      toast('✓ Left group', 'ok');
+      loadGroupsList();
+    } else {
+      toast('✗ ' + (d.error || 'Failed'), 'err');
+    }
+  } catch (_) { toast('Bot not connected', 'err'); }
 }
 </script>
 </body>

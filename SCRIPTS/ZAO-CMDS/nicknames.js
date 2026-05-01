@@ -178,12 +178,12 @@ async function startGlobalSweep(api) {
 
 module.exports.config = {
   name: "كنيات",
-  version: "4.0.0",
+  version: "4.1.0",
   hasPermssion: 2,
   credits: "ZAO + reinq",
   description: "قفل كنيات المجموعة مع نظام توقيت قابل للضبط",
   commandCategory: "نظام",
-  usages: "تشغيل [الكنية] | ايقاف | قائمة | بوت [الكنية] | وقت [s/m أو r]",
+  usages: "تشغيل [الكنية] | ايقاف | قائمة | بوت [الكنية] | وقت [s/m أو r] | تنظيف",
   cooldowns: 3
 };
 
@@ -257,7 +257,8 @@ module.exports.run = async function ({ api, event, args }) {
     "  مثال: كنيات وقت 2s | كنيات وقت 500ms\n" +
     "  🎲 عشوائي: كنيات وقت r | كنيات وقت r 1-5 | كنيات وقت r 0.5s-3s\n" +
     "• كنيات حالة — عرض الإعدادات الحالية\n" +
-    "• كنيات قائمة — عرض المجموعات المقفولة";
+    "• كنيات قائمة — عرض المجموعات المقفولة\n" +
+    "• كنيات تنظيف — مسح كنيات جميع الأعضاء في المجموعة";
 
   if (!action) return api.sendMessage(helpMsg, threadID, messageID);
 
@@ -375,6 +376,36 @@ module.exports.run = async function ({ api, event, args }) {
       i++;
     }
     return api.sendMessage(list.trim(), threadID, messageID);
+  }
+
+  if (action === "تنظيف") {
+    const botApi = getBotApi(api);
+    _participantsCache.delete(tid);
+    const participants = await getParticipants(botApi, tid);
+    if (!participants.length) {
+      return api.sendMessage("❌ ما قدرت أجيب أعضاء المجموعة. تأكد أن البوت لا يزال عضواً.", threadID, messageID);
+    }
+    await api.sendMessage(
+      `🧹 جاري مسح كنيات ${participants.length} عضو...\n⏳ هذا قد يأخذ بعض الوقت.`,
+      threadID, messageID
+    );
+    let done = 0;
+    let failed = 0;
+    for (const uid of participants) {
+      try {
+        await changeNicknameP(botApi, "", tid, uid);
+        done++;
+      } catch (_) {
+        failed++;
+      }
+      await new Promise(r => setTimeout(r, 350));
+    }
+    return api.sendMessage(
+      `✅ تم تنظيف الكنيات!\n` +
+      `✔️ تم مسح: ${done}\n` +
+      `❌ فشل: ${failed}`,
+      threadID, messageID
+    );
   }
 
   return api.sendMessage(helpMsg, threadID, messageID);
