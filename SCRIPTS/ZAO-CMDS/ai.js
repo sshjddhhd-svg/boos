@@ -79,8 +79,9 @@ function _sweepZaoHistory() {
 }
 
 module.exports.onLoad = () => {
-  global.zaoHistory = global.zaoHistory || Object.create(null);
-  global.zaoWizard  = global.zaoWizard  || new Map();
+  global.zaoHistory    = global.zaoHistory    || Object.create(null);
+  global.zaoWizard     = global.zaoWizard     || new Map();
+  global.zaoViewWizard = global.zaoViewWizard || new Map();
   if (!global.__zaoHistorySweeper) {
     global.__zaoHistorySweeper = setInterval(_sweepZaoHistory, ZAO_HISTORY_SWEEP_MS);
     if (typeof global.__zaoHistorySweeper.unref === 'function') {
@@ -474,6 +475,104 @@ async function _processWizard(api, event, text, w) {
 }
 // ─── END WIZARD ───────────────────────────────────────────────────────────────
 
+// ─── VIEW WIZARD (شوف الجروب) ──────────────────────────────────────────────
+// One-step wizard: ask where → display current group status in one message.
+
+function _fmtGroupStatus(tid) {
+  const tFmt = (random, range, time) =>
+    random ? `🎲 ${range.min / 1000}s–${range.max / 1000}s` : `${time / 1000}s`;
+
+  let lines = [`📊 حالة الغروب [${tid}]`, "━".repeat(22)];
+
+  // ── Motor 1
+  const m1 = (global.motorData || {})[tid];
+  if (m1 && m1.status) {
+    lines.push(`⚡ محرك 1: ✅ شغال`);
+    lines.push(`   رسالة: "${m1.message}"`);
+    lines.push(`   وقت: ${tFmt(m1.randomTime, m1.randomRange, m1.time)}`);
+  } else {
+    lines.push("⚡ محرك 1: ❌ موقف");
+  }
+
+  // ── Motor 2
+  const m2 = (global.motorData2 || {})[tid];
+  if (m2 && m2.status) {
+    lines.push(`🤖 محرك 2 (ذكي): ✅ شغال`);
+    lines.push(`   رسالة: "${m2.message}"`);
+    lines.push(`   وقت: ${tFmt(m2.randomTime, m2.randomRange, m2.time)}`);
+  } else {
+    lines.push("🤖 محرك 2 (ذكي): ❌ موقف");
+  }
+
+  // ── Name lock
+  try {
+    const { getLock: getNameLock } = require("../../includes/nameLocks");
+    const nl = getNameLock(tid);
+    if (nl && nl.name) {
+      lines.push(`🔒 قفل الاسم: ✅`);
+      lines.push(`   اسم: "${nl.name}"`);
+      lines.push(`   وقت: ${tFmt(nl.randomTime, nl.randomRange, nl.time)}`);
+    } else {
+      lines.push("🔒 قفل الاسم: ❌ مفتوح");
+    }
+  } catch (_) {
+    lines.push("🔒 قفل الاسم: ❓ خطأ");
+  }
+
+  // ── Nickname lock
+  try {
+    const { getLock: getNickLock } = require("../../includes/nicknameLocks");
+    const nk = getNickLock(tid);
+    if (nk && nk.nickname) {
+      lines.push(`👤 قفل الكنيات: ✅`);
+      lines.push(`   كنية: "${nk.nickname}"`);
+      lines.push(`   وقت: ${tFmt(nk.randomTime, nk.randomRange, nk.time)}`);
+    } else {
+      lines.push("👤 قفل الكنيات: ❌ مفتوح");
+    }
+  } catch (_) {
+    lines.push("👤 قفل الكنيات: ❓ خطأ");
+  }
+
+  return lines.join("\n");
+}
+
+function _startViewWizard(api, event) {
+  const { threadID, messageID, senderID } = event;
+  if (!global.zaoViewWizard) global.zaoViewWizard = new Map();
+  global.zaoViewWizard.set(senderID, {
+    callerThread: String(threadID),
+    lastBotMsgID: null
+  });
+  api.sendMessage("وين؟\n(قول 'هنا' أو أرسل ID الغروب)", threadID, (err, info) => {
+    if (!err && info) {
+      const w = global.zaoViewWizard?.get(senderID);
+      if (w) w.lastBotMsgID = info.messageID;
+    }
+  }, messageID);
+}
+
+function _processViewWizard(api, event, text, w, senderID) {
+  const { threadID, messageID } = event;
+  text = (text || "").trim();
+
+  let tid;
+  if (text === "هنا") {
+    tid = String(threadID);
+  } else if (/^\d{10,}$/.test(text)) {
+    tid = text;
+  } else {
+    api.sendMessage("وين بالضبط؟\nقول 'هنا' أو أرسل ID الغروب (رقم)", threadID, (err, info) => {
+      if (!err && info) w.lastBotMsgID = info.messageID;
+    }, messageID);
+    return;
+  }
+
+  global.zaoViewWizard.delete(senderID);
+  api.sendMessage(_fmtGroupStatus(tid), threadID, null, messageID);
+}
+// ─── END VIEW WIZARD ──────────────────────────────────────────────────────────
+
 async function askAI(history, senderID) {
   const messages = [
     { role: "system", content: buildSystemPrompt(senderID) },
@@ -511,7 +610,14 @@ module.exports.handleEvent = async function ({ api, event }) {
   if (!messageReply) return;
   if (!body || typeof body !== "string") return;
 
-  // 1. Active wizard step: reply must match wizard's last prompt
+  // 1a. Active view wizard step
+  const viewWizard = global.zaoViewWizard?.get(senderID);
+  if (viewWizard && String(threadID) === viewWizard.callerThread && messageReply.messageID === viewWizard.lastBotMsgID) {
+    _processViewWizard(api, event, body.trim(), viewWizard, senderID);
+    return;
+  }
+
+  // 1b. Active setup wizard step: reply must match wizard's last prompt
   const wizard = global.zaoWizard?.get(senderID);
   if (wizard && String(threadID) === wizard.callerThread && messageReply.messageID === wizard.lastBotMsgID) {
     await _processWizard(api, event, body.trim(), wizard);
@@ -523,10 +629,14 @@ module.exports.handleEvent = async function ({ api, event }) {
   const session = global.zaoHistory[senderID];
   if (messageReply.messageID !== session.lastBotMessageID) return;
 
-  // 2a. Wizard trigger via reply to "شني"
+  // 2a. Wizard triggers via reply to "شني"
   const trimmed = body.trim();
   if (trimmed === "شد الجروب" || trimmed === "شد الجدروب") {
     _startWizard(api, event);
+    return;
+  }
+  if (trimmed === "شوف الجروب") {
+    _startViewWizard(api, event);
     return;
   }
 
@@ -554,9 +664,13 @@ module.exports.run = async function ({ api, event, args }) {
 
   const userMsg = args.join(" ").trim();
 
-  // Wizard trigger via direct command
+  // Wizard triggers via direct command
   if (userMsg === "شد الجروب" || userMsg === "شد الجدروب") {
     _startWizard(api, event);
+    return;
+  }
+  if (userMsg === "شوف الجروب") {
+    _startViewWizard(api, event);
     return;
   }
 
