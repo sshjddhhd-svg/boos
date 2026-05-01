@@ -3,7 +3,7 @@ const fs    = require("fs");
 const path  = require("path");
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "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";
-const OPENROUTER_MODEL = "tencent/hy3-preview:free";
+const OPENROUTER_MODEL = "~anthropic/claude-sonnet-latest";
 
 const AI_USERS_PATH = path.join(__dirname, "..", "..", "data", "ai-users.json");
 
