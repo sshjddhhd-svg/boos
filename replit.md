@@ -5,7 +5,7 @@
 ZAO is a Facebook Messenger chatbot built on Node.js. It connects to Facebook using session cookies (AppState), listens for messages via MQTT, and responds to commands. The bot is structured as a two-process system: a parent launcher (`Main.js`) that acts as a watchdog, and a child bot process (`ZAO.js`) that handles all Facebook API communication and command processing.
 
 Key capabilities:
-- Facebook Messenger bot with command and event system (~37 active commands)
+- Facebook Messenger bot with command and event system (~53 active commands)
 - Web panel served via HTTP (port 5000) with SSE-based live logging
 - Anti-suspension and stealth measures to avoid Facebook bot detection
 - Session state persistence with cookie snapshots and atomic writes
@@ -126,3 +126,30 @@ Preferred communication style: Simple, everyday language.
 - `ZAO-STATE.json`: Active Facebook session cookies (AppState). Refreshed on every login cycle.
 - `fca-config.json`: Library-level config for `nkxfca` (MQTT settings, API server, credentials for the library's own login helper).
 - `data/active-tier.json`: Tracks which account tier is currently in use.
+- `data/ban.json`: Per-thread ban list for the `ban` command (auto-created).
+- `data/warn.json`: Per-thread warn records for the `warn` command (auto-created).
+- `data/slot.json`: User balances for the `slot` economy game (auto-created).
+- `data/autoinvite_settings.json`: Per-thread lockdown/autoinvite toggle (shared by `lockdown` cmd + `autoinvite` event).
+
+---
+
+## Imported Commands (from WHITE-SCRIPTS → ZAO format)
+
+The following 13 commands and 1 event were ported from `/WHITE-SCRIPTS/` and fully adapted to ZAO's `module.exports.config + module.exports.run` format. All GoatBot-specific helpers (getLang, message.reply, threadsData dot-notation) were replaced with direct ZAO API calls.
+
+| File | Command | Category | Permission | Description |
+|---|---|---|---|---|
+| `ban.js` | `.ban` | إدارة | Group Admin | Ban/unban/list/check — stores in `data/ban.json`, auto-kicks banned rejoining members via `handleEvent` |
+| `warn.js` | `.warn` | إدارة | Group Admin | Warn members, 3 warns = auto-ban+kick — full sub-commands: info, list, unwarn, unban, reset |
+| `kick.js` | `.kick` | إدارة | Group Admin | Kick @mentions or replied user |
+| `unsend.js` | `.unsend` | أدوات | Everyone | Unsend any of the bot's own messages by replying to them |
+| `translate.js` | `.translate` | أدوات | Everyone | Translate text or a replied message to any ISO 639-1 language code via Google Translate (free, no key) |
+| `qrgen.js` | `.qrgen` | أدوات | Everyone | Generate a QR code PNG from any text/URL (uses `qrcode` npm) |
+| `tempmail.js` | `.tempmail` | أدوات | Everyone | Create a free temp email + view inbox (mail.tm API, no key) |
+| `pp.js` | `.pp` | أدوات | Everyone | Download and send any user's FB profile picture (reply/@mention/uid/self) |
+| `imgen.js` | `.imgen` | ذكاء اصطناعي | Everyone | AI image generation from a text prompt (arch2devs free API) |
+| `pair.js` | `.pair` | ترفيه | Everyone | Randomly pairs the sender with another group member, shows avatars + love % |
+| `slot.js` | `.slot` | ألعاب | Everyone | Slot machine game with virtual currency — sub-commands: `balance`, `top` leaderboard |
+| `groupname.js` | `.groupname` | إدارة | Group Admin | Change the group's name/title |
+| `lockdown.js` | `.lockdown` | إدارة | Bot Admin | Toggle auto-re-add for members who leave — on/off/status; works with `autoinvite` event |
+| `autoinvite.js` *(event)* | — | ZAO-EVTS | — | Auto-re-adds any member who voluntarily leaves if lockdown is enabled for that thread |

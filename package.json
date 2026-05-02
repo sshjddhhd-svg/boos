@@ -40,6 +40,7 @@
     "ora": "^8.2.0",
     "pastebin-api": "^7.0.0",
     "ping-monitor": "^0.8.2",
+    "qrcode": "^1.5.4",
     "sequelize": "^6.37.8",
     "sqlite3": "^5.1.7",
     "string-similarity": "^1.2.2",

@@ -23507,6 +23507,23 @@
       "isMessageBlockedByViewer": false,
       "workInfo": null,
       "messengerStatus": null
+    },
+    "61552774922754": {
+      "id": "61552774922754",
+      "name": "ᏚᏢᎪᏟᎬ ᎢᎳᏆᏁᏦᏞᎬ",
+      "firstName": "ᏚᏢᎪᏟᎬ",
+      "lastName": "ᎢᎳᏆᏁᏦᏞᎬ",
+      "vanity": "narutoxuzomaki",
+      "profilePicUrl": "https://scontent-ord5-2.xx.fbcdn.net/v/t39.30808-1/674592661_122239642610092497_4022848915633087910_n.jpg?stp=dst-jpg_s200x200_tt6&_nc_cat=110&ccb=1-7&_nc_sid=1d2534&_nc_ohc=bw3j9E7cC-UQ7kNvwGHzysn&_nc_oc=AdqH6gYAcpfLXAgMM5fb4nzA55eDK5IjSgOS7w9SImlTc3Bp0l7iy8AEdPKFMhx1AtU&_nc_zt=24&_nc_ht=scontent-ord5-2.xx&_nc_gid=SgbBLcIrWZ9E3vPgak2DKA&_nc_ss=701a0&oh=00_Af6SXsz1DN1bV1ieEWkRP9Nw_eJETh1Yg72FZUYzu_gtwA&oe=69FC2B47",
+      "profileUrl": "https://www.facebook.com/narutoxuzomaki",
+      "gender": "MALE",
+      "type": "User",
+      "isFriend": false,
+      "isBirthday": false,
+      "isMessengerUser": true,
+      "isMessageBlockedByViewer": false,
+      "workInfo": null,
+      "messengerStatus": null
     }
   }
 }
