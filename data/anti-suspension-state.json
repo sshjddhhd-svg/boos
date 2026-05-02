@@ -1,35 +1,13 @@
 {
-  "savedAt": 1777661265196,
+  "savedAt": 1777730130531,
   "dailyStats": {
-    "date": "Fri May 01 2026",
-    "messageCount": 33,
-    "threadStats": [
-      [
-        "29764253159885334",
-        {
-          "count": 27,
-          "lastActivity": 1777661260195
-        }
-      ],
-      [
-        "5920634318052186",
-        {
-          "count": 2,
-          "lastActivity": 1777657235509
-        }
-      ],
-      [
-        "2177753896094219",
-        {
-          "count": 4,
-          "lastActivity": 1777659422235
-        }
-      ]
-    ]
+    "date": "Sat May 02 2026",
+    "messageCount": 0,
+    "threadStats": []
   },
   "hourlyBucket": {
-    "hour": 18,
-    "count": 19
+    "hour": 13,
+    "count": 0
   },
   "circuitBreaker": {
     "tripped": false,
@@ -39,8 +17,8 @@
     "lastSignalAt": null
   },
   "warmup": {
-    "active": false,
-    "startedAt": 1777659755453
+    "active": true,
+    "startedAt": 1777730125530
   },
   "loginAttempts": 0,
   "sessionFingerprint": null
