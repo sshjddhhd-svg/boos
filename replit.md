@@ -5,15 +5,16 @@
 ZAO is a Facebook Messenger chatbot built on Node.js. It connects to Facebook using session cookies (AppState), listens for messages via MQTT, and responds to commands. The bot is structured as a two-process system: a parent launcher (`Main.js`) that acts as a watchdog, and a child bot process (`ZAO.js`) that handles all Facebook API communication and command processing.
 
 Key capabilities:
-- Facebook Messenger bot with command and event system (~13 active commands)
+- Facebook Messenger bot with command and event system (~37 active commands)
 - Web panel served via HTTP (port 5000) with SSE-based live logging
 - Anti-suspension and stealth measures to avoid Facebook bot detection
 - Session state persistence with cookie snapshots and atomic writes
-- Auto-restart watchdog with configurable retry limits
+- Auto-restart watchdog with configurable retry limits and burst guard
 - MQTT health monitoring with backoff-based reconnection
 - Human typing simulation to mimic real user behavior
 - Motor/scheduler commands that send periodic messages to groups
 - SQLite + MongoDB dual database setup (Sequelize for SQLite, Mongoose for MongoDB)
+- **CrashFingerprinter** (`includes/crashFingerprinter.js`): tracks, deduplicates, and persists crash signatures from bot subprocess stderr/stdout. Exposed via `GET /api/crash-fingerprints` and `DELETE /api/crash-fingerprints`. Panel "Crashes" tab shows deduplicated error signatures with counts, exit codes, timestamps, and snippet context.
 
 ---
 

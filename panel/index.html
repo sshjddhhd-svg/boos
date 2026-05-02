@@ -269,6 +269,7 @@ select option{background:var(--bg3)}
       <div class="nav-item" data-tab="groups"><span class="nav-icon">👥</span> Groups <span class="nav-badge" id="groups-nav-badge" style="display:none"></span></div>
       <div class="nav-item" data-tab="checkpoint"><span class="nav-icon">🚧</span> Checkpoint <span class="nav-badge" id="cp-nav-badge" style="display:none;background:rgba(255,59,110,.15);border-color:rgba(255,59,110,.3);color:var(--r)">!</span></div>
       <div class="nav-item" data-tab="guards"><span class="nav-icon">🛡</span> Guards <span class="nav-badge" id="guards-score-badge" style="display:none"></span></div>
+      <div class="nav-item" data-tab="crashes"><span class="nav-icon">🔬</span> Crashes <span class="nav-badge" id="crash-fp-badge" style="display:none;background:rgba(255,59,110,.15);border-color:rgba(255,59,110,.3);color:var(--r)"></span></div>
     </nav>
 
     <div class="sidebar-footer" id="version-line">ZAO Bot · v2</div>
@@ -613,6 +614,39 @@ select option{background:var(--bg3)}
         </div>
       </div>
 
+      <!-- ── CRASH FINGERPRINTER ── -->
+      <div class="tab-panel" id="tab-crashes">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:8px">
+          <div class="card-title" style="margin:0"><span class="ti">🔬</span> Crash Fingerprinter — Recurring Signatures</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn btn-ghost btn-sm" onclick="loadCrashes()">↺ Refresh</button>
+            <button class="btn btn-danger btn-sm" onclick="clearCrashes()">🗑 Clear All</button>
+          </div>
+        </div>
+
+        <!-- Summary strip -->
+        <div id="crash-summary-strip" style="display:none;background:var(--card);border:1px solid var(--bdr);border-radius:12px;padding:14px 20px;margin-bottom:18px;display:flex;align-items:center;gap:24px;flex-wrap:wrap">
+          <div>
+            <div style="font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--sub);margin-bottom:3px">Total Crashes</div>
+            <div id="crash-total" style="font-size:28px;font-weight:900;color:var(--r)">—</div>
+          </div>
+          <div>
+            <div style="font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--sub);margin-bottom:3px">Unique Signatures</div>
+            <div id="crash-unique" style="font-size:28px;font-weight:900;color:var(--c)">—</div>
+          </div>
+          <div>
+            <div style="font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--sub);margin-bottom:3px">Repeated Patterns</div>
+            <div id="crash-repeated" style="font-size:28px;font-weight:900;color:var(--y)">—</div>
+          </div>
+          <div style="font-size:11px;color:var(--sub);margin-left:auto;text-align:right" id="crash-ts"></div>
+        </div>
+
+        <!-- Signature cards -->
+        <div id="crash-signatures-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px">
+          <div style="color:var(--sub);font-size:12px;grid-column:1/-1">Click Refresh to load crash signatures…</div>
+        </div>
+      </div>
+
       <!-- ── GROUPS ── -->
       <div class="tab-panel" id="tab-groups">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">
@@ -665,7 +699,8 @@ const tabTitles = {
   stats:      '📊 Stats',
   groups:     '👥 Groups',
   checkpoint: '🚧 Checkpoint & Prevention',
-  guards:     '🛡 Guards Dashboard'
+  guards:     '🛡 Guards Dashboard',
+  crashes:    '🔬 Crash Fingerprinter'
 };
 
 document.querySelectorAll('.nav-item').forEach(el => {
@@ -684,6 +719,7 @@ document.querySelectorAll('.nav-item').forEach(el => {
     if (tab === 'groups')      { loadGroupsList(); }
     if (tab === 'checkpoint')  { loadCheckpoint(); }
     if (tab === 'guards')      { loadGuards(); }
+    if (tab === 'crashes')     { loadCrashes(); }
   });
 });
 
@@ -1819,6 +1855,91 @@ function renderGuards(d) {
   const raw     = document.getElementById('guards-raw');
   rawCard.style.display = '';
   raw.textContent = JSON.stringify(d, null, 2);
+}
+
+// ─── Crash Fingerprinter ──────────────────────────────────────
+async function loadCrashes() {
+  try {
+    const d = await fetch('/api/crash-fingerprints').then(r => r.json());
+    renderCrashes(d);
+  } catch (_) {
+    document.getElementById('crash-signatures-grid').innerHTML =
+      '<div style="color:var(--r);font-size:12px;grid-column:1/-1">⚠ Could not reach crash fingerprints API.</div>';
+  }
+}
+
+function renderCrashes(d) {
+  const sum  = d.summary || {};
+  const sigs = d.signatures || [];
+
+  // summary strip
+  const strip = document.getElementById('crash-summary-strip');
+  strip.style.display = 'flex';
+  document.getElementById('crash-total').textContent    = sum.totalCrashes    ?? 0;
+  document.getElementById('crash-unique').textContent   = sum.uniqueSignatures ?? 0;
+  document.getElementById('crash-repeated').textContent = sum.repeatedPatterns ?? 0;
+  document.getElementById('crash-ts').textContent       = 'Updated: ' + new Date().toLocaleTimeString();
+
+  // sidebar badge
+  const badge = document.getElementById('crash-fp-badge');
+  if (sum.totalCrashes > 0) {
+    badge.textContent    = sum.totalCrashes;
+    badge.style.display  = '';
+  } else {
+    badge.style.display  = 'none';
+  }
+
+  if (sigs.length === 0) {
+    document.getElementById('crash-signatures-grid').innerHTML =
+      '<div style="color:var(--g);font-size:13px;grid-column:1/-1;padding:20px 0;text-align:center">✓ No crash signatures recorded — bot is running cleanly.</div>';
+    return;
+  }
+
+  const cards = sigs.map((s, i) => {
+    const isRepeat   = s.count > 1;
+    const borderCol  = s.count >= 5 ? 'rgba(255,59,110,.35)'
+                     : s.count >= 2 ? 'rgba(255,193,7,.25)'
+                     : 'var(--bdr)';
+    const countCol   = s.count >= 5 ? 'var(--r)' : s.count >= 2 ? 'var(--y)' : 'var(--sub)';
+    const snippetHtml = (s.snippet || []).map(l =>
+      `<div style="color:#6a7fa8;font-size:10.5px;line-height:1.6;white-space:pre-wrap;word-break:break-all">${escHtml(l)}</div>`
+    ).join('');
+
+    const firstSeen = s.firstSeen ? new Date(s.firstSeen).toLocaleString() : '—';
+    const lastSeen  = s.lastSeen  ? new Date(s.lastSeen).toLocaleString()  : '—';
+
+    return `<div style="background:var(--card);border:1px solid ${borderCol};border-radius:13px;padding:16px;position:relative;overflow:hidden">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:${isRepeat ? 'linear-gradient(90deg,var(--r),var(--y))' : 'transparent'}"></div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+        <span style="font-size:22px;font-weight:900;color:${countCol}">${escHtml(String(s.count))}×</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12.5px;font-weight:700;color:var(--r);font-family:monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escHtml(s.errorType)}">${escHtml(s.errorType)}</div>
+          <div style="font-size:11px;color:var(--sub);margin-top:2px">exit code <span style="color:var(--y)">${escHtml(String(s.exitCode ?? '—'))}</span></div>
+        </div>
+        ${isRepeat ? `<span style="background:rgba(255,59,110,.12);color:var(--r);border:1px solid rgba(255,59,110,.25);border-radius:8px;padding:2px 8px;font-size:10px;font-weight:700">REPEAT</span>` : ''}
+      </div>
+      <div style="font-size:11.5px;color:var(--text);margin-bottom:8px;line-height:1.5;font-family:monospace;background:rgba(0,0,0,.25);border-radius:7px;padding:8px 10px;word-break:break-all">${escHtml(s.errorMsg || '(no message)')}</div>
+      <div style="font-size:11px;color:var(--sub);margin-bottom:8px;background:rgba(0,212,255,.04);border:1px solid rgba(0,212,255,.1);border-radius:7px;padding:6px 10px;font-family:monospace;word-break:break-all">📍 ${escHtml(s.topFrame || '—')}</div>
+      <div style="display:flex;gap:12px;font-size:10.5px;color:var(--sub);margin-bottom:10px;flex-wrap:wrap">
+        <span>First: <span style="color:var(--text)">${escHtml(firstSeen)}</span></span>
+        <span>Last: <span style="color:var(--text)">${escHtml(lastSeen)}</span></span>
+      </div>
+      ${snippetHtml ? `<details style="margin-top:6px"><summary style="font-size:10.5px;color:var(--sub);cursor:pointer;list-style:none">▶ Crash snippet (${(s.snippet||[]).length} lines)</summary><div style="margin-top:8px;background:#060810;border-radius:7px;padding:8px 10px;max-height:180px;overflow-y:auto">${snippetHtml}</div></details>` : ''}
+    </div>`;
+  });
+
+  document.getElementById('crash-signatures-grid').innerHTML = cards.join('');
+}
+
+async function clearCrashes() {
+  if (!confirm('Clear all crash fingerprint history? This cannot be undone.')) return;
+  try {
+    await fetch('/api/crash-fingerprints', { method: 'DELETE' });
+    toast('Crash history cleared', 'ok');
+    loadCrashes();
+  } catch (_) {
+    toast('Failed to clear', 'err');
+  }
 }
 
 function groupSelectFromList(tid) {

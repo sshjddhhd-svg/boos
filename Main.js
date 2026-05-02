@@ -46,6 +46,11 @@ const sseClients = new Set();
 // so the require() path remains valid, but start() does nothing.
 require('./includes/utils/netmon').start(() => {});
 
+const crashFP = (() => {
+  try { return require('./includes/crashFingerprinter'); }
+  catch (_) { return { feedLine: () => {}, recordCrash: () => {}, getReport: () => ({ summary: {}, signatures: [] }), clearAll: () => {} }; }
+})();
+
 function stripAnsi(str) {
   return str.replace(/\x1B\[[0-9;]*[mGKHFJ]/g, '').replace(/\r/g, '');
 }
@@ -352,6 +357,16 @@ const server = http.createServer(async (req, res) => {
     }
 
 
+    if (pathname === '/api/crash-fingerprints') {
+      if (method === 'GET') {
+        return jsonRes(res, crashFP.getReport());
+      }
+      if (method === 'DELETE') {
+        crashFP.clearAll();
+        return jsonRes(res, { ok: true });
+      }
+    }
+
     if (pathname.startsWith('/api/bot/')) {
       const botPath = pathname.replace('/api', '');
       const body = (method === 'POST' || method === 'PUT') ? await readBody(req) : null;
@@ -508,7 +523,10 @@ function startBot() {
     const clean = stripAnsi(raw);
     const lines = clean.split('\n');
     for (const line of lines) {
-      if (line.trim()) appendLog(line.trim());
+      if (line.trim()) {
+        appendLog(line.trim());
+        crashFP.feedLine(line.trim());
+      }
     }
   });
 
@@ -518,7 +536,10 @@ function startBot() {
     const clean = stripAnsi(raw);
     const lines = clean.split('\n');
     for (const line of lines) {
-      if (line.trim()) appendLog('[ERR] ' + line.trim());
+      if (line.trim()) {
+        appendLog('[ERR] ' + line.trim());
+        crashFP.feedLine(line.trim());
+      }
     }
   });
 
@@ -541,6 +562,17 @@ function startBot() {
   botChild.on('close', (code) => {
     botChild = null;
     appendLog(`[WATCHDOG] ZAO.js exited with code ${code}`);
+
+    // ── CrashFingerprinter — record non-clean exits ────────────────────────
+    if (code !== 0 && code !== null && !isStopping) {
+      try {
+        const fp = crashFP.recordCrash(code);
+        if (fp && fp.key !== 'UnknownError::unknown') {
+          log('CRASH-FP', `Fingerprint: [${fp.errorType}] ${fp.topFrame}`);
+        }
+      } catch (_) {}
+    }
+
     if (isStopping) return;
 
     // [FIX DUPE-4] — The 'error' event may have already scheduled a restart timer.
