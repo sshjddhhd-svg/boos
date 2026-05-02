@@ -1,33 +1,21 @@
 "use strict";
 
 /**
- * OnlinePresenceEngine  v1.0
+ * OnlinePresenceEngine  v2.0
  * ============================================================
  * Simulates realistic Facebook online/offline presence patterns.
  *
- * Throughout the day the bot cycles through:
- *   OFFLINE  →  (random gap)  →  ONLINE SESSION  →  OFFLINE  →  …
- *
- * When going ONLINE the engine:
- *   1. Sets global._botOnline = true
- *   2. Marks queued unread messages as "delivered" (staggered)
- *   3. After a short reading-delay, marks them as "seen"
- *   4. Fires a burst signal to HumanActivitySimulator
- *   5. Optionally sends idle typing indicators on a random thread
- *      (simulates user opening a chat then deciding not to reply)
- *
- * When going OFFLINE:
- *   1. Sets global._botOnline = false
- *   2. Incoming messages still arrive but are NOT seen until
- *      the next online window opens
- *
- * Daily session schedule is regenerated every midnight.
- * The number and timing of sessions mirror real human patterns:
- *   - Morning check (wake-up)
- *   - Mid-morning / lunch scroll
- *   - Afternoon check(s)
- *   - Evening session (longest)
- *   - Optional late-night quick check
+ * v2.0 upgrades:
+ *  • Weekend awareness — Fri/Sat/Sun sessions are longer, more numerous,
+ *    and shifted later in the day (people stay up later on weekends).
+ *  • Post-session cooling — after going offline the engine enforces a
+ *    minimum offline gap that scales with how long the session was.
+ *    A 45-min session → 40-90 min cooling; a 10-min session → 15-30 min.
+ *  • Second activity burst mid-session — 30-70 % through each session a
+ *    second burst signal is sent to HumanActivitySimulator, replicating
+ *    the "opened Messenger, scrolled for a bit, then came back" pattern.
+ *  • Extra idle typing window — a second idle-typing check fires at 60-80 %
+ *    of session duration (not just at the start).
  *
  * Config lives in ZAO-SETTINGS.json under "onlinePresence".
  * All fields are optional — safe defaults are used.
@@ -37,19 +25,26 @@ const LOG_PREFIX = "[ ONLINE-PRESENCE ]: ";
 
 const DEFAULTS = {
   enable:              true,
-  sessionsPerDay:      [4, 7],         // [min, max] online windows per day
-  sessionDurationMin:  [4, 12],        // [min, max] minutes per session
-  sessionDurationMax:  [15, 55],       // [min, max] minutes for longer sessions
-  // 70 % of sessions are short (4-12 min), 30 % are long (15-55 min)
+  sessionsPerDay:      [4, 7],
+  sessionDurationMin:  [4, 12],
+  sessionDurationMax:  [15, 55],
   longSessionChance:   0.30,
-  readDelayMin:        4,              // seconds before marking seen after delivered
+  readDelayMin:        4,
   readDelayMax:        18,
-  deliverDelayMin:     1,             // seconds before marking delivered
+  deliverDelayMin:     1,
   deliverDelayMax:     6,
-  typingIdleChance:    0.40,          // chance of idle typing indicator per session
-  typingIdleDurMin:    3000,          // ms typing indicator shown
+  typingIdleChance:    0.40,
+  typingIdleDurMin:    3000,
   typingIdleDurMax:    9000,
-  nightSessions:       false,          // allow sessions between 00:00–05:30
+  // Weekend bonuses
+  weekendSessionBonus: 2,       // extra sessions on weekends
+  weekendDurationBonus: 15,     // extra minutes on long weekend sessions
+  weekendLongChance:   0.50,    // higher chance of long session on weekends
+  // Post-session cooling
+  coolingScaleFactor:  0.8,     // cooling_min = session_dur * factor (minutes)
+  coolingMinFloor:     10,      // absolute floor in minutes
+  coolingMaxCap:       120,     // absolute cap in minutes
+  nightSessions:       false,
   logVerbose:          false
 };
 
@@ -57,11 +52,12 @@ const DEFAULTS = {
 let _cfg            = Object.assign({}, DEFAULTS);
 let _started        = false;
 let _online         = false;
-let _sessionCount   = 0;              // sessions today
-let _todaySessions  = [];             // scheduled [{startMs, durationMs}]
+let _sessionCount   = 0;
+let _todaySessions  = [];
 let _currentTimer   = null;
-let _statusLog      = [];             // last 10 state changes
-let _pendingSeenQ   = [];             // thread IDs queued for seen-marking
+let _statusLog      = [];
+let _pendingSeenQ   = [];
+let _coolingUntil   = 0;   // timestamp — don't go online before this
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -83,8 +79,8 @@ function _log(msg, verbose) {
 function _rnd(min, max)  { return min + Math.floor(Math.random() * (max - min + 1)); }
 function _rndF(min, max) { return min + Math.random() * (max - min); }
 function _sleep(ms)      { return new Promise(r => setTimeout(r, ms)); }
-function _min(m)         { return m * 60 * 1000; }
 function _sec(s)         { return s * 1000; }
+
 function _loadSettings() {
   try {
     const raw = require("fs").readFileSync("ZAO-SETTINGS.json", "utf8");
@@ -102,24 +98,24 @@ function _recordStatus(state, note) {
   if (_statusLog.length > 10) _statusLog.pop();
 }
 
+/** Returns true on Friday (5), Saturday (6), Sunday (0) */
+function _isWeekend() {
+  const day = new Date().getDay();
+  return day === 0 || day === 5 || day === 6;
+}
+
 // ── Session schedule generation ───────────────────────────────────────────────
-// Builds a realistic daily schedule anchored to real human usage windows.
 
 function _buildDaySchedule() {
   _loadSettings();
 
   const now      = new Date();
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const weekend  = _isWeekend();
   const sessions = [];
 
-  // Anchor windows (minute offsets from midnight):
-  //  Wake-up check:       06:00–08:30
-  //  Mid-morning scroll:  09:00–11:30
-  //  Lunch break:         12:00–13:30
-  //  Afternoon check:     14:30–17:00
-  //  Evening session:     18:00–21:00
-  //  Night quick check:   21:30–23:30 (optional)
-  const WINDOWS = [
+  // Weekday windows (minute offsets from midnight):
+  const WEEKDAY_WINDOWS = [
     { label: "wake-up",     earliest: 360,  latest: 510,  forceShort: true  },
     { label: "mid-morning", earliest: 540,  latest: 690,  forceShort: false },
     { label: "lunch",       earliest: 720,  latest: 810,  forceShort: false },
@@ -128,45 +124,67 @@ function _buildDaySchedule() {
     { label: "night-check", earliest: 1290, latest: 1410, forceShort: true  }
   ];
 
-  const [minSess, maxSess] = _cfg.sessionsPerDay;
+  // Weekend windows — shifted later, no forced-short morning
+  const WEEKEND_WINDOWS = [
+    { label: "wake-up",     earliest: 480,  latest: 660,  forceShort: false },  // 08:00–11:00
+    { label: "mid-morning", earliest: 660,  latest: 780,  forceShort: false },  // 11:00–13:00
+    { label: "lunch",       earliest: 780,  latest: 870,  forceShort: false },  // 13:00–14:30
+    { label: "afternoon",   earliest: 900,  latest: 1080, forceShort: false },  // 15:00–18:00
+    { label: "evening",     earliest: 1080, latest: 1320, forceShort: false },  // 18:00–22:00
+    { label: "night-check", earliest: 1320, latest: 1440, forceShort: false }   // 22:00–00:00
+  ];
+
+  const WINDOWS = weekend ? WEEKEND_WINDOWS : WEEKDAY_WINDOWS;
+
+  let [minSess, maxSess] = _cfg.sessionsPerDay;
+  if (weekend) {
+    const bonus = _cfg.weekendSessionBonus || 2;
+    minSess += Math.floor(bonus / 2);
+    maxSess += bonus;
+  }
   const targetCount = _rnd(minSess, maxSess);
 
-  // Pick a random subset of windows (always include evening)
-  const shuffled  = WINDOWS.slice().sort(() => Math.random() - 0.5);
-  const evening   = WINDOWS[4];
-  const picked    = [evening];
+  const shuffled = WINDOWS.slice().sort(() => Math.random() - 0.5);
+  const evening  = WINDOWS[4];
+  const picked   = [evening];
   for (const w of shuffled) {
     if (picked.length >= targetCount) break;
     if (w.label === "evening") continue;
-    if (!_cfg.nightSessions && w.label === "night-check" &&
-        _rndF(0, 1) > 0.4) continue;
+    if (!_cfg.nightSessions && w.label === "night-check" && _rndF(0, 1) > 0.4) continue;
     picked.push(w);
   }
 
+  const longChance = weekend
+    ? (_cfg.weekendLongChance || 0.50)
+    : _cfg.longSessionChance;
+
   for (const w of picked) {
     const startMin = _rnd(w.earliest, w.latest);
-    const isLong   = !w.forceShort && Math.random() < _cfg.longSessionChance;
-    const durMin   = isLong
-      ? _rnd(_cfg.sessionDurationMax[0], _cfg.sessionDurationMax[1])
-      : _rnd(_cfg.sessionDurationMin[0], _cfg.sessionDurationMin[1]);
+    const isLong   = !w.forceShort && Math.random() < longChance;
+
+    let durMin;
+    if (isLong) {
+      durMin = _rnd(_cfg.sessionDurationMax[0], _cfg.sessionDurationMax[1]);
+      if (weekend) durMin += _rnd(0, _cfg.weekendDurationBonus || 15);
+    } else {
+      durMin = _rnd(_cfg.sessionDurationMin[0], _cfg.sessionDurationMin[1]);
+    }
 
     const startMs    = midnight + startMin * 60 * 1000;
     const durationMs = durMin * 60 * 1000;
 
-    // Only schedule future sessions
     if (startMs > Date.now()) {
-      sessions.push({ label: w.label, startMs, durationMs });
+      sessions.push({ label: w.label, startMs, durationMs, isLong });
     }
   }
 
-  // Sort by start time
   sessions.sort((a, b) => a.startMs - b.startMs);
   _todaySessions = sessions;
 
-  _log(`Daily schedule built — ${sessions.length} session(s): ${
+  _log(`Daily schedule built (${weekend ? "WEEKEND" : "weekday"}) — ${sessions.length} session(s): ${
     sessions.map(s => {
       const d = new Date(s.startMs);
-      return `${d.getHours().toString().padStart(2,"0")}:${d.getMinutes().toString().padStart(2,"0")} (${Math.round(s.durationMs/60000)}min)`;
+      return `${d.getHours().toString().padStart(2,"0")}:${d.getMinutes().toString().padStart(2,"0")}(${Math.round(s.durationMs/60000)}m)`;
     }).join(", ")
   }`);
 }
@@ -177,19 +195,17 @@ async function _markQueuedSeen() {
   const api = _api();
   if (!api) return;
 
-  // Collect threads with unread messages from the global threadInfo cache
   const threads = [];
   try {
     const td = global.data && global.data.threadInfo;
     if (td && td.size > 0) {
       for (const [tid] of td) {
         threads.push(String(tid));
-        if (threads.length >= 12) break;  // cap to avoid spam
+        if (threads.length >= 12) break;
       }
     }
   } catch (_) {}
 
-  // Also drain the pending queue built during offline time
   for (const tid of _pendingSeenQ) {
     if (!threads.includes(String(tid))) threads.push(String(tid));
   }
@@ -197,7 +213,6 @@ async function _markQueuedSeen() {
 
   if (!threads.length) return;
 
-  // Step 1: mark as delivered (staggered)
   for (const tid of threads) {
     await _sleep(_sec(_rndF(_cfg.deliverDelayMin, _cfg.deliverDelayMax)));
     try {
@@ -207,10 +222,8 @@ async function _markQueuedSeen() {
     } catch (_) {}
   }
 
-  // Step 2: simulate reading delay then mark as seen
   await _sleep(_sec(_rndF(_cfg.readDelayMin, _cfg.readDelayMax)));
 
-  // Mark all as seen at once (like tapping into Messenger)
   try {
     if (typeof api.markAsSeen === "function") {
       await new Promise(r => api.markAsSeen(() => r()));
@@ -218,7 +231,6 @@ async function _markQueuedSeen() {
     }
   } catch (_) {}
 
-  // Step 3: individually mark each thread as read with random short delays
   for (const tid of threads.slice(0, 5)) {
     await _sleep(_sec(_rndF(1, 5)));
     try {
@@ -230,7 +242,6 @@ async function _markQueuedSeen() {
 }
 
 // ── Idle typing indicator ─────────────────────────────────────────────────────
-// Simulates opening a chat, starting to type, then changing mind and closing.
 
 async function _simulateIdleTyping() {
   if (Math.random() > _cfg.typingIdleChance) return;
@@ -253,32 +264,70 @@ async function _simulateIdleTyping() {
   } catch (_) {}
 }
 
+// ── Post-session cooling calculation ─────────────────────────────────────────
+// Longer session → longer mandatory offline gap before next session.
+
+function _calcCoolingMs(durationMs) {
+  const sessionMin = durationMs / 60000;
+  const factor     = _cfg.coolingScaleFactor || 0.8;
+  const floor      = _cfg.coolingMinFloor    || 10;
+  const cap        = _cfg.coolingMaxCap      || 120;
+  const coolingMin = Math.max(floor, Math.min(cap, sessionMin * factor));
+  // Add ±25 % jitter
+  const jitter     = coolingMin * 0.25;
+  const actual     = coolingMin + (Math.random() * jitter * 2 - jitter);
+  return Math.round(actual * 60 * 1000);
+}
+
 // ── Going online ──────────────────────────────────────────────────────────────
 
 async function _goOnline(session) {
   if (_online) return;
+
+  // Respect cooling period from previous session
+  const now = Date.now();
+  if (_coolingUntil > now) {
+    const waitMs = _coolingUntil - now;
+    _log(`Cooling period — delaying session "${session.label}" by ${Math.round(waitMs/60000)} min.`);
+    const t = setTimeout(async () => {
+      try { await _goOnline(session); } catch (_) {}
+    }, waitMs);
+    if (typeof t.unref === "function") t.unref();
+    return;
+  }
+
   _online               = true;
   global._botOnline     = true;
   _sessionCount++;
 
-  _log(`Going ONLINE — session "${session.label}" (${Math.round(session.durationMs / 60000)} min)`);
+  _log(`Going ONLINE — session "${session.label}" (${Math.round(session.durationMs / 60000)} min)${session.isLong ? " [LONG]" : ""}`);
   _recordStatus("online", session.label);
 
-  // Signal HumanActivitySimulator to start a burst cycle
+  // First burst — simulate "just opened the app" activity
   try {
     const sim = require("./HumanActivitySimulator");
     if (typeof sim.triggerBurst === "function") sim.triggerBurst();
   } catch (_) {}
 
-  // Mark queued messages as delivered/seen
   await _markQueuedSeen();
 
-  // Idle typing occasionally
-  const typingDelay = _sec(_rndF(20, 120));
-  setTimeout(() => _simulateIdleTyping().catch(() => {}), typingDelay);
+  // First idle typing window (20-120 s into session)
+  const typingDelay1 = _sec(_rndF(20, 120));
+  setTimeout(() => _simulateIdleTyping().catch(() => {}), typingDelay1);
 
-  // Run a second seen sweep mid-session (catches messages that arrive after going online)
-  const midSessionMs = Math.round(session.durationMs * _rndF(0.35, 0.65));
+  // Mid-session second burst (30-70 % through session)
+  const midBurstMs = Math.round(session.durationMs * _rndF(0.30, 0.70));
+  setTimeout(() => {
+    if (!_online) return;
+    try {
+      const sim = require("./HumanActivitySimulator");
+      if (typeof sim.triggerBurst === "function") sim.triggerBurst();
+      _log("Mid-session activity burst triggered.", true);
+    } catch (_) {}
+  }, midBurstMs);
+
+  // Mid-session seen sweep
+  const midSeenMs = Math.round(session.durationMs * _rndF(0.35, 0.65));
   setTimeout(async () => {
     if (!_online) return;
     try {
@@ -288,32 +337,42 @@ async function _goOnline(session) {
         _log("Mid-session seen sweep.", true);
       }
     } catch (_) {}
-  }, midSessionMs);
+  }, midSeenMs);
+
+  // Second idle typing window (60-80 % through session)
+  const typingDelay2 = Math.round(session.durationMs * _rndF(0.60, 0.80));
+  setTimeout(() => {
+    if (!_online) return;
+    _simulateIdleTyping().catch(() => {});
+  }, typingDelay2);
 
   // Schedule going offline at end of session
   _currentTimer = setTimeout(() => {
-    _goOffline();
+    _goOffline(session.durationMs);
   }, session.durationMs);
   if (typeof _currentTimer.unref === "function") _currentTimer.unref();
 }
 
 // ── Going offline ─────────────────────────────────────────────────────────────
 
-function _goOffline() {
+function _goOffline(sessionDurationMs) {
   if (!_online) return;
   _online           = false;
   global._botOnline = false;
 
-  _log("Going OFFLINE — incoming messages will queue for next session.");
-  _recordStatus("offline", "session ended");
+  // Set cooling period proportional to how long we were online
+  const durMs   = sessionDurationMs || (20 * 60 * 1000);
+  const cooling = _calcCoolingMs(durMs);
+  _coolingUntil = Date.now() + cooling;
 
-  // Signal HumanActivitySimulator to pause heavy activity
+  _log(`Going OFFLINE — cooling for ${Math.round(cooling/60000)} min before next session.`);
+  _recordStatus("offline", `session ended, cooling ${Math.round(cooling/60000)}min`);
+
   try {
     const sim = require("./HumanActivitySimulator");
     if (typeof sim.onPresenceOffline === "function") sim.onPresenceOffline();
   } catch (_) {}
 
-  // Schedule the next session from today's remaining list
   _scheduleNextSession();
 }
 
@@ -323,14 +382,11 @@ function _scheduleNextSession() {
   if (!_cfg.enable) return;
 
   const now = Date.now();
-
-  // Remove past sessions
   _todaySessions = _todaySessions.filter(s => s.startMs > now);
 
   if (_todaySessions.length === 0) {
-    // All done for today — rebuild schedule at midnight
     const midnight = new Date();
-    midnight.setHours(24, 0, 5, 0);  // 00:00:05 tomorrow
+    midnight.setHours(24, 0, 5, 0);
     const msUntilMidnight = midnight.getTime() - now;
     _log(`All sessions done for today. Next schedule in ${Math.round(msUntilMidnight / 60000)} min.`);
     setTimeout(() => {
@@ -340,11 +396,10 @@ function _scheduleNextSession() {
     return;
   }
 
-  const next    = _todaySessions.shift();
-  const waitMs  = Math.max(0, next.startMs - now);
-  const waitMin = Math.round(waitMs / 60000);
+  const next   = _todaySessions.shift();
+  const waitMs = Math.max(0, next.startMs - now);
 
-  _log(`Next online session "${next.label}" in ${waitMin} min.`);
+  _log(`Next online session "${next.label}" in ${Math.round(waitMs / 60000)} min.`);
 
   const t = setTimeout(async () => {
     try { await _goOnline(next); } catch (_) {}
@@ -353,11 +408,9 @@ function _scheduleNextSession() {
 }
 
 // ── Offline message queue ─────────────────────────────────────────────────────
-// Called by ZAO.js when a message arrives while bot is offline
-// so we can mark it seen when we come back online.
 
 function queueForSeen(threadID) {
-  if (_online) return;  // already online, no need to queue
+  if (_online) return;
   const tid = String(threadID);
   if (!_pendingSeenQ.includes(tid)) _pendingSeenQ.push(tid);
 }
@@ -371,18 +424,17 @@ function start() {
 
   if (!_cfg.enable) {
     _log("Online Presence Engine disabled in settings.");
-    global._botOnline = true;  // default to always-online if disabled
+    global._botOnline = true;
     return;
   }
 
-  // Start as offline
   _online           = false;
   global._botOnline = false;
 
   _buildDaySchedule();
   _scheduleNextSession();
 
-  // Midnight rebuild (safety net in case bot runs past midnight)
+  // Midnight rebuild safety net
   setInterval(() => {
     const h = new Date().getHours();
     const m = new Date().getMinutes();
@@ -391,21 +443,23 @@ function start() {
     }
   }, 5 * 60 * 1000);
 
-  _log(`Online Presence Engine started — ${_todaySessions.length} session(s) scheduled today.`);
+  _log(`Online Presence Engine v2.0 started — ${_todaySessions.length} session(s) scheduled today (${_isWeekend() ? "WEEKEND" : "weekday"}).`);
 }
 
 function isOnline() { return _online; }
 
 function getStatus() {
   return {
-    online:        _online,
-    sessionCount:  _sessionCount,
-    pendingQueue:  _pendingSeenQ.length,
+    online:         _online,
+    sessionCount:   _sessionCount,
+    pendingQueue:   _pendingSeenQ.length,
     todayRemaining: _todaySessions.length,
+    isWeekend:      _isWeekend(),
+    coolingUntil:   _coolingUntil > Date.now() ? new Date(_coolingUntil).toISOString() : null,
     nextSession:    _todaySessions[0]
       ? new Date(_todaySessions[0].startMs).toISOString()
       : null,
-    recentChanges: _statusLog.slice(0, 5)
+    recentChanges:  _statusLog.slice(0, 5)
   };
 }
 

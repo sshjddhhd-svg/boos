@@ -1,39 +1,31 @@
 "use strict";
 
 /**
- * HumanActivitySimulator  v3.0
+ * HumanActivitySimulator  v4.0
  * ============================================================
- * Comprehensive human-behaviour engine — now with:
+ * Comprehensive human-behaviour engine.
  *
- *  • Online/Offline presence awareness (via OnlinePresenceEngine)
- *    — heavy activity only runs during online windows
- *    — a lightweight "background sync" cycle still fires offline
- *      so the account doesn't go completely dark for FB's servers
+ * v4.0 upgrades over v3.0:
+ *  • 6 new action types (37 total):
+ *      browseGroupsHub        — visit facebook.com/groups/
+ *      browseFriendsList      — visit facebook.com/friends/ feed
+ *      browseShorts           — visit facebook.com/shorts/
+ *      browsePagesHub         — visit facebook.com/pages/
+ *      browseMessengerDotCom  — visit messenger.com (simulates switching app)
+ *      browseNewsfeedScroll   — multi-fetch newsfeed (2-3 pages) with micro-pauses
  *
- *  • Burst mode — when the presence engine signals a new online
- *    session, the simulator immediately fires 4-8 quick actions
- *    (inbox check, mark seen, newsfeed, notification sweep…)
- *    replicating the burst of requests a real user triggers the
- *    moment they open Messenger / Facebook.
+ *  • Consecutive-variety tracking bumped from last-3 to last-5 types.
+ *    This prevents the simulator from cycling the same handful of actions.
  *
- *  • Daily schedule profiles — action weights shift by time-of-day
- *      Morning  (06-09): notifications, inbox, news
- *      Day      (09-17): social, groups, search, profiles
- *      Evening  (17-22): reels, videos, marketplace, stories
- *      Night    (22-00): quick scroll, minimal activity
- *      Late     (00-06): near-zero (only if nightMode = false)
+ *  • Weekend / weekday awareness in scheduling:
+ *      - Weekends: cycle interval shortened 10 % (more active)
+ *      - Weekends: max actions per cycle +1
+ *      - TOD_WEIGHTS gets a weekend overlay for evening/night
  *
- *  • 11 new action types (31 total):
- *      simulateIdleTyping   browseFriendRequests   browseEvents
- *      browseMemories       browseBirthdays        browseSavedPosts
- *      browseGaming         checkMessageRequests   browseMarketplaceSearch
- *      browseVideoHome      reactToStory
- *
- *  • Consecutive-action variety — prevents running the same
- *    two action types back-to-back across cycles.
+ *  • Micro-scroll pauses inside multi-request actions (browseNewsfeedScroll,
+ *    fetchInbox, graphqlFeedScroll) — simulate the user reading between pages.
  *
  * Configuration: ZAO-SETTINGS.json › "humanSim"
- * All tunables have safe defaults so the block is optional.
  */
 
 const LOG_PREFIX = "[ HUMAN-SIM ]: ";
@@ -78,11 +70,11 @@ const DEFAULTS = {
   maxActionsPerCycle:  3,
   burstActionsMin:     4,
   burstActionsMax:     8,
-  offlineCycleMin:     45,   // longer gap while offline (background sync)
+  offlineCycleMin:     45,
   offlineCycleMax:     90,
   interActionMinSec:   6,
   interActionMaxSec:   28,
-  burstInterActionMin: 2,    // faster gaps during burst mode
+  burstInterActionMin: 2,
   burstInterActionMax: 8,
   realActivityGapMin:  3,
   browsing:            true,
@@ -91,7 +83,7 @@ const DEFAULTS = {
   reels:               true,
   marketplace:         true,
   graphqlFeed:         true,
-  idleTyping:          true,  // send typing indicator to a thread then stop
+  idleTyping:          true,
   nightMode:           true,
   logVerbose:          false
 };
@@ -104,7 +96,7 @@ let _cycleCount     = 0;
 let _actionsTotal   = 0;
 let _lastCycleTs    = null;
 let _lastRealMsgTs  = 0;
-let _lastActionTypes= new Set();  // avoid repeating last 3 types
+let _lastActionTypes= new Set();  // avoid repeating last 5 types (was 3)
 let _actionLog      = [];
 let _burstPending   = false;
 let _offlineSince   = 0;
@@ -131,6 +123,12 @@ function _ms(sec)        { return sec * 1000; }
 function _min(m)         { return m * 60 * 1000; }
 function _sleep(ms)      { return new Promise(r => setTimeout(r, ms)); }
 function _isNight()      { const h = new Date().getHours(); return h >= 0 && h < 6; }
+
+/** Returns true on Friday (5), Saturday (6), Sunday (0) */
+function _isWeekend() {
+  const day = new Date().getDay();
+  return day === 0 || day === 5 || day === 6;
+}
 
 function _timeOfDay() {
   const h = new Date().getHours();
@@ -167,7 +165,6 @@ function _api() {
 }
 
 function _isOnline() {
-  // If presence engine hasn't started, assume always online
   if (typeof global._botOnline === "undefined") return true;
   return !!global._botOnline;
 }
@@ -189,43 +186,57 @@ function _httpPost(api, url, form) {
 }
 
 // ── Time-of-day weight multipliers ────────────────────────────────────────────
-// Each action type gets a multiplier based on current time of day.
-// Values > 1 make the action more likely; < 1 make it rarer.
 const TOD_WEIGHTS = {
   morning: {
     browseNotifications: 2.5, fetchInbox: 2.0, markSeen: 2.0,
     browseNewsfeed: 1.5, browseBirthdays: 2.0, browseMemories: 1.5,
-    searchFacebook: 1.2, browseReels: 0.5, browseMarketplace: 0.4
+    searchFacebook: 1.2, browseReels: 0.5, browseMarketplace: 0.4,
+    browseFriendsList: 1.8
   },
   day: {
     searchFacebook: 1.5, browseGroupFeed: 1.5, browseFriendRequests: 1.5,
     fetchUserInfo: 1.3, browseProfile: 1.3, checkMessageRequests: 1.3,
-    browseEvents: 1.5, graphqlFeedScroll: 1.2
+    browseEvents: 1.5, graphqlFeedScroll: 1.2, browseGroupsHub: 1.4,
+    browsePagesHub: 1.3
   },
   evening: {
     browseReels: 2.0, reelsCategoryBrowse: 2.0, browseWatch: 1.8,
     browseVideoHome: 2.0, browseStories: 1.5, reactToStory: 1.5,
     browseMarketplace: 1.5, browseMarketplaceSearch: 1.3,
-    browseGaming: 1.5, graphqlFeedScroll: 1.3
+    browseGaming: 1.5, graphqlFeedScroll: 1.3, browseShorts: 2.0,
+    browseMessengerDotCom: 1.4, browseNewsfeedScroll: 1.5
   },
   night: {
     fetchInbox: 1.5, markSeen: 1.5, browseNotifications: 1.2,
-    browseReels: 1.2, browseSavedPosts: 1.5
+    browseReels: 1.2, browseSavedPosts: 1.5, browseShorts: 1.3,
+    browseMessengerDotCom: 1.2
   },
   late: {
     markRead: 0.5, fetchInbox: 0.5, browseNewsfeed: 0.3
   }
 };
 
+// Weekend overlay — applied on top of TOD_WEIGHTS when _isWeekend() is true
+const WEEKEND_TOD_OVERLAY = {
+  evening: {
+    browseShorts: 2.5, browseReels: 2.5, browseGaming: 2.0,
+    browseNewsfeedScroll: 2.0, browseVideoHome: 2.2
+  },
+  night: {
+    browseShorts: 1.8, browseReels: 1.6, browseGaming: 1.5,
+    browseSavedPosts: 2.0, fetchInbox: 2.0
+  }
+};
+
 function _todWeight(type, baseWeight) {
-  const tod = _timeOfDay();
-  const map = TOD_WEIGHTS[tod] || {};
-  return baseWeight * (map[type] || 1);
+  const tod     = _timeOfDay();
+  const map     = TOD_WEIGHTS[tod] || {};
+  const overlay = (_isWeekend() && WEEKEND_TOD_OVERLAY[tod]) ? WEEKEND_TOD_OVERLAY[tod] : {};
+  const merged  = Object.assign({}, map, overlay);
+  return baseWeight * (merged[type] || 1);
 }
 
 // ── Action table ───────────────────────────────────────────────────────────────
-// type, baseWeight, guard, onlineOnly, fn(api)→Promise
-// onlineOnly: true = skip during offline background sync cycles
 
 const ACTIONS = [
 
@@ -257,7 +268,18 @@ const ACTIONS = [
           api.getThreadList(8, null, ["INBOX"], (e, l) => res(e ? [] : (l || [])));
         else res([]);
       });
-      _log(`Browsed inbox — ${list.length} thread(s).`, true);
+      // Micro-scroll: simulate reading a couple of threads before moving on
+      if (list.length > 0) {
+        await _sleep(_rndF(800, 2200));
+        const preview = await new Promise((res) => {
+          if (typeof api.getThreadList === "function")
+            api.getThreadList(8, null, ["INBOX"], (e, l) => res(e ? [] : (l || [])));
+          else res([]);
+        });
+        _log(`Browsed inbox — page 1: ${list.length} thread(s), page 2: ${preview.length} thread(s).`, true);
+      } else {
+        _log(`Browsed inbox — ${list.length} thread(s).`, true);
+      }
       return `fetchInbox:${list.length}`;
     }
   },
@@ -319,12 +341,41 @@ const ACTIONS = [
   },
 
   {
+    // Multi-page newsfeed: fetches the homepage twice with a reading pause
+    // between, simulating a user scrolling down the feed.
+    type: "browseNewsfeedScroll", baseWeight: 5, onlineOnly: true,
+    guard: () => _cfg.browsing,
+    fn: async (api) => {
+      await _httpGet(api, "https://www.facebook.com/");
+      await _sleep(_rndF(1500, 3500));  // reading pause
+      await _httpGet(api, "https://www.facebook.com/?sk=h_chr");  // chronological tab
+      await _sleep(_rndF(900, 2200));
+      await _httpGet(api, "https://www.facebook.com/?sk=h_nor");  // "for you" tab
+      _log("Multi-scroll newsfeed browse (3 pages).", true);
+      return "browseNewsfeedScroll";
+    }
+  },
+
+  {
     type: "browseMessenger", baseWeight: 6, onlineOnly: true,
     guard: () => _cfg.browsing,
     fn: async (api) => {
       await _httpGet(api, "https://www.facebook.com/messages/");
       _log("Browsed messenger page.", true);
       return "browseMessenger";
+    }
+  },
+
+  {
+    // Simulate switching to the standalone Messenger app (messenger.com)
+    type: "browseMessengerDotCom", baseWeight: 4, onlineOnly: true,
+    guard: () => _cfg.browsing,
+    fn: async (api) => {
+      await _httpGet(api, "https://www.messenger.com/");
+      await _sleep(_rndF(1200, 3000));
+      await _httpGet(api, "https://www.messenger.com/t/");  // thread list
+      _log("Visited messenger.com (2 requests).", true);
+      return "browseMessengerDotCom";
     }
   },
 
@@ -384,6 +435,19 @@ const ACTIONS = [
   },
 
   {
+    // Browse the main friends feed / discovery tab
+    type: "browseFriendsList", baseWeight: 4, onlineOnly: true,
+    guard: () => _cfg.browsing,
+    fn: async (api) => {
+      await _httpGet(api, "https://www.facebook.com/friends/");
+      await _sleep(_rndF(600, 1800));
+      await _httpGet(api, "https://www.facebook.com/friends/suggestions/");
+      _log("Browsed friends list + suggestions.", true);
+      return "browseFriendsList";
+    }
+  },
+
+  {
     type: "browseEvents", baseWeight: 4, onlineOnly: true,
     guard: () => _cfg.browsing,
     fn: async (api) => {
@@ -435,6 +499,30 @@ const ACTIONS = [
     }
   },
 
+  {
+    // Browse the Groups discovery hub
+    type: "browseGroupsHub", baseWeight: 4, onlineOnly: true,
+    guard: () => _cfg.browsing,
+    fn: async (api) => {
+      await _httpGet(api, "https://www.facebook.com/groups/");
+      await _sleep(_rndF(700, 1800));
+      await _httpGet(api, "https://www.facebook.com/groups/discover/");
+      _log("Browsed Groups hub + discover.", true);
+      return "browseGroupsHub";
+    }
+  },
+
+  {
+    // Browse the Pages discovery hub
+    type: "browsePagesHub", baseWeight: 3, onlineOnly: true,
+    guard: () => _cfg.browsing,
+    fn: async (api) => {
+      await _httpGet(api, "https://www.facebook.com/pages/");
+      _log("Visited Pages hub.", true);
+      return "browsePagesHub";
+    }
+  },
+
   // ── Reels ──────────────────────────────────────────────────────────────────
 
   {
@@ -458,6 +546,19 @@ const ACTIONS = [
     }
   },
 
+  {
+    // Facebook Shorts — similar to Reels but its own surface
+    type: "browseShorts", baseWeight: 4, onlineOnly: true,
+    guard: () => _cfg.reels,
+    fn: async (api) => {
+      await _httpGet(api, "https://www.facebook.com/shorts/");
+      await _sleep(_rndF(1000, 2500));
+      await _httpGet(api, "https://www.facebook.com/shorts/?surface=explore");
+      _log("Browsed Shorts (2 requests).", true);
+      return "browseShorts";
+    }
+  },
+
   // ── Stories ────────────────────────────────────────────────────────────────
 
   {
@@ -474,7 +575,6 @@ const ACTIONS = [
     type: "reactToStory", baseWeight: 2, onlineOnly: true,
     guard: () => _cfg.stories,
     fn: async (api) => {
-      // Browse a story and set a reaction via GraphQL (no actual reaction sent — just the GET)
       const uid = (() => {
         try { return api.getCurrentUserID ? api.getCurrentUserID() : null; } catch (_) { return null; }
       })();
@@ -576,14 +676,18 @@ const ACTIONS = [
         doc_id: "7235796219872702"
       };
       await _httpPost(api, "https://www.facebook.com/api/graphql/", form);
-      _log("GraphQL newsfeed scroll simulated.", true);
+      // Micro-scroll: simulate user reading then scrolling for more
+      await _sleep(_rndF(1200, 3000));
+      const form2 = Object.assign({}, form, {
+        variables: JSON.stringify({ count: 3, feedLocation: "COMET_HOME_SCREEN", feedType: "RANKING_BASED", renderLocation: "stream", scale: 1 })
+      });
+      await _httpPost(api, "https://www.facebook.com/api/graphql/", form2);
+      _log("GraphQL newsfeed scroll simulated (2 pages).", true);
       return "graphqlFeedScroll";
     }
   },
 
   // ── Idle typing indicator ─────────────────────────────────────────────────
-  // Opens a thread, shows typing for 3-12s, then stops — no message sent.
-  // Mirrors a real user opening a chat, reconsidering, and closing it.
 
   {
     type: "simulateIdleTyping", baseWeight: 3, onlineOnly: true,
@@ -635,19 +739,18 @@ const ACTIONS = [
 
 ];
 
-// ── Weighted selection with time-of-day and online/offline awareness ──────────
+// ── Weighted selection with time-of-day, weekend, and online/offline awareness ─
 
 function _pickActions(n, isBurst, onlineNow) {
   const eligible = ACTIONS.filter(a => {
     try {
       if (!a.guard()) return false;
-      if (a.onlineOnly && !onlineNow) return false;  // skip online-only when offline
+      if (a.onlineOnly && !onlineNow) return false;
       return true;
     } catch (_) { return false; }
   });
   if (!eligible.length) return [];
 
-  // Apply time-of-day weight multipliers
   const weighted = eligible.map(a => ({
     ...a,
     weight: _todWeight(a.type, a.baseWeight)
@@ -655,9 +758,9 @@ function _pickActions(n, isBurst, onlineNow) {
 
   const totalWeight = weighted.reduce((s, a) => s + a.weight, 0);
   const picked      = [];
-  const usedTypes   = new Set(_lastActionTypes);  // avoid recent types
+  const usedTypes   = new Set(_lastActionTypes);  // avoid last-5 types
 
-  for (let attempt = 0; attempt < n * 12 && picked.length < n; attempt++) {
+  for (let attempt = 0; attempt < n * 16 && picked.length < n; attempt++) {
     let r = Math.random() * totalWeight;
     for (const a of weighted) {
       r -= a.weight;
@@ -686,7 +789,6 @@ async function _runCycle(isBurst) {
 
   const onlineNow = _isOnline();
 
-  // If offline, only run a minimal background sync (non-online-only actions)
   const gap = Date.now() - _lastRealMsgTs;
   if (!isBurst && _lastRealMsgTs > 0 && gap < _min(_cfg.realActivityGapMin)) {
     _log(`Skipping cycle — real activity ${Math.round(gap / 1000)}s ago.`);
@@ -706,18 +808,18 @@ async function _runCycle(isBurst) {
   if (isBurst) {
     maxAct = _rnd(_cfg.burstActionsMin, _cfg.burstActionsMax);
   } else if (!onlineNow) {
-    maxAct = 1;  // background sync: single lightweight action
+    maxAct = 1;
   } else if (_cfg.nightMode && _isNight()) {
     maxAct = 1;
   } else {
-    maxAct = Math.max(1, _cfg.maxActionsPerCycle);
+    maxAct = Math.max(1, _cfg.maxActionsPerCycle + (_isWeekend() ? 1 : 0));
   }
 
   const n        = isBurst ? maxAct : _rnd(1, maxAct);
   const selected = _pickActions(n, isBurst, onlineNow);
 
   const modeTag = isBurst ? "BURST" : (onlineNow ? "online" : "offline-sync");
-  _log(`Cycle ${_cycleCount} [${modeTag}] — ${selected.length} action(s): [${selected.map(a => a.type).join(", ")}]`);
+  _log(`Cycle ${_cycleCount} [${modeTag}${_isWeekend() ? "/weekend" : ""}] — ${selected.length} action(s): [${selected.map(a => a.type).join(", ")}]`);
 
   const pauseMin = isBurst ? _cfg.burstInterActionMin : _cfg.interActionMinSec;
   const pauseMax = isBurst ? _cfg.burstInterActionMax : _cfg.interActionMaxSec;
@@ -728,9 +830,9 @@ async function _runCycle(isBurst) {
       const result = await action.fn(api);
       if (result !== false) {
         _actionsTotal++;
-        // Track last 3 action types to enforce variety
+        // Track last 5 action types to enforce variety (was 3)
         _lastActionTypes.add(action.type);
-        if (_lastActionTypes.size > 3) {
+        if (_lastActionTypes.size > 5) {
           const iter = _lastActionTypes.values();
           _lastActionTypes.delete(iter.next().value);
         }
@@ -749,14 +851,15 @@ async function _runCycle(isBurst) {
 
 function _jitteredDelay(online) {
   if (!online) {
-    // Longer gap while offline — background sync
     const base   = _min(_rndF(_cfg.offlineCycleMin, _cfg.offlineCycleMax));
     const jitter = _min(_cfg.jitterMin) * (Math.random() - 0.5);
     return Math.max(_min(_cfg.offlineCycleMin), Math.round(base + jitter));
   }
-  const base   = _min(_rndF(_cfg.cycleMinMin, _cfg.cycleMaxMin));
+  // Weekends: shorten cycle interval by ~10 % for more active presence
+  const weekendFactor = _isWeekend() ? 0.90 : 1.0;
+  const base   = _min(_rndF(_cfg.cycleMinMin, _cfg.cycleMaxMin)) * weekendFactor;
   const jitter = _min(_cfg.jitterMin) * (Math.random() - 0.5) * 2;
-  return Math.max(_min(_cfg.cycleMinMin), Math.round(base + jitter));
+  return Math.max(_min(_cfg.cycleMinMin * weekendFactor), Math.round(base + jitter));
 }
 
 function _scheduleNext() {
@@ -790,9 +893,10 @@ function start() {
   }
 
   const first = _min(_rndF(_cfg.firstCycleMinMin, _cfg.firstCycleMaxMin));
-  _log(`Human Activity Simulator v3.0 started. First cycle in ${Math.round(first / 60000)} min.`);
-  _log(`  Cycle: ${_cfg.cycleMinMin}-${_cfg.cycleMaxMin} min | Burst: ${_cfg.burstActionsMin}-${_cfg.burstActionsMax} actions | Night-mode: ${_cfg.nightMode}`);
+  _log(`Human Activity Simulator v4.0 started. First cycle in ${Math.round(first / 60000)} min.`);
+  _log(`  Cycle: ${_cfg.cycleMinMin}-${_cfg.cycleMaxMin} min | Burst: ${_cfg.burstActionsMin}-${_cfg.burstActionsMax} actions | Night-mode: ${_cfg.nightMode} | Weekend: ${_isWeekend()}`);
   _log(`  Browsing: ${_cfg.browsing} | Reels: ${_cfg.reels} | Stories: ${_cfg.stories} | Search: ${_cfg.search} | IdleTyping: ${_cfg.idleTyping} | Marketplace: ${_cfg.marketplace}`);
+  _log(`  Total actions registered: ${ACTIONS.length}`);
 
   setTimeout(async () => {
     try { await _runCycle(false); } catch (_) {}
@@ -805,7 +909,6 @@ function triggerBurst() {
   _burstPending = true;
   _log("Burst mode triggered by OnlinePresenceEngine — firing on next tick.");
 
-  // Cancel current timer and fire immediately (within 2-5s)
   if (_timer) { clearTimeout(_timer); _timer = null; }
   const delay = 2000 + Math.floor(Math.random() * 3000);
   _timer = setTimeout(async () => {
@@ -822,7 +925,6 @@ function triggerBurst() {
 function onPresenceOffline() {
   _offlineSince = Date.now();
   _log("Presence went offline — switching to background-sync mode.");
-  // Reschedule with the longer offline gap
   if (_timer) { clearTimeout(_timer); _timer = null; }
   _scheduleNext();
 }
@@ -836,6 +938,7 @@ function getStatus() {
   return {
     active:       _started && _cfg.enable,
     online:       online,
+    isWeekend:    _isWeekend(),
     cycleCount:   _cycleCount,
     actionsTotal: _actionsTotal,
     lastCycleTs:  _lastCycleTs,
@@ -845,7 +948,8 @@ function getStatus() {
       offlineInterval:  `${_cfg.offlineCycleMin}-${_cfg.offlineCycleMax} min`,
       maxPerCycle:      _cfg.maxActionsPerCycle,
       burstActions:     `${_cfg.burstActionsMin}-${_cfg.burstActionsMax}`,
-      nightMode:        _cfg.nightMode
+      nightMode:        _cfg.nightMode,
+      totalActions:     ACTIONS.length
     },
     recentActions: _actionLog.slice(0, 15)
   };
