@@ -159,6 +159,51 @@ function detectCheckpointInUrl(url) {
 }
 
 /**
+ * Detect a checkpoint in any FCA error message, including:
+ *   • URLs containing /checkpoint/
+ *   • XPath strings (e.g. //*[@id="scrollview"]/div[1]/...)
+ *     which FCA returns when it receives a checkpoint page instead of a
+ *     login response and scrapes an element selector out of the page.
+ *   • Any string containing the checkpoint ID or the word "checkpoint"
+ *
+ * Returns the checkpoint ID string if detected, otherwise null.
+ */
+function detectCheckpointInError(errMsg) {
+  if (!errMsg) return null;
+  const s = String(errMsg);
+
+  // 1. Standard URL match
+  const urlMatch = s.match(/facebook\.com\/checkpoint\/(\d+)/);
+  if (urlMatch) return urlMatch[1];
+
+  // 2. Explicit checkpoint ID in error text
+  if (s.includes(CHECKPOINT_ID)) return CHECKPOINT_ID;
+
+  // 3. Word "checkpoint" anywhere (FCA may throw CheckpointError)
+  if (/checkpoint/i.test(s)) return CHECKPOINT_ID;
+
+  // 4. XPath pattern — FCA scrapes the checkpoint page and returns a
+  //    structural selector like //*[@id="scrollview"]/div[1]/...
+  //    This is the clearest sign that Facebook returned a checkpoint page
+  //    instead of a login response.
+  if (/\/\/\*\[@id=/.test(s) || /@id="scrollview"/.test(s)) return CHECKPOINT_ID;
+
+  // 5. Broad: any string that starts with an XPath expression
+  if (/^\/\/\*\[/.test(s.trim())) return CHECKPOINT_ID;
+
+  // 6. "Error retrieving userID" — FCA throws this when cookie login succeeds
+  //    at the API level but Facebook's page is a checkpoint / location block.
+  if (/Error retrieving userID/i.test(s)) return CHECKPOINT_ID;
+
+  // 7. FCA "blocked the login" or "unknown location" messages that indicate
+  //    Facebook's security system is blocking the session without a
+  //    standalone checkpoint URL.
+  if (/blocked.*login|unknown location|security check|verification required/i.test(s)) return CHECKPOINT_ID;
+
+  return null;
+}
+
+/**
  * Classify the checkpoint HTML.
  * Returns "automated" | "suspension" | "unknown".
  */
@@ -546,6 +591,7 @@ module.exports = {
   handleCheckpoint,
   resolveCheckpoint,
   detectCheckpointInUrl,
+  detectCheckpointInError,
   classifyCheckpoint,
   isTierInCooldown,
   clearTierCooldown,

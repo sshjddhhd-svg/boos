@@ -116,20 +116,26 @@ async function tryLoginWithFile(filePath, loginOptions, label) {
     return { api, appState: api.getAppState ? api.getAppState() : appState };
   } catch (e) {
     const errMsg = String(e.message || e || "");
-    // Detect checkpoint error from FCA (e.g. redirect during login)
-    if (/checkpoint/i.test(errMsg) || checkpointHandler.detectCheckpointInUrl(errMsg)) {
-      console.warn(`[ Login ]: ${label} — checkpoint detected during FCA login. Flagging tier for cooldown.`);
-      // Extract which tier this is from the label ("Tier 1", "Tier 2", etc.)
+    // Detect checkpoint — covers URL redirects, XPath selectors, "checkpoint" keyword,
+    // "Error retrieving userID", "blocked the login", and more.
+    if (checkpointHandler.detectCheckpointInError(errMsg)) {
       const tierMatch = label.match(/Tier (\d+)/);
-      if (tierMatch) checkpointHandler.clearTierCooldown(Number(tierMatch[1])); // reset then re-set on handleCheckpoint
-      // Fire-and-forget: attempt to resolve the checkpoint; no api yet so skip tier switch here
+      const tier      = tierMatch ? Number(tierMatch[1]) : 1;
+      console.warn(`[ Login ]: ${label} — CHECKPOINT detected during AppState login. Flagging Tier ${tier} for 45-min cooldown and skipping remaining attempts.`);
+      checkpointHandler.clearTierCooldown(tier);  // ensure clean start
+      // Fire-and-forget: attempt to resolve; cooldown timestamp is set synchronously
+      // inside handleCheckpoint before its first await, so isTierInCooldown() will
+      // return true immediately after this call.
       checkpointHandler.handleCheckpoint({
         appState,
-        tier: tierMatch ? Number(tierMatch[1]) : 1,
+        tier,
         api: null,
         userAgent: loginOptions.userAgent || global.config?.FCAOption?.userAgent,
-        onSwitchTier: null, // tier switch is handled by the outer loop falling through
+        onSwitchTier: null,
       }).catch(() => {});
+      // Return sentinel — tells the outer loop this tier is checkpointed; skip alt
+      // file and credentials immediately without more login attempts.
+      return { _checkpoint: true };
     }
     console.error(`[ Login ]: ${label} — AppState login rejected: ${e.message}`);
     return null;
@@ -151,7 +157,30 @@ async function tryLoginWithCredentials(email, password, loginOptions, label) {
     console.log(`[ Login ]: ${label} — credential login successful ✓  (uid=${uid})`);
     return { api, appState: api.getAppState ? api.getAppState() : [] };
   } catch (e) {
-    console.error(`[ Login ]: ${label} — credential login failed: ${e.message}`);
+    const errMsg = String(e.message || e || "");
+
+    // Detect checkpoint surfaced as XPath, URL, or "checkpoint" keyword in error
+    if (checkpointHandler.detectCheckpointInError(errMsg)) {
+      console.warn(`[ Login ]: ${label} — CHECKPOINT detected during credential login (${errMsg.slice(0, 80).trim()}…)`);
+      console.warn(`[ Login ]: ${label} — This account needs manual verification. Flagging tier for 45-min cooldown.`);
+      const tierMatch = label.match(/Tier (\d+)/);
+      const tier      = tierMatch ? Number(tierMatch[1]) : 1;
+      // Mark the tier in cooldown so subsequent login loops skip it
+      checkpointHandler.clearTierCooldown(tier);   // ensure clean state
+      // Re-set the cooldown timestamp via handleCheckpoint (no api/cookies available here)
+      // We directly stamp the timestamp using the exported constant
+      checkpointHandler.handleCheckpoint({
+        appState: [],
+        tier,
+        api: null,
+        userAgent: loginOptions.userAgent || global.config?.FCAOption?.userAgent,
+        onSwitchTier: null,
+      }).catch(() => {});
+      // Return a sentinel so the outer loop knows this is a checkpoint, not bad creds
+      return { _checkpoint: true };
+    }
+
+    console.error(`[ Login ]: ${label} — credential login failed: ${errMsg}`);
     return null;
   }
 }
@@ -226,6 +255,11 @@ module.exports = async function multiAccountLogin({ FCAOption = {}, email, passw
     // ── 1. Try main state file ──────────────────────────────────────
     let result = await tryLoginWithFile(stateFullPath, loginOptions, `${label}/${stateFile}`);
 
+    if (result && result._checkpoint) {
+      // Checkpoint detected — cooldown already set inside tryLoginWithFile; skip this tier entirely.
+      console.warn(`[ Login ]: ${label} — checkpoint on main state file. Skipping alt + credentials for this tier.`);
+      continue;
+    }
     if (result) {
       const api = _recordSuccess(result.api, "appstate");
       console.log(`[ Login ]: Active account — ${label} via ${stateFile} ✓`);
@@ -237,6 +271,10 @@ module.exports = async function multiAccountLogin({ FCAOption = {}, email, passw
       console.log(`[ Login ]: ${label} — main file failed, trying alt (${altFile})...`);
       result = await tryLoginWithFile(altFullPath, loginOptions, `${label}/${altFile}`);
 
+      if (result && result._checkpoint) {
+        console.warn(`[ Login ]: ${label} — checkpoint on alt state file. Skipping credentials for this tier.`);
+        continue;
+      }
       if (result) {
         const api = _recordSuccess(result.api, "appstate-alt");
         console.log(`[ Login ]: Active account — ${label} via ${altFile} (alt) ✓`);
@@ -250,7 +288,11 @@ module.exports = async function multiAccountLogin({ FCAOption = {}, email, passw
       console.log(`[ Login ]: ${label} — cookie files failed, trying ${credsFile}...`);
       result = await tryLoginWithCredentials(fileCreds.email, fileCreds.password, loginOptions, `${label}/${credsFile}`);
 
-      if (result) {
+      if (result && result._checkpoint) {
+        // Credential login hit a checkpoint — tier is now cooling down, move to next tier
+        console.warn(`[ Login ]: ${label} — checkpoint on credential login. Cooldown set. Moving to next tier.`);
+        result = null;
+      } else if (result) {
         const api = _recordSuccess(result.api, "credentials");
         console.log(`[ Login ]: Active account — ${label} via ${credsFile} ✓`);
         return api;
@@ -262,7 +304,10 @@ module.exports = async function multiAccountLogin({ FCAOption = {}, email, passw
       console.log(`[ Login ]: ${label} — trying ZAO-SETTINGS.json credentials...`);
       result = await tryLoginWithCredentials(configEmail, configPassword, loginOptions, `${label}/config`);
 
-      if (result) {
+      if (result && result._checkpoint) {
+        console.warn(`[ Login ]: ${label} — checkpoint on config credentials. Cooldown set. Moving to next tier.`);
+        result = null;
+      } else if (result) {
         const api = _recordSuccess(result.api, "credentials");
         console.log(`[ Login ]: Active account — Tier 1 via ZAO-SETTINGS.json credentials ✓`);
         return api;
