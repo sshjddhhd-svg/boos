@@ -3,7 +3,24 @@ const fs    = require("fs");
 const path  = require("path");
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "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";
-const OPENROUTER_MODEL = "x-ai/grok-4.3";
+
+// ── Free OpenRouter models, ranked best-first.
+// The bot tries them in order and moves to the next one whenever it hits
+// a hard failure (rate-limit, no credits, server error, empty reply, etc.).
+// Add / reorder freely — all entries with the ":free" suffix have $0 cost.
+const OPENROUTER_MODELS = [
+  "meta-llama/llama-3.3-70b-instruct:free",   // best quality, strong Arabic
+  "deepseek/deepseek-chat-v3-0324:free",       // fast, multilingual
+  "qwen/qwen-2.5-72b-instruct:free",           // excellent Arabic/dialect
+  "google/gemma-3-27b-it:free",                // Google, solid fallback
+  "meta-llama/llama-3.1-8b-instruct:free",     // lightweight, reliable
+  "google/gemma-3-12b-it:free",                // smaller Gemma
+  "mistralai/mistral-7b-instruct:free",        // classic last-resort
+];
+
+// Tracks which model index is currently working best (per process lifetime).
+// When a model succeeds we remember it so we skip the failing ones next call.
+let _bestModelIdx = 0;
 
 const AI_USERS_PATH = path.join(__dirname, "..", "..", "data", "ai-users.json");
 
@@ -573,6 +590,19 @@ function _processViewWizard(api, event, text, w, senderID) {
 }
 // ─── END VIEW WIZARD ──────────────────────────────────────────────────────────
 
+// ── Errors that mean "this model is unavailable / out of quota" ─────────────
+function _isFallbackError(err) {
+  const status = err?.response?.status;
+  if (!status) return true; // network error → try next
+  // 429 rate-limit | 402 payment/credits | 503 model down | 500 server error
+  if ([402, 429, 500, 503].includes(status)) return true;
+  // OpenRouter also embeds errors inside a 200 response body
+  const body = err?.response?.data;
+  if (body?.error) return true;
+  return false;
+}
+
+// ── Main AI call with automatic model fallback ───────────────────────────────
 async function askAI(history, senderID) {
   const messages = [
     { role: "system", content: buildSystemPrompt(senderID) },
@@ -582,26 +612,72 @@ async function askAI(history, senderID) {
     }))
   ];
 
-  const res = await axios.post(
-    "https://openrouter.ai/api/v1/chat/completions",
-    {
-      model: OPENROUTER_MODEL,
-      messages: messages,
-      max_tokens: 512,
-      temperature: 0.9
-    },
-    {
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${OPENROUTER_API_KEY}`,
-        "HTTP-Referer": "https://zaobot.replit.app",
-        "X-OpenRouter-Title": "ZAO Bot"
-      }
-    }
-  );
+  const headers = {
+    "Content-Type": "application/json",
+    "Authorization": `Bearer ${OPENROUTER_API_KEY}`,
+    "HTTP-Referer": "https://zaobot.replit.app",
+    "X-OpenRouter-Title": "ZAO Bot"
+  };
 
-  const raw = res.data.choices?.[0]?.message?.content || "خويا سير تقود";
-  return raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  // Start from the last known-good model index so fast-path skips dead ones.
+  const startIdx = _bestModelIdx;
+  // Build a rotation: [startIdx, startIdx+1, ..., len-1, 0, ..., startIdx-1]
+  const order = [];
+  for (let i = 0; i < OPENROUTER_MODELS.length; i++) {
+    order.push((startIdx + i) % OPENROUTER_MODELS.length);
+  }
+
+  let lastErr = null;
+
+  for (const idx of order) {
+    const model = OPENROUTER_MODELS[idx];
+    try {
+      const res = await axios.post(
+        "https://openrouter.ai/api/v1/chat/completions",
+        { model, messages, max_tokens: 512, temperature: 0.9 },
+        { headers, timeout: 25000 }
+      );
+
+      // OpenRouter can return a 200 with an error object inside
+      if (res.data?.error) {
+        const msg = res.data.error?.message || "";
+        console.warn(`[AI] Model ${model} returned error in body: ${msg}`);
+        lastErr = new Error(msg);
+        continue;
+      }
+
+      const raw = res.data.choices?.[0]?.message?.content;
+      if (!raw || !raw.trim()) {
+        console.warn(`[AI] Model ${model} returned empty content — trying next`);
+        lastErr = new Error("empty response");
+        continue;
+      }
+
+      // ✅ Success — update the best-model pointer
+      if (_bestModelIdx !== idx) {
+        console.log(`[AI] Switched to model [${idx}] ${model}`);
+        _bestModelIdx = idx;
+      }
+
+      return raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+
+    } catch (err) {
+      const status = err?.response?.status;
+      const errMsg = err?.response?.data?.error?.message || err?.message || "unknown";
+      console.warn(`[AI] Model ${model} failed (HTTP ${status || "N/A"}): ${errMsg}`);
+      lastErr = err;
+
+      if (!_isFallbackError(err)) {
+        // Hard non-retriable error (e.g. 401 bad key) — don't try others
+        throw err;
+      }
+      // Soft error → continue to next model
+    }
+  }
+
+  // All models exhausted
+  console.error("[AI] All models failed. Last error:", lastErr?.message);
+  throw lastErr || new Error("All AI models failed");
 }
 
 module.exports.handleEvent = async function ({ api, event }) {
