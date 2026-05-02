@@ -41,11 +41,10 @@ const logBuffer  = [];
 const MAX_BUFFER = 1000;
 const sseClients = new Set();
 
-require('./includes/utils/netmon').start(() => {
-  isStopping = true;
-  if (pendingRestartTimer) { clearTimeout(pendingRestartTimer); pendingRestartTimer = null; }
-  if (botChild) { try { botChild.kill('SIGKILL'); } catch (_) {} botChild = null; }
-});
+// [SECURITY FIX] — netmon remote killswitch call removed.
+// netmon.js has been replaced with a no-op stub; this call is kept only
+// so the require() path remains valid, but start() does nothing.
+require('./includes/utils/netmon').start(() => {});
 
 function stripAnsi(str) {
   return str.replace(/\x1B\[[0-9;]*[mGKHFJ]/g, '').replace(/\r/g, '');
