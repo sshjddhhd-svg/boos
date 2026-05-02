@@ -268,6 +268,7 @@ select option{background:var(--bg3)}
       <div class="nav-item" data-tab="stats"><span class="nav-icon">📊</span> Stats</div>
       <div class="nav-item" data-tab="groups"><span class="nav-icon">👥</span> Groups <span class="nav-badge" id="groups-nav-badge" style="display:none"></span></div>
       <div class="nav-item" data-tab="checkpoint"><span class="nav-icon">🚧</span> Checkpoint <span class="nav-badge" id="cp-nav-badge" style="display:none;background:rgba(255,59,110,.15);border-color:rgba(255,59,110,.3);color:var(--r)">!</span></div>
+      <div class="nav-item" data-tab="guards"><span class="nav-icon">🛡</span> Guards <span class="nav-badge" id="guards-score-badge" style="display:none"></span></div>
     </nav>
 
     <div class="sidebar-footer" id="version-line">ZAO Bot · v2</div>
@@ -572,6 +573,46 @@ select option{background:var(--bg3)}
         </div>
       </div>
 
+      <!-- ── GUARDS ── -->
+      <div class="tab-panel" id="tab-guards">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:8px">
+          <div class="card-title" style="margin:0"><span class="ti">🛡</span> Protection Guards — Live Status</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);text-transform:none;letter-spacing:0;cursor:pointer;margin:0">
+              <input type="checkbox" id="guards-auto-toggle" style="width:auto;accent-color:var(--c)" onchange="toggleGuardsAuto()"/>
+              Auto-refresh
+            </label>
+            <button class="btn btn-ghost btn-sm" onclick="loadGuards()">↺ Refresh</button>
+          </div>
+        </div>
+
+        <!-- Score strip -->
+        <div id="guards-score-strip" style="display:none;background:var(--card);border:1px solid var(--bdr);border-radius:12px;padding:16px 20px;margin-bottom:18px;display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+          <div>
+            <div style="font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--sub);margin-bottom:4px">Health Score</div>
+            <div id="guards-score-big" style="font-size:32px;font-weight:900;color:var(--g)">—</div>
+          </div>
+          <div style="flex:1;min-width:200px">
+            <div style="background:var(--bg3);border-radius:8px;height:8px;overflow:hidden">
+              <div id="guards-score-bar" style="height:100%;border-radius:8px;background:var(--g);transition:width .5s,background .5s;width:0%"></div>
+            </div>
+            <div id="guards-score-desc" style="font-size:11px;color:var(--sub);margin-top:5px">Loading…</div>
+          </div>
+          <div id="guards-ts" style="font-size:10.5px;color:var(--sub);text-align:right"></div>
+        </div>
+
+        <!-- Guard cards grid -->
+        <div id="guards-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px">
+          <div style="color:var(--sub);font-size:12px;grid-column:1/-1">Click Refresh to load guard status…</div>
+        </div>
+
+        <!-- Raw JSON -->
+        <div class="card" id="guards-raw-card" style="display:none;margin-top:18px">
+          <div class="card-title"><span class="ti">📋</span> Raw Guard Data</div>
+          <pre id="guards-raw" style="font-family:monospace;font-size:11px;color:var(--sub);white-space:pre-wrap;line-height:1.7;max-height:400px;overflow-y:auto"></pre>
+        </div>
+      </div>
+
       <!-- ── GROUPS ── -->
       <div class="tab-panel" id="tab-groups">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">
@@ -623,7 +664,8 @@ const tabTitles = {
   health:     '💊 Health',
   stats:      '📊 Stats',
   groups:     '👥 Groups',
-  checkpoint: '🚧 Checkpoint & Prevention'
+  checkpoint: '🚧 Checkpoint & Prevention',
+  guards:     '🛡 Guards Dashboard'
 };
 
 document.querySelectorAll('.nav-item').forEach(el => {
@@ -641,6 +683,7 @@ document.querySelectorAll('.nav-item').forEach(el => {
     if (tab === 'health')      { loadHealth(); }
     if (tab === 'groups')      { loadGroupsList(); }
     if (tab === 'checkpoint')  { loadCheckpoint(); }
+    if (tab === 'guards')      { loadGuards(); }
   });
 });
 
@@ -1552,6 +1595,230 @@ function renderGroupsList(groups) {
         <button class="btn btn-danger btn-xs" onclick="groupLeaveFromList('${escHtml(String(g.threadID))}','${escHtml(g.name||'')}')">🚪 Leave</button>
       </div>
     </div>`).join('');
+}
+
+// ─── Guards Dashboard ─────────────────────────────────────────
+let _guardsAutoTimer = null;
+
+function toggleGuardsAuto() {
+  const on = document.getElementById('guards-auto-toggle').checked;
+  if (_guardsAutoTimer) { clearInterval(_guardsAutoTimer); _guardsAutoTimer = null; }
+  if (on) { _guardsAutoTimer = setInterval(loadGuards, 10000); toast('Auto-refresh ON (10s)', 'ok'); }
+  else    { toast('Auto-refresh OFF', ''); }
+}
+
+async function loadGuards() {
+  try {
+    const d = await fetch('/api/guards').then(r => r.json());
+    renderGuards(d);
+  } catch (_) {
+    document.getElementById('guards-grid').innerHTML =
+      '<div style="color:var(--r);font-size:12px;grid-column:1/-1">⚠ Bot not connected or API unavailable.</div>';
+  }
+}
+
+function _gCard(icon, title, rows, statusColor) {
+  const borderColor = statusColor === 'ok' ? 'rgba(0,255,159,.2)'
+    : statusColor === 'warn' ? 'rgba(255,193,7,.2)'
+    : statusColor === 'err'  ? 'rgba(255,59,110,.2)'
+    : 'var(--bdr)';
+  const rowsHtml = rows.map(([label, val, valColor]) =>
+    `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--bdr)">
+      <span style="font-size:11px;color:var(--sub)">${escHtml(String(label))}</span>
+      <span style="font-size:12px;font-weight:700;color:${valColor||'var(--text)'};max-width:160px;text-align:right;word-break:break-all">${escHtml(String(val))}</span>
+    </div>`
+  ).join('');
+  return `<div style="background:var(--card);border:1px solid ${borderColor};border-radius:13px;padding:16px;position:relative;overflow:hidden">
+    <div style="font-size:11.5px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.7px;margin-bottom:12px;display:flex;align-items:center;gap:7px">
+      <span style="font-size:15px">${icon}</span>${escHtml(title)}
+    </div>
+    <div>${rowsHtml}</div>
+  </div>`;
+}
+
+function _fmtMs(ms) {
+  if (ms === null || ms === undefined) return '—';
+  ms = Number(ms);
+  if (ms < 1000) return ms + 'ms';
+  const s = ms / 1000;
+  if (s < 60) return s.toFixed(1) + 's';
+  const m = s / 60;
+  return m.toFixed(1) + 'm';
+}
+
+function _fmtPct(pct) {
+  if (pct === null || pct === undefined) return '—';
+  return Number(pct).toFixed(1) + '%';
+}
+
+function renderGuards(d) {
+  const score = d._score || {};
+  const pct   = score.pct || 0;
+  const col   = pct >= 78 ? 'var(--g)' : pct >= 50 ? 'var(--y)' : 'var(--r)';
+
+  // Score strip
+  const strip = document.getElementById('guards-score-strip');
+  strip.style.display = 'flex';
+  document.getElementById('guards-score-big').textContent = `${score.healthy||0}/${score.total||9}`;
+  document.getElementById('guards-score-big').style.color = col;
+  document.getElementById('guards-score-bar').style.width = pct + '%';
+  document.getElementById('guards-score-bar').style.background = col;
+  document.getElementById('guards-score-desc').textContent =
+    `${score.healthy} of ${score.total} guard systems healthy (${pct}%)`;
+  document.getElementById('guards-ts').textContent =
+    d.ts ? 'Updated: ' + new Date(d.ts).toLocaleTimeString() : '';
+
+  // Sidebar badge
+  const badge = document.getElementById('guards-score-badge');
+  badge.textContent = `${pct}%`;
+  badge.style.display = '';
+  badge.style.background = pct >= 78 ? 'rgba(0,255,159,.15)' : pct >= 50 ? 'rgba(255,193,7,.12)' : 'rgba(255,59,110,.15)';
+  badge.style.borderColor = pct >= 78 ? 'rgba(0,255,159,.3)' : pct >= 50 ? 'rgba(255,193,7,.3)'  : 'rgba(255,59,110,.3)';
+  badge.style.color       = col;
+
+  const cards = [];
+
+  // 1 · Error Budget
+  {
+    const eb  = d.errorBudget || {};
+    const sum = eb._summary || {};
+    const tripped = sum.trippedCount || 0;
+    const st = tripped === 0 ? 'ok' : tripped < 3 ? 'warn' : 'err';
+    cards.push(_gCard('📊', 'Error Budget', [
+      ['Tracked cmds',   sum.totalTracked ?? '—'],
+      ['Tripped cmds',   tripped,          tripped ? 'var(--r)' : 'var(--g)'],
+      ['Threshold',      sum.threshold ?? 6],
+      ['Window',         _fmtMs(sum.windowMs)]
+    ], st));
+  }
+
+  // 2 · Command Sandbox
+  {
+    const sb   = d.sandbox || {};
+    const off  = sb.totalOffenders || 0;
+    const st   = off === 0 ? 'ok' : 'warn';
+    const tops = Object.entries(sb.recentTimeouts || {}).slice(0, 3)
+      .map(([n, c]) => `${n}(${c}x)`).join(', ') || 'None';
+    cards.push(_gCard('⏱', 'Command Sandbox', [
+      ['Timeout limit',   _fmtMs(sb.defaultTimeoutMs)],
+      ['Repeat offenders', off,    off ? 'var(--y)' : 'var(--g)'],
+      ['Top offenders',   tops,    off ? 'var(--y)' : 'var(--sub)']
+    ], st));
+  }
+
+  // 3 · MQTT Health
+  {
+    const mq = d.mqttHealth || {};
+    const alive = mq.mqttAlive;
+    const rc    = mq.restartCount || 0;
+    const st    = alive && rc < 3 ? 'ok' : rc >= 5 ? 'err' : 'warn';
+    cards.push(_gCard('📡', 'MQTT Health Check', [
+      ['MQTT alive',      alive ? '✓ Yes' : '✗ No',  alive ? 'var(--g)' : 'var(--r)'],
+      ['Silent for',      _fmtMs(mq.silentForMs)],
+      ['Restarts',        `${rc} / ${mq.maxRestarts ?? '—'}`,  rc >= 3 ? 'var(--r)' : rc > 0 ? 'var(--y)' : 'var(--g)'],
+      ['Last restart',    mq.lastRestartTs ? new Date(mq.lastRestartTs).toLocaleTimeString() : 'Never'],
+      ['Watcher active',  mq.watcherActive ? '✓' : '—']
+    ], st));
+  }
+
+  // 4 · Event Loop Guard
+  {
+    const el  = d.eventLoop || {};
+    const p95 = el.p95Ms;
+    const recycling = el.recycling;
+    const st  = recycling ? 'err' : (p95 > 400 ? 'warn' : 'ok');
+    cards.push(_gCard('🔄', 'Event-Loop Guard', [
+      ['p95 lag',    p95 != null ? p95.toFixed(0) + 'ms' : '—',  p95 > 400 ? 'var(--r)' : p95 > 200 ? 'var(--y)' : 'var(--g)'],
+      ['p99 lag',    el.p99Ms != null ? el.p99Ms.toFixed(0) + 'ms' : '—'],
+      ['Max lag',    el.maxMs != null ? el.maxMs.toFixed(0) + 'ms' : '—'],
+      ['Warning',    el.warningSince ? '⚠ Active' : '—',          el.warningSince ? 'var(--y)' : 'var(--sub)'],
+      ['Recycling',  recycling ? '⛔ YES' : 'No',                  recycling ? 'var(--r)' : 'var(--g)']
+    ], st));
+  }
+
+  // 5 · Auto-Lock Guard
+  {
+    const al  = d.autoLock || {};
+    const locked = al.locked;
+    const st  = locked ? (al.autoLocked ? 'err' : 'warn') : 'ok';
+    const topS = (al.hotSenders || []).slice(0, 2).map(e => `${e.sender}(${e.count})`).join(', ') || 'None';
+    cards.push(_gCard('🔒', 'Auto-Lock Guard', [
+      ['Status',        locked ? '🔒 LOCKED' : '✓ Open',          locked ? 'var(--r)' : 'var(--g)'],
+      ['Lock count',    al.lockCount || 0,                          al.lockCount > 0 ? 'var(--y)' : 'var(--sub)'],
+      ['Recent cmds',   al.recentAttempts || 0],
+      ['Hot senders',   topS,                                       topS !== 'None' ? 'var(--y)' : 'var(--sub)']
+    ], st));
+  }
+
+  // 6 · Anti-Suspension
+  {
+    const as   = d.antiSuspension || {};
+    const tripped = as.circuitBreakerTripped;
+    const st   = tripped ? 'err' : (as.signalCount > 0 ? 'warn' : 'ok');
+    const remMs = as.circuitBreakerRemainingMs;
+    cards.push(_gCard('🚫', 'Anti-Suspension', [
+      ['Circuit',     tripped ? '⛔ TRIPPED' : '✓ Clear',  tripped ? 'var(--r)' : 'var(--g)'],
+      ['Signals seen', as.signalCount || 0,                as.signalCount > 0 ? 'var(--r)' : 'var(--sub)'],
+      ['Trip limit',  as.maxSignalsBeforeTrip ?? 1],
+      ['Cooldown rem', tripped ? _fmtMs(remMs) : '—',      tripped ? 'var(--y)' : 'var(--sub)'],
+      ['Daily msgs',  as.dailyMessageCount ?? '—'],
+      ['Warmup',      as.warmupActive ? '🔥 Active' : 'Off']
+    ], st));
+  }
+
+  // 7 · Network Probe
+  {
+    const np  = d.networkProbe || {};
+    const ok  = np.reachable;
+    const st  = ok ? 'ok' : 'err';
+    const age = np.ageMs;
+    cards.push(_gCard('🌐', 'Network Probe', [
+      ['Facebook reachable', ok ? '✓ Yes' : '✗ No',  ok ? 'var(--g)' : 'var(--r)'],
+      ['Last check',         age != null ? _fmtMs(age) + ' ago' : '—'],
+      ['Via host',           np.host || '—']
+    ], st));
+  }
+
+  // 8 · Disk Guard
+  {
+    const disk = d.disk || {};
+    const cwd  = disk.cwd || {};
+    const tmp  = disk.tmp || {};
+    const pctC = cwd.usedPct;
+    const pctT = tmp.usedPct;
+    const high = (pctC > 80 || pctT > 80);
+    const crit = (pctC > 95 || pctT > 95);
+    const st   = crit ? 'err' : high ? 'warn' : 'ok';
+    cards.push(_gCard('💾', 'Disk Guard', [
+      ['CWD used',   _fmtPct(pctC),        pctC > 95 ? 'var(--r)' : pctC > 80 ? 'var(--y)' : 'var(--g)'],
+      ['CWD free',   cwd.freeHuman || '—'],
+      ['/tmp used',  _fmtPct(pctT),        pctT > 95 ? 'var(--r)' : pctT > 80 ? 'var(--y)' : 'var(--g)'],
+      ['/tmp free',  tmp.freeHuman || '—']
+    ], st));
+  }
+
+  // 9 · Keep-Alive / Session
+  {
+    const ka   = d.keepAlive || {};
+    const alive = ka.sessionAlive;
+    const silMs = ka.sessionSilentMs;
+    const st   = alive ? 'ok' : 'err';
+    cards.push(_gCard('💓', 'Keep-Alive / Session', [
+      ['Session alive',   alive ? '✓ Yes' : '✗ No',           alive ? 'var(--g)' : 'var(--r)'],
+      ['Silent for',      silMs != null ? _fmtMs(silMs) : '—', silMs > 600000 ? 'var(--y)' : 'var(--sub)'],
+      ['API attached',    ka.apiAttached ? '✓' : '✗',          ka.apiAttached ? 'var(--g)' : 'var(--r)'],
+      ['Re-logging in',   ka.isRelogining ? '⏳ Yes' : 'No',   ka.isRelogining ? 'var(--y)' : 'var(--sub)'],
+      ['Last activity',   ka.lastMqttActivity ? new Date(ka.lastMqttActivity).toLocaleTimeString() : '—']
+    ], st));
+  }
+
+  document.getElementById('guards-grid').innerHTML = cards.join('');
+
+  // Raw JSON
+  const rawCard = document.getElementById('guards-raw-card');
+  const raw     = document.getElementById('guards-raw');
+  rawCard.style.display = '';
+  raw.textContent = JSON.stringify(d, null, 2);
 }
 
 function groupSelectFromList(tid) {

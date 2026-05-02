@@ -1413,6 +1413,118 @@ async function onBot({ models }) {
           }
         }
 
+        // ── Guards health dashboard ────────────────────────────────────────────
+        if (pathname === '/bot/guards' && method === 'GET') {
+          const out = { ts: new Date().toISOString() };
+
+          // 1 · Error budget
+          try {
+            const eb = require('./includes/commandErrorBudget');
+            out.errorBudget = eb.getStatus();
+            const statuses = Object.values(out.errorBudget);
+            out.errorBudget._summary = {
+              totalTracked: statuses.length,
+              trippedCount: statuses.filter(s => s.tripped).length,
+              threshold: eb.THRESHOLD,
+              windowMs: eb.WINDOW_MS
+            };
+          } catch (e) { out.errorBudget = { error: e.message }; }
+
+          // 2 · Sandbox (timeout repeat-offenders)
+          try {
+            const sb = require('./includes/commandSandbox');
+            const ts = sb.getTimeoutStats();
+            out.sandbox = {
+              recentTimeouts: ts,
+              totalOffenders: Object.keys(ts).length,
+              defaultTimeoutMs: sb.DEFAULT_TIMEOUT_MS
+            };
+          } catch (e) { out.sandbox = { error: e.message }; }
+
+          // 3 · MQTT health check
+          try {
+            const mq = require('./includes/mqttHealthCheck');
+            out.mqttHealth = mq.getStatus();
+          } catch (e) { out.mqttHealth = { error: e.message }; }
+
+          // 4 · Event-loop guard
+          try {
+            const el = require('./includes/eventLoopGuard');
+            const s  = el.getStats();
+            out.eventLoop = s || { note: 'not started' };
+          } catch (e) { out.eventLoop = { error: e.message }; }
+
+          // 5 · Auto-lock guard
+          try {
+            const al = require('./includes/autoLockGuard');
+            out.autoLock = al.status();
+          } catch (e) { out.autoLock = { error: e.message }; }
+
+          // 6 · Anti-suspension circuit breaker
+          try {
+            const as = global._antiSuspension;
+            if (as && typeof as.getStatus === 'function') {
+              out.antiSuspension = as.getStatus();
+            } else {
+              // try require if instance not on global
+              const AS = require('./includes/antiSuspension');
+              out.antiSuspension = { note: 'instance not on global — loaded class only' };
+            }
+          } catch (e) { out.antiSuspension = { error: e.message }; }
+
+          // 7 · Network probe
+          try {
+            const np = require('./includes/networkProbe');
+            const lr = np.getLastResult();
+            out.networkProbe = {
+              reachable: lr.ok,
+              checkedAt: lr.at ? new Date(lr.at).toISOString() : null,
+              host: lr.host,
+              ageMs: lr.at ? Date.now() - lr.at : null
+            };
+          } catch (e) { out.networkProbe = { error: e.message }; }
+
+          // 8 · Disk guard
+          try {
+            const dg = require('./includes/diskGuard');
+            const cwd = dg.getDiskInfo(process.cwd());
+            const tmp = dg.getDiskInfo('/tmp');
+            out.disk = {
+              cwd: cwd || { note: 'unavailable' },
+              tmp: tmp || { note: 'unavailable' }
+            };
+          } catch (e) { out.disk = { error: e.message }; }
+
+          // 9 · Session keep-alive
+          try {
+            const now  = Date.now();
+            const last = global.lastMqttActivity || null;
+            const apiAlive = !!_api;
+            out.keepAlive = {
+              apiAttached: apiAlive,
+              lastMqttActivity: last ? new Date(last).toISOString() : null,
+              sessionSilentMs: last ? now - last : null,
+              sessionAlive: last ? (now - last) < 15 * 60 * 1000 : false,
+              isRelogining: !!global.isRelogining
+            };
+          } catch (e) { out.keepAlive = { error: e.message }; }
+
+          // Overall health score (0–9)
+          let healthy = 0;
+          try { if (!out.mqttHealth?.restartCount || out.mqttHealth.restartCount < 3) healthy++; } catch (_) {}
+          try { if (out.networkProbe?.reachable) healthy++; } catch (_) {}
+          try { if (!out.autoLock?.locked) healthy++; } catch (_) {}
+          try { if (!out.antiSuspension?.circuitBreakerTripped) healthy++; } catch (_) {}
+          try { if (!out.eventLoop?.recycling) healthy++; } catch (_) {}
+          try { if (!out.errorBudget?._summary?.trippedCount) healthy++; } catch (_) {}
+          try { if (!out.sandbox?.totalOffenders) healthy++; } catch (_) {}
+          try { if ((out.disk?.cwd?.usedPct || 0) < 80) healthy++; } catch (_) {}
+          try { if (out.keepAlive?.sessionAlive) healthy++; } catch (_) {}
+          out._score = { healthy, total: 9, pct: Math.round((healthy / 9) * 100) };
+
+          return _json(res, out);
+        }
+
         res.writeHead(404); res.end('Not found');
       } catch (e) {
         _json(res, { error: e.message }, 500);

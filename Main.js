@@ -207,6 +207,10 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/api/guards' && method === 'GET') {
+      return proxyToBot('GET', '/bot/guards', null, res);
+    }
+
     if (pathname === '/api/logs' && method === 'GET') {
       res.writeHead(200, {
         'Content-Type': 'text/event-stream',
