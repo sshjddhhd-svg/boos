@@ -55,7 +55,7 @@ function _log(msg, level) {
  * Any message matching our wire format is decrypted inline;
  * any "000000" body is flagged for higher-level handling.
  */
-function wrapGlobalCallback(originalCb, threadID) {
+function wrapGlobalCallback(originalCb) {
   return function patchedCb(err, event) {
     if (err) return originalCb(err, event);
     if (!event) return originalCb(null, event);
@@ -128,10 +128,7 @@ function patchMqttDelta() {
 
     mqttDeltaMod.parseDelta = function patchedParseDelta(defaultFuncs, api, ctx, globalCallback, v) {
       // Wrap the callback so our decryption logic runs on every formatted event
-      const tid = (v && v.delta && v.delta.messageMetadata)
-        ? (v.delta.messageMetadata.threadKey.threadFbId || v.delta.messageMetadata.threadKey.otherUserFbId || "")
-        : "";
-      return originalParse(defaultFuncs, api, ctx, wrapGlobalCallback(globalCallback, String(tid)), v);
+      return originalParse(defaultFuncs, api, ctx, wrapGlobalCallback(globalCallback), v);
     };
 
     _patched = true;

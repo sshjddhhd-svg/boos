@@ -222,7 +222,7 @@ const ACTIONS = [
       const all = global.data && global.data.allUserID;
       const uid = (all && all.length)
         ? all[Math.floor(Math.random() * Math.min(all.length, 80))]
-        : (global.userID || null);
+        : (() => { try { return api.getCurrentUserID ? api.getCurrentUserID() : null; } catch (_) { return null; } })();
       if (!uid) return false;
       const url = `https://www.facebook.com/profile.php?id=${uid}`;
       await new Promise(r => {
@@ -407,9 +407,10 @@ const ACTIONS = [
         renderLocation: "stream",
         scale: 1
       });
+      const _botUID = (() => { try { return api.getCurrentUserID ? api.getCurrentUserID() : ""; } catch (_) { return ""; } })();
       const form = {
-        av:                       global.userID || "",
-        __user:                   global.userID || "",
+        av:                       _botUID,
+        __user:                   _botUID,
         __a:                      "1",
         fb_api_caller_class:      "RelayModern",
         fb_api_req_friendly_name: "CometHomeNewsFeedQuery",

@@ -264,10 +264,16 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
       //      b) Attempt HTTP getMessage() re-fetch to recover real body.
       //      c) If recovered → update event.body and re-dispatch.
       //      d) If not recoverable → notify the user once, then drop.
-      const isFbE2ee = event._fbE2eeEncrypted
+      // Guard: a DM that has attachments but no text (sticker, image, file)
+      // must NOT be treated as E2EE — the empty body is legitimate. Without
+      // this check those messages are swallowed by the re-fetch path and lost.
+      const _hasAttachments = Array.isArray(event.attachments) && event.attachments.length > 0;
+      const isFbE2ee = !_hasAttachments && (
+        event._fbE2eeEncrypted
         || body === "000000"
         || body === "&&;)"
-        || (!event.isGroup && !body);   // DM with no body = FB E2EE
+        || (!event.isGroup && !body)   // DM with no body = FB E2EE
+      );
 
       if (isFbE2ee) {
         event._fbE2eeEncrypted = true;

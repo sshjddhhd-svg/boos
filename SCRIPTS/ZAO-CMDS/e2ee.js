@@ -194,22 +194,25 @@ module.exports.run = async function ({ api, event, args }) {
       const initWire = MSG_PREFIX + Buffer.from(JSON.stringify(initPayload)).toString("base64");
 
       // Step 5: bot (Bob) receives handshake_init + firstMsg → decrypt
-      lab.dropSession(threadID); // clear any old session first
-      const result = lab.decrypt(threadID, initWire);
+      // Use an isolated scratch thread ID so the selftest NEVER evicts a real
+      // live session for this user. The real threadID is untouched.
+      const _testTID = "_selftest_" + threadID;
+      lab.dropSession(_testTID);
+      const result = lab.decrypt(_testTID, initWire);
       if (!result) throw new Error("Bot failed to process handshake_init");
 
       // Step 6: verify first message decrypted correctly
       const firstMsgOk = result.plaintext === testMsg;
 
       // Step 7: bot (Bob) sends a reply → Alice decrypts
-      if (!lab.hasSession(threadID)) throw new Error("Session not established after handshake");
-      const bobEnc    = lab.encrypt(threadID, "✅ Reply from Bob (bot)");
+      if (!lab.hasSession(_testTID)) throw new Error("Session not established after handshake");
+      const bobEnc    = lab.encrypt(_testTID, "✅ Reply from Bob (bot)");
       const bobPayl   = _parseWire(bobEnc);
       const aliceReply = DR.decrypt(aliceSt, bobPayl);
       const replyOk   = aliceReply === "✅ Reply from Bob (bot)";
 
-      // Cleanup
-      lab.dropSession(threadID);
+      // Cleanup — only the scratch session; real session is preserved
+      lab.dropSession(_testTID);
 
       const lines = [
         "🔐 Labyrinth E2EE — Self-Test Results",
