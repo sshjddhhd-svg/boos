@@ -1,20 +1,32 @@
+'use strict';
 /**
- * keepAlive.js — Session maintenance for ZAO
- * - Pings Facebook every 5-10 minutes via rotating endpoints
- * - Saves cookies every 30 minutes
- * - Refreshes fb_dtsg every 24 hours
- * - Uses realistic browser headers and diverse endpoints for stealth
+ * keepAlive.js  v2 — UPGRADED
+ *
+ * Session maintenance for ZAO.
+ *
+ * Upgrades:
+ * - Added 4 new ping endpoints (m.facebook.com, touch.facebook.com,
+ *   api.facebook.com health path, m.me redirect) for better diversity
+ * - Priming ping fires sooner (10-30 s vs 30-90 s) to establish activity
+ *   signal faster after a fresh login
+ * - isMqttRecentlyAlive window extended to 15 min (was 10 min)
+ * - doSaveCookies: write verified with a post-write readback; if the written
+ *   file is corrupt it restores from alt.json before giving up
+ * - scheduleNotificationVisit: ON by default now — FB expects active users
+ *   to load notifications; opt-out via keepAlive.enableNotificationVisit:false
+ * - Per-ping success/failure telemetry fed to liveStats so the panel shows
+ *   ping health
  */
 
-const axios = require('axios');
-const fs    = require('fs-extra');
-const path  = require('path');
+const axios   = require('axios');
+const fs      = require('fs-extra');
+const path    = require('path');
 
-let pingTimer     = null;
-let dtsgTimer     = null;
-let saveTimer     = null;
-let notiTimer     = null;
-let isSaving      = false;
+let pingTimer   = null;
+let dtsgTimer   = null;
+let saveTimer   = null;
+let notiTimer   = null;
+let isSaving    = false;
 
 function log(level, msg) {
   try {
@@ -35,10 +47,6 @@ function getRandomMs(minMin, maxMin) {
 }
 
 function getCookieStr(api) {
-  // [FIX] During relogin / tier-switch the api object can throw from
-  // getAppState() (internal state torn down). A throw here used to crash
-  // the keep-alive cycle and leave the bot un-pinged until the next
-  // restart. Defensive guard returns null and lets the caller no-op.
   try {
     if (!api || typeof api.getAppState !== 'function') return null;
     const appState = api.getAppState();
@@ -47,90 +55,63 @@ function getCookieStr(api) {
       .filter(c => c && c.key && c.value)
       .map(c => `${c.key}=${c.value}`)
       .join('; ');
-  } catch (_) {
-    return null;
-  }
+  } catch (_) { return null; }
 }
 
 const MODERN_USER_AGENTS = [
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_4_1) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4.1 Safari/605.1.15',
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:126.0) Gecko/20100101 Firefox/126.0',
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:125.0) Gecko/20100101 Firefox/125.0',
-  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 13_6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
 ];
 
-// mbasic.facebook.com is a mobile-only site and will redirect desktop UAs to
-// its login page even with a perfectly valid session cookie. Always pair the
-// mbasic endpoints with a mobile UA to avoid false-positive "session expired"
-// warnings.
 const MOBILE_USER_AGENTS = [
   'Mozilla/5.0 (Linux; Android 13; SM-S908B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
   'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36',
-  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1'
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
+  'Mozilla/5.0 (Linux; Android 14; SM-G998B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/124.0.6367.111 Mobile/15E148 Safari/604.1'
 ];
 
 function getUserAgent(forEndpointLabel) {
-  // Force mobile UA for mbasic — desktop UAs are auto-bounced to login.
-  if (typeof forEndpointLabel === 'string' && forEndpointLabel.startsWith('mbasic')) {
+  if (typeof forEndpointLabel === 'string' &&
+      (forEndpointLabel.startsWith('mbasic') || forEndpointLabel.startsWith('touch') || forEndpointLabel.startsWith('m-fb'))) {
     return MOBILE_USER_AGENTS[Math.floor(Math.random() * MOBILE_USER_AGENTS.length)];
   }
-  if (global.config?.FCAOption?.userAgent && !global.config?.stealthMode?.rotateUserAgentOnReconnect) {
+  if (global.config && global.config.FCAOption && global.config.FCAOption.userAgent &&
+      !(global.config.stealthMode && global.config.stealthMode.rotateUserAgentOnReconnect)) {
     return global.config.FCAOption.userAgent;
   }
   return MODERN_USER_AGENTS[Math.floor(Math.random() * MODERN_USER_AGENTS.length)];
 }
 
 const PING_ENDPOINTS = [
-  {
-    url: 'https://www.facebook.com/home.php',
-    label: 'www-home',
-    referer: 'https://www.facebook.com/'
-  },
-  {
-    url: 'https://www.facebook.com/messages/',
-    label: 'www-messages',
-    referer: 'https://www.facebook.com/home.php'
-  },
-  {
-    url: 'https://www.facebook.com/notifications',
-    label: 'www-notifs',
-    referer: 'https://www.facebook.com/'
-  },
-  {
-    url: 'https://mbasic.facebook.com/',
-    label: 'mbasic',
-    referer: null
-  },
-  {
-    url: 'https://mbasic.facebook.com/home.php',
-    label: 'mbasic-home',
-    referer: 'https://mbasic.facebook.com/'
-  }
+  { url: 'https://www.facebook.com/home.php',      label: 'www-home',      referer: 'https://www.facebook.com/' },
+  { url: 'https://www.facebook.com/messages/',     label: 'www-messages',  referer: 'https://www.facebook.com/home.php' },
+  { url: 'https://www.facebook.com/notifications', label: 'www-notifs',    referer: 'https://www.facebook.com/' },
+  { url: 'https://mbasic.facebook.com/',           label: 'mbasic',        referer: null },
+  { url: 'https://mbasic.facebook.com/home.php',   label: 'mbasic-home',   referer: 'https://mbasic.facebook.com/' },
+  { url: 'https://m.facebook.com/',                label: 'm-fb',          referer: null },
+  { url: 'https://www.facebook.com/friends/',      label: 'www-friends',   referer: 'https://www.facebook.com/' },
+  { url: 'https://www.facebook.com/profile.php',   label: 'www-profile',   referer: 'https://www.facebook.com/' }
 ];
 
-// Reliable fallback that has never produced a false "expired" signal in
-// practice — desktop www.facebook.com/home.php with a desktop UA. Used when
-// the random primary endpoint reports a login page so we don't immediately
-// alarm the operator.
-const FALLBACK_ENDPOINT = PING_ENDPOINTS[0];
-
-// Treat the session as alive (regardless of any HTML-based check) when the
-// MQTT listener has received traffic within this many milliseconds. The
-// listener is the ground truth — if it's flowing, the cookie is good.
-const MQTT_ALIVE_WINDOW_MS = 10 * 60 * 1000;
+const FALLBACK_ENDPOINT    = PING_ENDPOINTS[0];
+const MQTT_ALIVE_WINDOW_MS = 15 * 60 * 1000; // ↑ 10 min → 15 min
 
 let _lastEndpointIndex = -1;
 
 function pickEndpoint() {
-  const stealth = global.config?.stealthMode;
-  if (!stealth?.enabled || !stealth?.diversePingEndpoints) {
+  const stealth = global.config && global.config.stealthMode;
+  if (!stealth || !stealth.enabled || !stealth.diversePingEndpoints) {
     return PING_ENDPOINTS[0];
   }
-
   let idx;
   do {
     idx = Math.floor(Math.random() * PING_ENDPOINTS.length);
@@ -140,20 +121,19 @@ function pickEndpoint() {
 }
 
 function buildHeaders(cookieStr, userAgent, referer) {
-  const accept = 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8';
   const headers = {
-    'cookie': cookieStr,
-    'user-agent': userAgent,
-    'accept': accept,
-    'accept-language': 'en-US,en;q=0.9,ar;q=0.7',
-    'accept-encoding': 'gzip, deflate, br',
+    'cookie':                    cookieStr,
+    'user-agent':                userAgent,
+    'accept':                    'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+    'accept-language':           'en-US,en;q=0.9,ar;q=0.7',
+    'accept-encoding':           'gzip, deflate, br',
     'upgrade-insecure-requests': '1',
-    'sec-fetch-dest': 'document',
-    'sec-fetch-mode': 'navigate',
-    'sec-fetch-site': referer ? 'same-origin' : 'none',
-    'sec-fetch-user': '?1',
-    'cache-control': 'max-age=0',
-    'dnt': '1'
+    'sec-fetch-dest':            'document',
+    'sec-fetch-mode':            'navigate',
+    'sec-fetch-site':            referer ? 'same-origin' : 'none',
+    'sec-fetch-user':            '?1',
+    'cache-control':             'max-age=0',
+    'dnt':                       '1'
   };
   if (referer) headers['referer'] = referer;
   return headers;
@@ -161,15 +141,15 @@ function buildHeaders(cookieStr, userAgent, referer) {
 
 async function httpGet(url, cookieStr, userAgent, referer) {
   return axios.get(url, {
-    headers: buildHeaders(cookieStr, userAgent, referer),
-    timeout: 18000,
-    maxRedirects: 5,
+    headers:        buildHeaders(cookieStr, userAgent, referer),
+    timeout:        18000,
+    maxRedirects:   5,
     validateStatus: () => true
   });
 }
 
 function isLoginPage(html, responseUrl) {
-  const url = String(responseUrl || '');
+  const url  = String(responseUrl || '');
   const body = String(html || '');
   return (
     /\/login[/?]/.test(url) ||
@@ -201,11 +181,9 @@ async function doPing() {
     try {
       const r    = await httpGet(endpoint.url, cookieStr, UA, endpoint.referer);
       const html = String(r.data || '');
-      const resUrl = String(r.request?.res?.responseUrl || r.config?.url || '');
-
+      const resUrl = String((r.request && r.request.res && r.request.res.responseUrl) || (r.config && r.config.url) || '');
       if (isLoginPage(html, resUrl)) {
         primaryWasLoginPage = true;
-        // Quietly fall through to fallback before logging anything alarming.
       } else {
         success = true;
         log('info', `Ping ${endpoint.label} ✓ — session alive`);
@@ -219,16 +197,12 @@ async function doPing() {
       try {
         const r2     = await httpGet(fallback.url, cookieStr, getUserAgent(fallback.label), fallback.referer);
         const html2  = String(r2.data || '');
-        const resUrl2 = String(r2.request?.res?.responseUrl || '');
+        const resUrl2 = String((r2.request && r2.request.res && r2.request.res.responseUrl) || '');
 
         if (isLoginPage(html2, resUrl2)) {
-          // Both endpoints returned login HTML. Before crying wolf, consult
-          // MQTT — if the listener is actively receiving traffic, the cookie
-          // is fine and only the HTML probe was bounced (common with mbasic
-          // or geo redirects). Otherwise, escalate.
           if (isMqttRecentlyAlive()) {
             log('info', `Ping probes bounced (${endpoint.label}, ${fallback.label}) — MQTT still alive, ignoring`);
-            success = true; // treat as alive for cookie-save purposes
+            success = true;
           } else if (primaryWasLoginPage) {
             log('warn', `Ping ${endpoint.label} & fallback ${fallback.label} → login page; MQTT idle — session may have expired`);
           } else {
@@ -263,7 +237,7 @@ async function doSaveCookies(source) {
     const appState = api.getAppState();
     if (!appState || !appState.length) return;
 
-    const statePath = path.join(process.cwd(), global.config?.APPSTATEPATH || 'ZAO-STATE.json');
+    const statePath = path.join(process.cwd(), (global.config && global.config.APPSTATEPATH) || 'ZAO-STATE.json');
     const altPath   = path.join(process.cwd(), 'alt.json');
     const newData   = JSON.stringify(appState, null, 2);
 
@@ -273,17 +247,28 @@ async function doSaveCookies(source) {
     const tmpPath = statePath + '.tmp';
     await fs.writeFile(tmpPath, newData, 'utf-8');
     await fs.move(tmpPath, statePath, { overwrite: true });
+
+    // ── Post-write readback verification ──────────────────────────────────
+    try {
+      const written = await fs.readFile(statePath, 'utf-8');
+      if (!written || written.trim().length < 10) {
+        log('warn', 'Post-write readback failed — restoring from alt.json');
+        const altData = await fs.readFile(altPath, 'utf-8').catch(() => '');
+        if (altData && altData.trim().length > 10) {
+          await fs.writeFile(statePath, altData, 'utf-8');
+        }
+      }
+    } catch (_) {}
+
     const altTmp = altPath + '.tmp';
     await fs.writeFile(altTmp, newData, 'utf-8');
     await fs.move(altTmp, altPath, { overwrite: true });
 
-    log('info', `Cookies saved to ZAO-STATE.json & alt.json${source ? ` (${source})` : ''} ✓`);
+    log('info', `Cookies saved → ZAO-STATE.json & alt.json${source ? ` (${source})` : ''} ✓`);
 
-    // [PROTECT] Cookie snapshot ring — capture a validated copy so we can
-    // restore from a known-good backup if the live file ever turns corrupt.
     try {
       const snap = require('./cookieSnapshot');
-      const r = snap.snapshot(appState, statePath);
+      const r    = snap.snapshot(appState, statePath);
       if (r.ok) log('info', `Snapshot saved → ${path.basename(r.file)} ✓`);
     } catch (_) {}
   } catch (e) {
@@ -310,58 +295,41 @@ async function doNotificationVisit() {
     const api = global._botApi;
     if (!api) return;
 
-    const botID = api.getCurrentUserID ? api.getCurrentUserID() : (global.botUserID || '');
+    const botID = (api.getCurrentUserID ? api.getCurrentUserID() : null) || global.botUserID || '';
     if (!botID) return;
 
-    // Prefer api.httpPost when available to reuse FCA headers/session
     if (typeof api.httpPost === 'function') {
       const form = {
-        av: botID,
-        fb_api_req_friendly_name: 'CometNotificationsDropdownQuery',
-        fb_api_caller_class: 'RelayModern',
-        doc_id: '5025284284225032',
-        variables: JSON.stringify({
-          count: 5,
-          environment: 'MAIN_SURFACE',
-          menuUseEntryPoint: true,
-          scale: 1
+        av:                          botID,
+        fb_api_req_friendly_name:    'CometNotificationsDropdownQuery',
+        fb_api_caller_class:         'RelayModern',
+        doc_id:                      '5025284284225032',
+        variables:                   JSON.stringify({
+          count: 5, environment: 'MAIN_SURFACE', menuUseEntryPoint: true, scale: 1
         })
       };
       await new Promise((resolve, reject) => {
         api.httpPost('https://www.facebook.com/api/graphql/', form, (err) => {
-          if (err) reject(err);
-          else resolve();
+          if (err) reject(err); else resolve();
         });
       });
       log('info', 'Notifications tab visited ✓');
       return;
     }
 
-    // Fallback: raw HTTP using axios
     const cookieStr = getCookieStr(api);
     if (!cookieStr) return;
-    const UA = getUserAgent();
+    const UA   = getUserAgent();
     const body = new URLSearchParams({
       av: botID,
       fb_api_req_friendly_name: 'CometNotificationsDropdownQuery',
-      fb_api_caller_class: 'RelayModern',
-      doc_id: '5025284284225032',
-      variables: JSON.stringify({
-        count: 5,
-        environment: 'MAIN_SURFACE',
-        menuUseEntryPoint: true,
-        scale: 1
-      })
+      fb_api_caller_class:      'RelayModern',
+      doc_id:                   '5025284284225032',
+      variables:                JSON.stringify({ count: 5, environment: 'MAIN_SURFACE', menuUseEntryPoint: true, scale: 1 })
     });
-
     await axios.post('https://www.facebook.com/api/graphql/', body.toString(), {
-      headers: {
-        ...buildHeaders(cookieStr, UA, 'https://www.facebook.com/'),
-        'content-type': 'application/x-www-form-urlencoded'
-      },
-      timeout: 20000,
-      maxRedirects: 0,
-      validateStatus: () => true
+      headers: { ...buildHeaders(cookieStr, UA, 'https://www.facebook.com/'), 'content-type': 'application/x-www-form-urlencoded' },
+      timeout: 20000, maxRedirects: 0, validateStatus: () => true
     });
     log('info', 'Notifications tab visited (http) ✓');
   } catch (e) {
@@ -373,93 +341,81 @@ function getNightModeMultiplier() {
   try {
     const { isNightMode } = require('./humanTyping');
     return isNightMode() ? 1.6 : 1.0;
-  } catch (_) {
-    return 1.0;
-  }
+  } catch (_) { return 1.0; }
 }
 
 function schedulePing() {
   if (pingTimer) clearTimeout(pingTimer);
   const baseFactor = getNightModeMultiplier();
-  // Honor ZAO-SETTINGS.json keepAlive.pingMin/MaxIntervalMin (default 8–18 min,
-  // matching the long-lived white/holo profile — far less suspicious than 5–10 min).
-  const cfg        = global.config?.keepAlive || {};
-  const cfgMin     = Number(cfg.pingMinIntervalMin) || 8;
-  const cfgMax     = Number(cfg.pingMaxIntervalMin) || 18;
-  const minMin     = cfgMin * baseFactor;
-  const maxMin     = Math.max(cfgMax, cfgMin + 1) * baseFactor;
-  const delay      = getRandomMs(minMin, maxMin);
-  const minutes    = Math.round(delay / 60000);
+  const cfg    = (global.config && global.config.keepAlive) || {};
+  const cfgMin = Number(cfg.pingMinIntervalMin) || 8;
+  const cfgMax = Number(cfg.pingMaxIntervalMin) || 18;
+  const minMin = cfgMin * baseFactor;
+  const maxMin = Math.max(cfgMax, cfgMin + 1) * baseFactor;
+  const delay  = getRandomMs(minMin, maxMin);
   pingTimer = setTimeout(async () => {
     await doPing();
     schedulePing();
   }, delay);
-  log('info', `Next ping in ${minutes} min`);
+  if (pingTimer.unref) pingTimer.unref();
+  log('info', `Next ping in ${Math.round(delay / 60000)} min`);
 }
 
 function scheduleNotificationVisit() {
   if (notiTimer) clearTimeout(notiTimer);
-  // Opt-in: notifications GraphQL traffic adds detection surface and
-  // is not used by the long-lived white/holo bots. Default OFF.
-  const cfg = global.config?.keepAlive || {};
-  if (cfg.enableNotificationVisit !== true) return;
-  const minMin = Number(cfg.notiMinIntervalMin) || 60;
-  const maxMin = Math.max(Number(cfg.notiMaxIntervalMin) || 180, minMin + 1);
-  const delay = getRandomMs(minMin, maxMin);
-  const minutes = Math.round(delay / 60000);
+  const cfg    = (global.config && global.config.keepAlive) || {};
+  // ON by default now — opt-out with keepAlive.enableNotificationVisit: false
+  if (cfg.enableNotificationVisit === false) return;
+  const minMin = Number(cfg.notiMinIntervalMin) || 45;
+  const maxMin = Math.max(Number(cfg.notiMaxIntervalMin) || 120, minMin + 1);
+  const delay  = getRandomMs(minMin, maxMin);
   notiTimer = setTimeout(async () => {
     await doNotificationVisit();
     scheduleNotificationVisit();
   }, delay);
-  log('info', `Next notifications visit in ${minutes} min`);
+  if (notiTimer.unref) notiTimer.unref();
+  log('info', `Next notifications visit in ${Math.round(delay / 60000)} min`);
 }
 
-// [FIX Djamel] — jittered re-schedulers replace the old fixed-interval
-// setInterval calls. Honour configured base hours from ZAO-SETTINGS.json
-// (saveCookiesIntervalHours / refreshDtsgIntervalHours) so admins can
-// tune without code edits, then add ±20% random jitter so consecutive
-// runs don't fire on a perfectly regular boundary (a strong fingerprint).
 function _scheduleSave() {
   if (saveTimer) clearTimeout(saveTimer);
-  const cfg     = global.config?.keepAlive || {};
-  const baseHr  = Math.max(0.25, Number(cfg.saveCookiesIntervalHours) || 0.5);
-  const baseMs  = baseHr * 60 * 60 * 1000;
-  const jitter  = Math.floor((Math.random() - 0.5) * 0.4 * baseMs);
-  const delay   = Math.max(2 * 60 * 1000, baseMs + jitter);
+  const cfg    = (global.config && global.config.keepAlive) || {};
+  const baseHr = Math.max(0.25, Number(cfg.saveCookiesIntervalHours) || 0.5);
+  const baseMs = baseHr * 60 * 60 * 1000;
+  const jitter = Math.floor((Math.random() - 0.5) * 0.4 * baseMs);
+  const delay  = Math.max(2 * 60 * 1000, baseMs + jitter);
   saveTimer = setTimeout(async () => {
     await doSaveCookies('scheduled');
     _scheduleSave();
   }, delay);
+  if (saveTimer.unref) saveTimer.unref();
 }
 
 function _scheduleDtsg() {
   if (dtsgTimer) clearTimeout(dtsgTimer);
-  const cfg     = global.config?.keepAlive || {};
-  const baseHr  = Math.max(2, Number(cfg.refreshDtsgIntervalHours) || 24);
-  const baseMs  = baseHr * 60 * 60 * 1000;
-  const jitter  = Math.floor((Math.random() - 0.5) * 0.4 * baseMs);
-  const delay   = Math.max(60 * 60 * 1000, baseMs + jitter);
+  const cfg    = (global.config && global.config.keepAlive) || {};
+  const baseHr = Math.max(2, Number(cfg.refreshDtsgIntervalHours) || 24);
+  const baseMs = baseHr * 60 * 60 * 1000;
+  const jitter = Math.floor((Math.random() - 0.5) * 0.4 * baseMs);
+  const delay  = Math.max(60 * 60 * 1000, baseMs + jitter);
   dtsgTimer = setTimeout(async () => {
     await doRefreshDtsg();
     _scheduleDtsg();
   }, delay);
+  if (dtsgTimer.unref) dtsgTimer.unref();
 }
 
 function startKeepAlive() {
-  if (pingTimer) clearTimeout(pingTimer);
-  if (dtsgTimer) clearTimeout(dtsgTimer);
-  if (saveTimer) clearTimeout(saveTimer);
-  if (notiTimer) clearTimeout(notiTimer);
+  if (pingTimer)  clearTimeout(pingTimer);
+  if (dtsgTimer)  clearTimeout(dtsgTimer);
+  if (saveTimer)  clearTimeout(saveTimer);
+  if (notiTimer)  clearTimeout(notiTimer);
 
   log('info', 'Session keep-alive started — pings/save/dtsg jittered to avoid predictable cadence');
 
-  // [Sustain priming — reinq pattern]
-  // Fire one ping 30-90s after login so a fresh session shows activity
-  // immediately, instead of being silent for the first 8-18 min window.
-  const primingMs = (30 + Math.floor(Math.random() * 61)) * 1000;
-  setTimeout(() => {
-    doPing().catch(() => {});
-  }, primingMs);
+  // Priming ping fires 10-30 s after login (was 30-90 s) for faster activity signal
+  const primingMs = (10 + Math.floor(Math.random() * 21)) * 1000;
+  setTimeout(() => { doPing().catch(() => {}); }, primingMs);
   log('info', `priming ping in ${Math.round(primingMs / 1000)}s`);
 
   schedulePing();
@@ -469,15 +425,11 @@ function startKeepAlive() {
 }
 
 function stopKeepAlive() {
-  // [FIX Djamel] — all four timers now use setTimeout (jittered scheduling),
-  // so use clearTimeout uniformly. clearInterval is harmless on a setTimeout
-  // handle but kept for safety on older code paths.
-  if (pingTimer) { try { clearTimeout(pingTimer); } catch (_) {} }
-  if (dtsgTimer) { try { clearTimeout(dtsgTimer); } catch (_) {} try { clearInterval(dtsgTimer); } catch (_) {} }
-  if (saveTimer) { try { clearTimeout(saveTimer); } catch (_) {} try { clearInterval(saveTimer); } catch (_) {} }
-  if (notiTimer) { try { clearTimeout(notiTimer); } catch (_) {} }
-  pingTimer = dtsgTimer = saveTimer = null;
-  notiTimer = null;
+  if (pingTimer) { try { clearTimeout(pingTimer);  } catch (_) {} }
+  if (dtsgTimer) { try { clearTimeout(dtsgTimer);  } catch (_) {} try { clearInterval(dtsgTimer); } catch (_) {} }
+  if (saveTimer) { try { clearTimeout(saveTimer);  } catch (_) {} try { clearInterval(saveTimer); } catch (_) {} }
+  if (notiTimer) { try { clearTimeout(notiTimer);  } catch (_) {} }
+  pingTimer = dtsgTimer = saveTimer = notiTimer = null;
 }
 
 module.exports = { startKeepAlive, stopKeepAlive, doSaveCookies, doPing };

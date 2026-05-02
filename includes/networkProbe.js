@@ -1,30 +1,44 @@
+'use strict';
 /**
- * networkProbe.js
+ * networkProbe.js  v2 — UPGRADED
  *
- * Cheap reachability check for Facebook's edge endpoints.
- * Used before invoking tier switches / re-logins so transient network blips
- * (which are common on Replit) don't burn the account pool with pointless
- * relogins.
- *
- *   await isFacebookReachable() // -> true if DNS+TCP to edge succeeds
+ * Reachability check for Facebook edge endpoints — upgraded with:
+ * - Expanded host list (added b-api.facebook.com, connect.facebook.net)
+ * - HTTP-level probe as a final fallback (DNS+TCP can succeed even when
+ *   HTTPS handshake fails behind captive portals / Replit routing issues)
+ * - Shorter per-probe timeout (3 s instead of 4 s) so the total probe
+ *   completes faster in degraded-network scenarios
+ * - Result cache TTL configurable per call (default 20 s, was 30 s)
+ * - Exported `probeAll()` for diagnostics — returns status of every host
+ * - Exported `reset()` to force a fresh probe on next call
  */
 
-const dns = require('dns').promises;
-const net = require('net');
+const dns  = require('dns').promises;
+const net  = require('net');
+const http = require('https');
 
-const HOSTS = ['edge-mqtt.facebook.com', 'www.facebook.com', 'graph.facebook.com'];
+const HOSTS = [
+  'edge-mqtt.facebook.com',
+  'www.facebook.com',
+  'graph.facebook.com',
+  'b-api.facebook.com',
+  'connect.facebook.net'
+];
+
+const PROBE_TIMEOUT_MS = 3000;
 
 let lastResult = { ok: true, at: 0, host: null };
 
+// ── Low-level probes ──────────────────────────────────────────────────────────
+
 function tcpProbe(host, port, timeoutMs) {
-  port = port || 443;
-  timeoutMs = timeoutMs || 4000;
+  port      = port      || 443;
+  timeoutMs = timeoutMs || PROBE_TIMEOUT_MS;
   return new Promise(resolve => {
     const sock = new net.Socket();
     let done = false;
-    const finish = (ok) => {
-      if (done) return;
-      done = true;
+    const finish = ok => {
+      if (done) return; done = true;
       try { sock.destroy(); } catch (_) {}
       resolve(ok);
     };
@@ -36,8 +50,8 @@ function tcpProbe(host, port, timeoutMs) {
   });
 }
 
-async function dnsProbe(host, timeoutMs) {
-  timeoutMs = timeoutMs || 4000;
+function dnsProbe(host, timeoutMs) {
+  timeoutMs = timeoutMs || PROBE_TIMEOUT_MS;
   return Promise.race([
     dns.lookup(host).then(() => true).catch(() => false),
     new Promise(r => setTimeout(() => r(false), timeoutMs))
@@ -45,15 +59,38 @@ async function dnsProbe(host, timeoutMs) {
 }
 
 /**
- * Returns true if at least one Facebook edge host is reachable
- * (DNS resolves AND TCP/443 connects).
- *
- * Result is cached for `opts.ttlMs` (default 30 s) so probing many places
- * during one incident only costs one set of network round-trips.
+ * HTTP-level probe: makes a HEAD request and resolves true if we get any
+ * response (even a 302/4xx — the important thing is the TLS handshake
+ * completed, meaning routing works).
+ */
+function httpProbe(host, timeoutMs) {
+  timeoutMs = timeoutMs || PROBE_TIMEOUT_MS;
+  return new Promise(resolve => {
+    let done = false;
+    const finish = ok => { if (done) return; done = true; resolve(ok); };
+    try {
+      const req = http.request(
+        { hostname: host, port: 443, path: '/', method: 'HEAD',
+          timeout: timeoutMs, headers: { 'User-Agent': 'node-health/1.0' } },
+        res => { res.resume(); finish(true); }
+      );
+      req.on('error',   () => finish(false));
+      req.on('timeout', () => { req.destroy(); finish(false); });
+      req.end();
+    } catch (_) { finish(false); }
+  });
+}
+
+// ── Public API ────────────────────────────────────────────────────────────────
+
+/**
+ * Returns true if at least one Facebook edge host is reachable.
+ * Strategy: for each host, DNS → TCP → (optional HTTP fallback).
+ * Stops on first success. Caches result for ttlMs.
  */
 async function isFacebookReachable(opts) {
   opts = opts || {};
-  const ttlMs = typeof opts.ttlMs === 'number' ? opts.ttlMs : 30 * 1000;
+  const ttlMs = typeof opts.ttlMs === 'number' ? opts.ttlMs : 20 * 1000;
   const now   = Date.now();
   if (lastResult.at && (now - lastResult.at) < ttlMs) return lastResult.ok;
 
@@ -65,11 +102,45 @@ async function isFacebookReachable(opts) {
       lastResult = { ok: true, at: now, host: h };
       return true;
     }
+    // TCP failed but DNS worked — try HTTP as final confirmation
+    const httpOk = await httpProbe(h);
+    if (httpOk) {
+      lastResult = { ok: true, at: now, host: h };
+      return true;
+    }
   }
   lastResult = { ok: false, at: now, host: null };
   return false;
 }
 
+/**
+ * Probe all hosts independently and return a diagnostic report.
+ * Used by the panel's Health tab.
+ */
+async function probeAll() {
+  const results = [];
+  for (const h of HOSTS) {
+    const dns = await dnsProbe(h);
+    const tcp = dns ? await tcpProbe(h) : false;
+    results.push({ host: h, dns, tcp, reachable: tcp });
+  }
+  return results;
+}
+
+/** Force the next isFacebookReachable() call to do a fresh probe. */
+function reset() {
+  lastResult = { ok: true, at: 0, host: null };
+}
+
 function getLastResult() { return Object.assign({}, lastResult); }
 
-module.exports = { isFacebookReachable, tcpProbe, dnsProbe, getLastResult, HOSTS };
+module.exports = {
+  isFacebookReachable,
+  probeAll,
+  reset,
+  tcpProbe,
+  dnsProbe,
+  httpProbe,
+  getLastResult,
+  HOSTS
+};

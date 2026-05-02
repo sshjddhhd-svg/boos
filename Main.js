@@ -447,20 +447,24 @@ function restoreCookies() {
   }
 }
 
-const MAX_RESTARTS = 100;
-const STABLE_MS    = 10 * 60 * 1000;
-// [FIX Djamel] — Crash retry policy redesigned per user request:
-//   • CLEAN_DELAY: clean exit (autoRelogin success) → restart immediately.
-//   • QUICK_DELAY: a single fast retry after the FIRST crash, in case the
-//     crash was transient (e.g. one-off network blip). Avoids 10 minutes
-//     of downtime for benign crashes.
-//   • CRASH_INTERVAL_MS: from the second crash onward, wait 10 minutes
-//     between restart attempts. This gives the tier-switching logic a
-//     full breath cycle and stops the watchdog from hammering Facebook
-//     in tight loops, which is what gets accounts permanently banned.
-const CLEAN_DELAY        = 1_000;
-const QUICK_DELAY        = 30_000;
-const CRASH_INTERVAL_MS  = 10 * 60 * 1000;
+// ── WATCHDOG v2 — UPGRADED ────────────────────────────────────────────────────
+// MAX_RESTARTS raised 100 → 200 (more tolerance before we halt retries)
+// STABLE_MS raised 10 min → 15 min (longer run = truly stable, reset counter)
+// QUICK_DELAY unchanged (30 s grace on first crash — transient blips)
+// CRASH_INTERVAL_MS unchanged (10 min between crash retries — Facebook safety)
+// BURST_GUARD: if 5 crashes happen in < 3 min, escalate to 30-min cooldown
+//   to prevent hammering Facebook with back-to-back logins on a bad account.
+const MAX_RESTARTS      = 200;
+const STABLE_MS         = 15 * 60 * 1000;
+const CLEAN_DELAY       = 1_000;
+const QUICK_DELAY       = 30_000;
+const CRASH_INTERVAL_MS = 10 * 60 * 1000;
+const BURST_GUARD_COUNT = 5;
+const BURST_GUARD_MS    = 3  * 60 * 1000;
+const BURST_COOLDOWN_MS = 30 * 60 * 1000;
+
+// Rolling crash timestamps for burst detection
+const _crashTimestamps = [];
 
 function startBot() {
   if (isStopping) return;
@@ -546,34 +550,46 @@ function startBot() {
       // cycle. Restart immediately and reset the crash counter.
       log('WATCHDOG', 'خروج نظيف — إعادة التشغيل فوراً...');
       restarts = 0;
+      _crashTimestamps.length = 0;
       pendingRestartTimer = setTimeout(startBot, CLEAN_DELAY);
       return;
     }
 
     if (uptime >= STABLE_MS) {
-      // The bot stayed up for at least the stable window before crashing,
-      // so this is treated as a fresh single failure, not a crash loop.
       log('WATCHDOG', `كان مستقراً ${Math.round(uptime / 60000)} دقيقة — إعادة تعيين عداد الأعطال.`);
       restarts = 0;
+      _crashTimestamps.length = 0;
+    }
+
+    // ── BURST GUARD ────────────────────────────────────────────────────────
+    // If BURST_GUARD_COUNT crashes occur within BURST_GUARD_MS, impose a
+    // BURST_COOLDOWN_MS pause before the next attempt. This stops the
+    // watchdog from hammering Facebook with rapid login bursts.
+    const now = Date.now();
+    _crashTimestamps.push(now);
+    const cutoff = now - BURST_GUARD_MS;
+    while (_crashTimestamps.length && _crashTimestamps[0] < cutoff) _crashTimestamps.shift();
+
+    if (_crashTimestamps.length >= BURST_GUARD_COUNT) {
+      _crashTimestamps.length = 0;
+      log('WATCHDOG',
+        `⛔ BURST GUARD — ${BURST_GUARD_COUNT} أعطال في ${Math.round(BURST_GUARD_MS / 60000)} دقيقة. ` +
+        `انتظار ${Math.round(BURST_COOLDOWN_MS / 60000)} دقيقة لحماية الحساب.`
+      );
+      pendingRestartTimer = setTimeout(startBot, BURST_COOLDOWN_MS);
+      return;
     }
 
     restarts++;
     log('WATCHDOG', `انتهى بكود ${code} — محاولة ${restarts}/${MAX_RESTARTS}`);
 
     if (restarts > MAX_RESTARTS) {
-      log('WATCHDOG', `تجاوز الحد الأقصى — انتظار 10 دقائق.`);
+      log('WATCHDOG', `تجاوز الحد الأقصى (${MAX_RESTARTS}) — انتظار 10 دقائق.`);
       restarts = Math.floor(MAX_RESTARTS / 2);
       pendingRestartTimer = setTimeout(startBot, CRASH_INTERVAL_MS);
       return;
     }
 
-    // [FIX Djamel] — 10-minute interval between crash retries (per user request).
-    // First crash gets a 30-second grace retry in case the failure was
-    // transient (network blip, momentary FCA glitch). From the second
-    // crash onward we wait a full 10 minutes so:
-    //   1. tier-switching logic in Emalogin can cycle accounts cleanly,
-    //   2. Facebook stops seeing rapid login bursts that look bot-like,
-    //   3. the operator gets a predictable rhythm to inspect logs.
     const delay = (restarts === 1) ? QUICK_DELAY : CRASH_INTERVAL_MS;
     log('WATCHDOG', `إعادة التشغيل بعد ${Math.round(delay / 60000)} دقيقة (${Math.round(delay / 1000)} ثانية)...`);
     pendingRestartTimer = setTimeout(startBot, delay);
