@@ -1,13 +1,22 @@
 module.exports.config = {
   name: "e2ee",
-  version: "2.0.0",
+  version: "2.1.0",
   hasPermssion: 0,
   credits: "SAIM / ZAO Labyrinth",
   description: "Signal Protocol E2EE — X3DH handshake + Double Ratchet encrypted messaging",
   commandCategory: "Security",
-  usages: "bundle | handshake <bundle_b64> | send <msg> | status | drop | list",
+  usages: "bundle | handshake <msg> | send <msg> | selftest | status | drop | list",
   cooldowns: 3
 };
+
+const MSG_PREFIX = "🔐ZAO|";
+
+function _parseWire(raw) {
+  try {
+    const b64 = raw.startsWith(MSG_PREFIX) ? raw.slice(MSG_PREFIX.length) : raw;
+    return JSON.parse(Buffer.from(b64, "base64").toString("utf8"));
+  } catch (_) { return null; }
+}
 
 module.exports.run = async function ({ api, event, args }) {
   const { threadID, messageID, senderID } = event;
@@ -18,31 +27,32 @@ module.exports.run = async function ({ api, event, args }) {
 
   // ── status ────────────────────────────────────────────────────────────────
   if (action === "status") {
-    const lines = ["🔐 *Labyrinth E2EE — Signal Protocol*", ""];
-
+    const lines = ["🔐 Labyrinth E2EE — Signal Protocol", ""];
     if (!lab) {
       lines.push("⚠️  Labyrinth E2EE is disabled.");
-      lines.push("Enable it by setting `labyrinth.enabled = true` in ZAO-SETTINGS.json.");
+      lines.push("Set labyrinth.enabled = true in ZAO-SETTINGS.json.");
     } else {
       const hasSession = lab.hasSession(threadID);
-      const cfg        = (global.config && global.config.labyrinth) || {};
-      lines.push(`• Engine:       ✅ Active`);
-      lines.push(`• Session:      ${hasSession ? "🔒 Established" : "🔓 None"}`);
-      lines.push(`• PIN:          ${cfg.pin ? "🔑 Set" : "⚠️ Not set (keys unencrypted)"}`);
+      const cfg = (global.config && global.config.labyrinth) || {};
+      lines.push(`• Engine:     ✅ Active`);
+      lines.push(`• Session:    ${hasSession ? "🔒 Established" : "🔓 None"}`);
+      lines.push(`• PIN:        ${cfg.pin ? "🔑 Set" : "⚠️ Not set (keys unencrypted)"}`);
       lines.push("");
-      lines.push("📌 Commands:");
-      lines.push("  .e2ee bundle          — send your prekey bundle to a peer");
-      lines.push("  .e2ee handshake <b64> — process a peer's handshake_init");
-      lines.push("  .e2ee send <message>  — send encrypted message to this thread");
-      lines.push("  .e2ee drop            — destroy this thread's session");
-      lines.push("  .e2ee list            — list all active sessions (admin)");
+      lines.push("Commands:");
+      lines.push("  .e2ee bundle          — get bot's prekey bundle");
+      lines.push("  .e2ee handshake <msg> — give the bot a peer's bundle (bot initiates)");
+      lines.push("                          OR give the bot a peer's handshake_init (bot completes)");
+      lines.push("  .e2ee send <message>  — send encrypted message");
+      lines.push("  .e2ee selftest        — full round-trip test in this thread");
+      lines.push("  .e2ee drop            — destroy session");
+      lines.push("  .e2ee list            — list sessions (admin)");
     }
     return api.sendMessage(lines.join("\n"), threadID, messageID);
   }
 
   if (!lab) {
     return api.sendMessage(
-      "⚠️ Labyrinth E2EE is not active.\nSet `labyrinth.enabled = true` in ZAO-SETTINGS.json and restart.",
+      "⚠️ Labyrinth E2EE is not active.\nSet labyrinth.enabled = true in ZAO-SETTINGS.json and restart.",
       threadID, messageID
     );
   }
@@ -52,9 +62,10 @@ module.exports.run = async function ({ api, event, args }) {
     try {
       const bundleMsg = lab.buildBundleMessage();
       return api.sendMessage(
-        "🔑 *ZAO Prekey Bundle* (Signal X3DH)\n\n" +
-        "Send this to the peer who wants to initiate E2EE with the bot.\n" +
-        "They should use `.e2ee handshake <bundle>` after receiving their bundle from you.\n\n" +
+        "🔑 ZAO Prekey Bundle (Signal X3DH)\n\n" +
+        "Two ways to use this:\n" +
+        "1. Send it to a peer → they do .e2ee handshake <this>\n" +
+        "2. Get the peer's bundle → you do .e2ee handshake <peer bundle>\n\n" +
         bundleMsg,
         threadID, messageID
       );
@@ -63,36 +74,160 @@ module.exports.run = async function ({ api, event, args }) {
     }
   }
 
-  // ── handshake — process peer's handshake_init message ────────────────────
+  // ── handshake — handles BOTH directions ───────────────────────────────────
+  //   • prekey_bundle  → bot acts as Alice (initiator): performs senderX3DH,
+  //                      establishes sender session, sends handshake_init to thread
+  //   • handshake_init → bot acts as Bob  (receiver):  performs receiverX3DH,
+  //                      establishes receiver session, confirms
   if (action === "handshake") {
     const raw = args.slice(1).join("").trim();
     if (!raw) {
       return api.sendMessage(
-        "⚠️ Provide the peer's handshake message.\nUsage: .e2ee handshake <🔐ZAO|...>",
+        "⚠️ Provide a message.\n" +
+        "Usage:\n" +
+        "  .e2ee handshake <peer's prekey_bundle>  — bot initiates E2EE with peer\n" +
+        "  .e2ee handshake <peer's handshake_init> — bot completes E2EE from peer's initiation",
         threadID, messageID
       );
     }
-    try {
-      const result = lab.decrypt(threadID, raw.startsWith("🔐ZAO|") ? raw : "🔐ZAO|" + raw);
-      if (!result) {
+
+    const wireRaw = raw.startsWith(MSG_PREFIX) ? raw : (MSG_PREFIX + raw);
+    const payload = _parseWire(wireRaw);
+
+    if (!payload || !payload.type) {
+      return api.sendMessage(
+        "❌ Could not parse message. Make sure you paste the full 🔐ZAO|... string.",
+        threadID, messageID
+      );
+    }
+
+    // ── Case 1: we received a prekey_bundle — bot acts as Alice (sender) ───
+    if (payload.type === "prekey_bundle") {
+      try {
+        const bundle = payload.bundle;
+        if (!bundle || !bundle.ikPub || !bundle.spkPub) {
+          throw new Error("Malformed bundle — missing required fields");
+        }
+        // Bot performs senderX3DH, creates sender DR session, returns handshake_init wire
+        const initWire = lab.initHandshake(threadID, bundle);
+        // Send the handshake_init to the thread so the peer can complete their side
+        await api.sendMessage(
+          "🔐 E2EE Initiated (X3DH sender role)\n\n" +
+          "Session established on bot side ✓\n" +
+          "Share the message below with the peer — they must process it to complete the handshake:\n\n" +
+          initWire,
+          threadID, messageID
+        );
+        return;
+      } catch (e) {
         return api.sendMessage(
-          "❌ Could not process handshake. Make sure the message is a valid 🔐ZAO| handshake_init.",
+          "❌ Handshake (sender) error: " + (e.message || e),
           threadID, messageID
         );
       }
+    }
+
+    // ── Case 2: we received a handshake_init — bot acts as Bob (receiver) ──
+    if (payload.type === "handshake_init") {
+      try {
+        const result = lab.decrypt(threadID, wireRaw);
+        if (!result) {
+          return api.sendMessage(
+            "❌ Could not complete handshake. The handshake_init may be invalid or use a consumed OPK.\n" +
+            "Try generating a fresh bundle with .e2ee bundle and share it with the peer.",
+            threadID, messageID
+          );
+        }
+        const lines = [
+          "✅ E2EE Session Established! (receiver role)",
+          "",
+          "🔒 This thread is protected by Signal Protocol.",
+          "  • Key Exchange:    X3DH (Extended Triple Diffie-Hellman)",
+          "  • Cipher:          AES-256-GCM",
+          "  • Forward secrecy: Double Ratchet ✓",
+        ];
+        if (result.plaintext) lines.push("", "📩 First message: " + result.plaintext);
+        return api.sendMessage(lines.join("\n"), threadID, messageID);
+      } catch (e) {
+        return api.sendMessage(
+          "❌ Handshake (receiver) error: " + (e.message || e),
+          threadID, messageID
+        );
+      }
+    }
+
+    return api.sendMessage(
+      `❌ Unknown message type: "${payload.type}"\n` +
+      "Expected: prekey_bundle or handshake_init",
+      threadID, messageID
+    );
+  }
+
+  // ── selftest — complete round-trip test in this thread ────────────────────
+  if (action === "selftest") {
+    try {
+      const DR   = require("../../includes/labyrinth/DoubleRatchet");
+      const X3DH = require("../../includes/labyrinth/X3DH");
+
+      // Step 1: build bot's bundle (Bob)
+      const bobBundleMsg = lab.buildBundleMessage();
+      const bobPayload   = _parseWire(bobBundleMsg);
+      const bobBundle    = bobPayload.bundle;
+
+      // Step 2: simulate Alice — ephemeral IK + senderX3DH
+      const aliceIK  = X3DH.generateKeyPair();
+      const senderR  = X3DH.senderX3DH(aliceIK, bobBundle);
+      const aliceSt  = DR.initSender(senderR.SK, Buffer.from(bobBundle.spkPub, "base64"));
+
+      // Step 3: Alice encrypts a test message
+      const testMsg      = "🔐 ZAO E2EE self-test message";
+      const aliceEnc     = DR.encrypt(aliceSt, testMsg);
+
+      // Step 4: build handshake_init (with bundled first message)
+      const initPayload  = {
+        v: 1, type: "handshake_init",
+        ikAPub: Buffer.from(aliceIK.pub).toString("base64"),
+        ekAPub: senderR.EKpub,
+        opkId:  senderR.opkId,
+        firstMsg: aliceEnc
+      };
+      const initWire = MSG_PREFIX + Buffer.from(JSON.stringify(initPayload)).toString("base64");
+
+      // Step 5: bot (Bob) receives handshake_init + firstMsg → decrypt
+      lab.dropSession(threadID); // clear any old session first
+      const result = lab.decrypt(threadID, initWire);
+      if (!result) throw new Error("Bot failed to process handshake_init");
+
+      // Step 6: verify first message decrypted correctly
+      const firstMsgOk = result.plaintext === testMsg;
+
+      // Step 7: bot (Bob) sends a reply → Alice decrypts
+      if (!lab.hasSession(threadID)) throw new Error("Session not established after handshake");
+      const bobEnc    = lab.encrypt(threadID, "✅ Reply from Bob (bot)");
+      const bobPayl   = _parseWire(bobEnc);
+      const aliceReply = DR.decrypt(aliceSt, bobPayl);
+      const replyOk   = aliceReply === "✅ Reply from Bob (bot)";
+
+      // Cleanup
+      lab.dropSession(threadID);
+
       const lines = [
-        "✅ *E2EE Session Established!*",
+        "🔐 Labyrinth E2EE — Self-Test Results",
         "",
-        "🔒 This thread is now protected by Signal Protocol.",
-        "  • Key Exchange: X3DH (Extended Triple Diffie-Hellman)",
-        "  • Cipher:       AES-256-GCM",
-        "  • Forward secrecy: Double Ratchet ✓",
-        ""
+        `X3DH key agreement:    ${firstMsgOk  ? "✅ PASS" : "❌ FAIL"}`,
+        `First message decrypt: ${firstMsgOk  ? "✅ PASS" : "❌ FAIL"}`,
+        `Double Ratchet reply:  ${replyOk     ? "✅ PASS" : "❌ FAIL"}`,
+        "",
+        firstMsgOk && replyOk
+          ? "All tests passed — Labyrinth E2EE is working correctly."
+          : "⚠️ Some tests failed — check bot logs for details."
       ];
-      if (result.plaintext) lines.push("📩 First encrypted message: " + result.plaintext);
       return api.sendMessage(lines.join("\n"), threadID, messageID);
     } catch (e) {
-      return api.sendMessage("❌ Handshake error: " + (e.message || e), threadID, messageID);
+      return api.sendMessage(
+        "❌ Self-test error: " + (e.message || e) + "\n\nCheck bot logs for stack trace.",
+        threadID, messageID
+      );
     }
   }
 
@@ -105,7 +240,8 @@ module.exports.run = async function ({ api, event, args }) {
     if (!lab.hasSession(threadID)) {
       return api.sendMessage(
         "🔓 No E2EE session for this thread.\n" +
-        "Ask the peer to initiate a handshake first, or use `.e2ee bundle` to share your bundle.",
+        "• To initiate: get peer's bundle → .e2ee handshake <bundle>\n" +
+        "• To accept:   share .e2ee bundle with peer → peer sends handshake_init → .e2ee handshake <init>",
         threadID, messageID
       );
     }
@@ -134,8 +270,7 @@ module.exports.run = async function ({ api, event, args }) {
       return api.sendMessage("⛔ Admin only.", threadID, messageID);
     }
     try {
-      const store    = lab.sessionStore;
-      const sessions = Object.keys(store._sessions || {});
+      const sessions = Object.keys(lab.sessionStore._sessions || {});
       if (sessions.length === 0) {
         return api.sendMessage("📋 No active E2EE sessions.", threadID, messageID);
       }
@@ -148,7 +283,7 @@ module.exports.run = async function ({ api, event, args }) {
   }
 
   return api.sendMessage(
-    "❓ Unknown action.\nUsage: bundle | handshake <b64> | send <msg> | status | drop | list",
+    "❓ Unknown action.\nUsage: bundle | handshake <msg> | send <msg> | selftest | status | drop | list",
     threadID, messageID
   );
 };
