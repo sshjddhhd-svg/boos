@@ -776,7 +776,7 @@ async function onBot({ models }) {
   // 2. Human Activity Simulator — organic idle-period FB actions
   try {
     const humanSim = require('./includes/HumanActivitySimulator');
-    humanSim.start(_api);
+    humanSim.start();
   } catch (_e) {
     logger.log([{ message: '[ HUMAN-SIM ]: ', color: ['red','cyan'] }, { message: 'Failed to start: ' + _e.message, color: 'yellow' }]);
   }

@@ -20,6 +20,29 @@
         "_note": "محاكاة الطباعة البشرية. nightModeMultiplier يضرب التأخير ليلاً. thinkingPauseChance احتمال توقف مؤقت بين 0-1."
     },
 
+    "humanSim": {
+        "enable": true,
+        "firstCycleMinMin": 8,
+        "firstCycleMaxMin": 15,
+        "cycleMinMin": 20,
+        "cycleMaxMin": 38,
+        "jitterMin": 4,
+        "maxActionsPerCycle": 3,
+        "interActionMinSec": 6,
+        "interActionMaxSec": 28,
+        "realActivityGapMin": 3,
+        "browsing": true,
+        "stories": true,
+        "search": true,
+        "reels": true,
+        "marketplace": true,
+        "graphqlFeed": true,
+        "nightMode": true,
+        "logVerbose": false,
+        "searchTerms": [],
+        "_note": "Human Activity Simulator v2.0. Performs 17 realistic FB actions (newsfeed browse, reels, stories, search, profile visits, marketplace, groups, GraphQL feed scroll, inbox read, etc.) during idle periods. searchTerms: override the built-in Arabic+English pool. nightMode: max 1 action between 00:00-06:00. logVerbose: log every action detail."
+    },
+
     "mqttHealthCheck": {
         "enable": true,
         "silentTimeoutMinutes": 10,
