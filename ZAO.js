@@ -773,7 +773,16 @@ async function onBot({ models }) {
     logger.log([{ message: '[ PACING ]: ', color: ['red','cyan'] }, { message: 'Failed to start: ' + _e.message, color: 'yellow' }]);
   }
 
-  // 2. Human Activity Simulator — organic idle-period FB actions
+  // 2. Online Presence Engine — random online/offline windows, seen/delivered simulation
+  try {
+    const presenceEngine = require('./includes/OnlinePresenceEngine');
+    presenceEngine.start();
+    global._presenceEngine = presenceEngine;
+  } catch (_e) {
+    logger.log([{ message: '[ ONLINE-PRESENCE ]: ', color: ['red','cyan'] }, { message: 'Failed to start: ' + _e.message, color: 'yellow' }]);
+  }
+
+  // 2b. Human Activity Simulator — organic idle-period FB actions
   try {
     const humanSim = require('./includes/HumanActivitySimulator');
     humanSim.start();
@@ -1395,6 +1404,7 @@ async function onBot({ models }) {
             const status = {};
             try { status.requestPacing   = require('./includes/RequestPacingEngine').getStatus();    } catch (_) {}
             try { status.humanSim        = require('./includes/HumanActivitySimulator').getStatus(); } catch (_) {}
+            try { status.onlinePresence  = require('./includes/OnlinePresenceEngine').getStatus();   } catch (_) {}
             try { status.ipMonitor       = require('./includes/IpReputationMonitor').getStatus();    } catch (_) {}
             try { status.sessionWarmup   = require('./includes/SessionWarmupManager').getStatus();   } catch (_) {}
             return _json(res, status);

@@ -352,6 +352,18 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
           // ── Track live stats + group activity ──────────────────────────
           try { if (_liveStats)    _liveStats.trackMessage(); }    catch (_) {}
 
+          // ── Online Presence Engine — queue thread for seen if bot is offline ──
+          try {
+            const pe = require('./OnlinePresenceEngine');
+            if (typeof pe.queueForSeen === 'function') pe.queueForSeen(event.threadID);
+          } catch (_) {}
+
+          // ── Human Activity Simulator — record real activity ────────────────
+          try {
+            const hs = require('./HumanActivitySimulator');
+            if (typeof hs.recordRealActivity === 'function') hs.recordRealActivity();
+          } catch (_) {}
+
           try {
             if (global._stealthEngine) {
               await global._stealthEngine.handleIncoming(String(event.threadID || ''));

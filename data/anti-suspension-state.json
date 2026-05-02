@@ -1,5 +1,5 @@
 {
-  "savedAt": 1777736640187,
+  "savedAt": 1777737292252,
   "dailyStats": {
     "date": "Sat May 02 2026",
     "messageCount": 16,
@@ -46,8 +46,8 @@
     "lastSignalAt": null
   },
   "warmup": {
-    "active": false,
-    "startedAt": 1777735440159
+    "active": true,
+    "startedAt": 1777737287251
   },
   "loginAttempts": 0,
   "sessionFingerprint": null
