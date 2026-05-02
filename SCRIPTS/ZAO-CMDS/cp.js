@@ -4,7 +4,42 @@
  *   for log:* events. Added type guard and optional-chain safety on ADMINBOT.
  */
 const { getLock, setLock, clearLock, getLocks } = require("../../includes/nameLocks");
-const NickLocks = require("../../includes/nicknameLocks");
+const NickLocks  = require("../../includes/nicknameLocks");
+const GImgLocks  = require("../../includes/groupImgLocks");
+const fs         = require("fs-extra");
+const pathMod    = require("path");
+const axios      = require("axios");
+
+const GROUPIMG_DIR = pathMod.join(__dirname, "..", "..", "data", "groupimg");
+
+async function _downloadImage(url, destPath) {
+  const response = await axios({
+    method: "GET", url, responseType: "stream", timeout: 30000,
+    headers: { "User-Agent": "Mozilla/5.0" }
+  });
+  await new Promise((resolve, reject) => {
+    const writer = fs.createWriteStream(destPath);
+    response.data.pipe(writer);
+    writer.on("finish", resolve);
+    writer.on("error", reject);
+  });
+}
+
+function _changeGroupImageP(api, threadID) {
+  const live     = _live(api);
+  const filePath = pathMod.join(GROUPIMG_DIR, `${String(threadID)}.jpg`);
+  if (!fs.existsSync(filePath)) throw new Error("ملف الصورة غير موجود");
+  const stream = fs.createReadStream(filePath);
+  return new Promise((resolve, reject) => {
+    try {
+      const r = live.changeGroupImage(stream, String(threadID), (err, res) => {
+        if (err) return reject(err);
+        resolve(res);
+      });
+      if (r && typeof r.then === "function") r.then(resolve).catch(reject);
+    } catch (e) { reject(e); }
+  });
+}
 
 module.exports.config = {
   name: "التحكم",
@@ -100,6 +135,7 @@ function buildGroupMenu(selected, tid, statusMsg) {
   const m2 = global.motorData2[tid];
   const lockedName = getLock(tid);
   const nickLock   = NickLocks.getLock(tid);
+  const imgLock    = GImgLocks.getLock(tid);
 
   let m1Stats = null, m2Stats = null;
   try {
@@ -118,11 +154,23 @@ function buildGroupMenu(selected, tid, statusMsg) {
     );
   }
 
+  function fmtImgLockTime(lock) {
+    if (!lock) return "—";
+    if (lock.randomTime && lock.randomRange) {
+      const mn = lock.randomRange.min / 1000;
+      const mx = lock.randomRange.max / 1000;
+      return mx >= 60 ? `🎲 ${(mn/60).toFixed(1)}m–${(mx/60).toFixed(1)}m` : `🎲 ${mn}s–${mx}s`;
+    }
+    const ms = lock.time || 30000;
+    return ms >= 60000 ? `${(ms/60000).toFixed(1)}m` : `${(ms/1000).toFixed(1)}s`;
+  }
+
   return (
     (statusMsg ? statusMsg + "\n\n" : "")
     + `👥 ${selected.name}\n🆔 ${tid}\n`
     + (lockedName ? `🔒 اسم مقفول: "${lockedName.name}"\n` : "")
     + (nickLock   ? `🔒 كنية مقفولة (${nickLock.scope === "bot" ? "بوت" : "الجميع"}): "${nickLock.nickname}"\n` : "")
+    + (imgLock    ? `🔒 صورة مقفولة: ⏱ ${fmtImgLockTime(imgLock)}\n` : "")
     + `━━━━━━━━━━━━━━━\n`
     + `📍 المحرك العادي: ${m1?.status ? "🟢 شغّال" : "⚫ متوقف"}\n`
     + motorLine(m1, m1Stats)
@@ -143,6 +191,7 @@ function buildGroupMenu(selected, tid, statusMsg) {
     + `12 - ${nickLock?.scope === "bot" ? "تغيير/إيقاف قفل كنية البوت 🔒" : "قفل كنية البوت 🔒"}\n`
     + "13 - تغيير لقب عضو (بالرد/منشن) — مرة واحدة\n"
     + `14 - ${nickLock?.scope === "all" ? "تغيير/إيقاف قفل كنية الجميع 🔒" : "قفل كنية الجميع 🔒"}\n`
+    + `15 - ${imgLock ? "تغيير/إيقاف قفل صورة الغروب 🖼🔒" : "قفل صورة الغروب 🖼🔒"}\n`
     + "━━━━━━━━━━━━━━━\n↩️ رد بالرقم (أو اكتب اغلاق للخروج)"
   );
 }
@@ -553,8 +602,31 @@ module.exports.handleEvent = async function ({ api, event }) {
         if (!err) global.chatsSession[senderID] = { step: "group_lock_all_nick", selected, botMessageID: info.messageID };
       });
 
+    } else if (input === "15") {
+      const cur = GImgLocks.getLock(tid);
+      if (cur) {
+        api.sendMessage(
+          `🖼🔒 صورة الغروب مقفولة حالياً.\n\n` +
+          `1 - إيقاف القفل\n` +
+          `2 - تحديث الصورة (رد على صورة جديدة بـ .صورة)\n` +
+          `━━━━━━━━━━━━━━━\n↩️ رد بـ 1 أو 2، أو اكتب اغلاق`,
+          threadID, (err, info) => {
+            if (!err) global.chatsSession[senderID] = { step: "group_img_lock_menu", selected, botMessageID: info.messageID };
+          }
+        );
+      } else {
+        api.sendMessage(
+          `🖼 قفل صورة الغروب في "${selected.name}"\n\n` +
+          `📸 لتفعيل القفل:\nأرسل صورة في المحادثة ثم ارد عليها بـ:\n.صورة\n\n` +
+          `⏱ يمكنك ضبط التوقيت بعدها بـ:\n.صورة وقت [قيمة]  |  .صورة وقت r`,
+          threadID, (err, info) => {
+            if (!err) global.chatsSession[senderID] = { step: "group_action", selected, botMessageID: info.messageID };
+          }
+        );
+      }
+
     } else {
-      _send("⚠️ اختار رقماً من 1 إلى 14.");
+      _send("⚠️ اختار رقماً من 1 إلى 15.");
     }
   }
 
@@ -749,13 +821,31 @@ module.exports.handleEvent = async function ({ api, event }) {
     else if (event.mentions && Object.keys(event.mentions).length > 0) targetId = String(Object.keys(event.mentions)[0]);
     if (!targetId) return api.sendMessage("⚠️ لازم رد على رسالة العضو أو اعمل منشن.", threadID);
     try {
-      // [FIX] Use the wrapper so the call hits the live api (post tier-swap)
-      // and surfaces a real error message if the FCA binding is missing.
       await changeNicknameP(api, input, selected.threadID, targetId);
       return sendGroupMenu(api, threadID, senderID, selected, selected.threadID, `✅ تم تغيير لقب العضو.`);
     } catch (e) {
       return sendGroupMenu(api, threadID, senderID, selected, selected.threadID, `❌ فشل تغيير لقب العضو: ${String(e?.message || e).slice(0, 100)}`);
     }
+  }
+
+  else if (step === "group_img_lock_menu") {
+    const { selected } = session;
+    const tid = selected.threadID;
+
+    if (input === "1") {
+      GImgLocks.clearLock(tid);
+      if (global._groupImgNextApply) global._groupImgNextApply.delete(tid);
+      return sendGroupMenu(api, threadID, senderID, selected, tid, "🔓 تم إيقاف قفل صورة الغروب.");
+    }
+
+    if (input === "2") {
+      return sendGroupMenu(
+        api, threadID, senderID, selected, tid,
+        "📸 لتحديث الصورة: أرسل صورة في المحادثة ثم ارد عليها بـ .صورة"
+      );
+    }
+
+    return api.sendMessage("⚠️ اختار 1 أو 2 فقط.", threadID);
   }
 };
 
