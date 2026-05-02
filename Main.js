@@ -461,6 +461,22 @@ const CRASH_INTERVAL_MS  = 10 * 60 * 1000;
 function startBot() {
   if (isStopping) return;
 
+  // [FIX DUPE-1] — Guard against double-spawn. Both botChild.on('error') and
+  // botChild.on('close') can fire for the same child in sequence. Without this
+  // check, two pending timers can each call startBot() and each successfully
+  // spawn a new ZAO.js, giving you two listeners on the same Facebook session.
+  if (botChild !== null) {
+    log('WATCHDOG', 'startBot() called while child already running — ignoring duplicate spawn');
+    return;
+  }
+
+  // [FIX DUPE-2] — Cancel any orphaned restart timer from a previous close/error
+  // pair before spawning. This ensures we never accumulate stale timers.
+  if (pendingRestartTimer) {
+    clearTimeout(pendingRestartTimer);
+    pendingRestartTimer = null;
+  }
+
   restoreCookies();
 
   botChild = spawn(process.execPath, ['ZAO.js'], {
@@ -501,6 +517,10 @@ function startBot() {
     // permanently orphaned with no child. Now we retry after QUICK_DELAY.
     botChild = null;
     if (!isStopping) {
+      // [FIX DUPE-3] — Cancel any existing timer before scheduling a new one.
+      // The 'close' event may fire right after 'error' and would otherwise
+      // create a second orphaned timer that startBot() can no longer cancel.
+      if (pendingRestartTimer) { clearTimeout(pendingRestartTimer); pendingRestartTimer = null; }
       log('WATCHDOG', `Spawn failed — retrying in ${Math.round(QUICK_DELAY / 1000)}s...`);
       pendingRestartTimer = setTimeout(startBot, QUICK_DELAY);
     }
@@ -511,6 +531,10 @@ function startBot() {
     appendLog(`[WATCHDOG] ZAO.js exited with code ${code}`);
     if (isStopping) return;
 
+    // [FIX DUPE-4] — The 'error' event may have already scheduled a restart timer.
+    // Cancel it here so the 'close' handler is the single authority on next action.
+    if (pendingRestartTimer) { clearTimeout(pendingRestartTimer); pendingRestartTimer = null; }
+
     const uptime = Date.now() - botStart;
 
     if (code === 0) {
@@ -518,7 +542,6 @@ function startBot() {
       // cycle. Restart immediately and reset the crash counter.
       log('WATCHDOG', 'خروج نظيف — إعادة التشغيل فوراً...');
       restarts = 0;
-      // [FIX M8] — store the timer so shutdown() can cancel it
       pendingRestartTimer = setTimeout(startBot, CLEAN_DELAY);
       return;
     }
@@ -536,7 +559,6 @@ function startBot() {
     if (restarts > MAX_RESTARTS) {
       log('WATCHDOG', `تجاوز الحد الأقصى — انتظار 10 دقائق.`);
       restarts = Math.floor(MAX_RESTARTS / 2);
-      // [FIX M8] — store the timer so shutdown() can cancel it
       pendingRestartTimer = setTimeout(startBot, CRASH_INTERVAL_MS);
       return;
     }
@@ -550,7 +572,6 @@ function startBot() {
     //   3. the operator gets a predictable rhythm to inspect logs.
     const delay = (restarts === 1) ? QUICK_DELAY : CRASH_INTERVAL_MS;
     log('WATCHDOG', `إعادة التشغيل بعد ${Math.round(delay / 60000)} دقيقة (${Math.round(delay / 1000)} ثانية)...`);
-    // [FIX M8] — store the timer so shutdown() can cancel it
     pendingRestartTimer = setTimeout(startBot, delay);
   });
 }

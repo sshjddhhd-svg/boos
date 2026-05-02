@@ -152,8 +152,8 @@
         "simulateTyping": true,
         "randomUserAgent": false,
         "persona": "desktop",
-        "maxConcurrentRequests": 5,
-        "maxRequestsPerMinute": 50,
+        "maxConcurrentRequests": 2,
+        "maxRequestsPerMinute": 20,
         "requestCooldownMs": 60000,
         "errorCacheTtlMs": 300000,
         "logging": false,
@@ -170,9 +170,9 @@
         "enableE2EE": false,
         "postSafeGuard": true,
         "enableTypingWrap": true,
-        "maxSendConcurrency": 3,
+        "maxSendConcurrency": 2,
         "sendWindowMs": 60000,
-        "sendWindowLimit": 30,
+        "sendWindowLimit": 12,
         "sqliteCacheFile": "cache/nkx-cache.json"
     },
 
@@ -335,13 +335,23 @@
     },
     "keepAlive": {
         "enabled": true,
-        "pingMinIntervalMin": 8,
-        "pingMaxIntervalMin": 18,
+        "pingMinIntervalMin": 10,
+        "pingMaxIntervalMin": 25,
         "saveCookiesIntervalHours": 2,
         "refreshDtsgIntervalHours": 48,
-        "enableNotificationVisit": true,
+        "enableNotificationVisit": false,
         "notiMinIntervalMin": 60,
         "notiMaxIntervalMin": 180,
-        "_note": "pingMin/MaxIntervalMin actually drive the ping schedule (was hard-coded to 5-10 before). enableNotificationVisit=true sends a periodic notifications GraphQL query to look more like a real desktop user."
+        "_note": "pingMin/MaxIntervalMin widened to 10-25 min (human-like browse cadence). enableNotificationVisit disabled — adds GraphQL detection surface with little benefit."
+    },
+
+    "motorSafeSend": {
+        "hardMinMs": 5000,
+        "_note": "Absolute minimum interval (ms) between motor messages per thread. Raise if you get spam flags, lower for faster motors. Default: 5000 (5s)."
+    },
+
+    "aiUsers": {
+        "file": "data/ai-users.json",
+        "_note": "قاعدة بيانات شخصيات المستخدمين — تعديلها مباشرة في data/ai-users.json بدون إعادة تشغيل البوت."
     }
 }

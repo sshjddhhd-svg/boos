@@ -1,7 +1,29 @@
 const axios = require("axios");
+const fs    = require("fs");
+const path  = require("path");
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "k-or-v1-b5c8180843bb2f2ea7fa5e456e9a1503a7f6299ea617f7f6023fe645f358122c";
 const OPENROUTER_MODEL = "openai/gpt-4o";
+
+const AI_USERS_PATH = path.join(__dirname, "..", "..", "data", "ai-users.json");
+
+// Build a flat ID→user index from ai-users.json. Reloads every call so
+// edits to the file take effect without a bot restart.
+function loadUserIndex() {
+  try {
+    const raw  = fs.readFileSync(AI_USERS_PATH, "utf8");
+    const data = JSON.parse(raw);
+    const index = Object.create(null);
+    for (const user of (data.users || [])) {
+      for (const id of (user.ids || [])) {
+        if (id) index[id] = user;
+      }
+    }
+    return index;
+  } catch (_) {
+    return Object.create(null);
+  }
+}
 
 module.exports.config = {
   name: "زاو",
@@ -57,11 +79,8 @@ function _sweepZaoHistory() {
 }
 
 module.exports.onLoad = () => {
-  // [FIX H4] — use Object.create(null) instead of {} so the history store has
-  // no inherited properties (no __proto__, constructor, etc.). This eliminates
-  // the prototype-pollution risk that existed when senderID was used as a key
-  // on a plain object, since any key including "__proto__" is now just data.
   global.zaoHistory = global.zaoHistory || Object.create(null);
+  global.zaoWizard  = global.zaoWizard  || new Map();
   if (!global.__zaoHistorySweeper) {
     global.__zaoHistorySweeper = setInterval(_sweepZaoHistory, ZAO_HISTORY_SWEEP_MS);
     if (typeof global.__zaoHistorySweeper.unref === 'function') {
@@ -162,9 +181,302 @@ const SYSTEM_PROMPT = `##  Identity
 
 `;
 
-async function askAI(history) {
+function buildSystemPrompt(senderID) {
+  const index = loadUserIndex();
+  const user  = index[senderID];
+  if (!user) return SYSTEM_PROMPT;
+
+  const profileNote =
+    `\n\n## معلومات المستخدم الحالي\n` +
+    `اسمه: ${user.name}\n` +
+    `دوره: ${user.role}\n` +
+    `شخصيته: ${user.character}\n` +
+    `تحدث معه بناءً على هذه المعلومات.\n`;
+
+  return SYSTEM_PROMPT + profileNote;
+}
+
+// ─── WIZARD ──────────────────────────────────────────────────────────────────
+// Triggered by "زاو شد الجروب" or replying "شد الجروب" to "شني".
+// Walks the user through a multi-step chain:
+//   1. وين (where → هنا or group ID)
+//   2. محرك؟ (motor choice)  → motor input if yes
+//   3. اقفل الاسم؟           → name input if yes
+//   4. اقفل الكنيات؟         → nick+time input if yes
+// Then applies all selected actions to the target group.
+
+function _parseMs(str) {
+  str = (str || "").trim().toLowerCase();
+  if (str.endsWith("m"))  return Math.round(parseFloat(str) * 60000);
+  if (str.endsWith("s"))  return Math.round(parseFloat(str) * 1000);
+  if (str.endsWith("ms")) return Math.round(parseFloat(str));
+  return null;
+}
+
+function _parseRange(str, floor) {
+  if (!str || !str.trim()) return null;
+  const m = str.trim().match(/^([0-9.]+)(s|m|ms)?-([0-9.]+)(s|m|ms)?$/i);
+  if (!m) return null;
+  const toMs = (v, u) => {
+    const n = parseFloat(v);
+    if (isNaN(n) || n <= 0) return null;
+    if (!u) return Math.round(n * 1000);
+    if (u.toLowerCase() === "m")  return Math.round(n * 60000);
+    if (u.toLowerCase() === "ms") return Math.round(n);
+    return Math.round(n * 1000);
+  };
+  const min = toMs(m[1], m[2]);
+  const max = toMs(m[3], m[4]);
+  if (!min || !max || min < floor || max <= min) return null;
+  return { min, max };
+}
+
+function _parseMotorInput(str) {
+  const idx = str.indexOf("/");
+  if (idx === -1) return null;
+  const msg     = str.slice(0, idx).trim();
+  const timeStr = str.slice(idx + 1).trim();
+  if (!msg || !timeStr) return null;
+  if (timeStr.toLowerCase().startsWith("r")) {
+    const rangeStr = timeStr.slice(1).trim();
+    const range = rangeStr ? _parseRange(rangeStr, 5000) : { min: 12000, max: 50000 };
+    if (!range) return null;
+    return { msg, random: true, range, time: Math.round((range.min + range.max) / 2) };
+  }
+  const ms = _parseMs(timeStr);
+  if (!ms || ms < 5000) return null;
+  return { msg, random: false, range: null, time: ms };
+}
+
+function _parseNickInput(str) {
+  const idx  = str.indexOf("/");
+  const nick = (idx === -1 ? str : str.slice(0, idx)).trim();
+  const timeStr = idx === -1 ? "" : str.slice(idx + 1).trim();
+  if (!nick) return null;
+  if (!timeStr) return { nick, random: false, range: null, time: 500 };
+  if (timeStr.toLowerCase().startsWith("r")) {
+    const rangeStr = timeStr.slice(1).trim();
+    const range = rangeStr ? _parseRange(rangeStr, 100) : { min: 500, max: 3000 };
+    if (!range) return null;
+    return { nick, random: true, range, time: Math.round((range.min + range.max) / 2) };
+  }
+  const ms = _parseMs(timeStr);
+  if (!ms || ms < 100) return null;
+  return { nick, random: false, range: null, time: ms };
+}
+
+function _applyWizard(api, w) {
+  const tid = w.targetThread;
+
+  if (w.motorType && w.motorMsg && w.motorTime) {
+    try {
+      const { scheduleMotorLoop } = require("../../includes/motorSafeSend");
+      const { motor1, motor2 }   = require("../../includes/motorPersist");
+      if (w.motorType === "motor1") {
+        global.motorData = global.motorData || {};
+        global.motorData[tid] = {
+          status: true, message: w.motorMsg, time: w.motorTime,
+          randomTime: w.motorRandom, randomRange: w.motorRange, interval: null
+        };
+        scheduleMotorLoop({
+          api, threadID: tid,
+          getData:   () => global.motorData[tid],
+          onDisable: () => { motor1.persistAll(global.motorData || {}); }
+        });
+        motor1.persistAll(global.motorData);
+      } else {
+        global.motorData2 = global.motorData2 || {};
+        const d2 = {
+          status: true, message: w.motorMsg, time: w.motorTime,
+          randomTime: w.motorRandom, randomRange: w.motorRange, interval: null
+        };
+        d2.shouldSend = function () {
+          const last = (global.lastActivity || {})[tid];
+          if (!last) return false;
+          return (Date.now() - last) < (Number(w.motorTime) || 0) * 2;
+        };
+        global.motorData2[tid] = d2;
+        scheduleMotorLoop({
+          api, threadID: tid,
+          getData:   () => global.motorData2[tid],
+          onDisable: () => { motor2.persistAll(global.motorData2 || {}); }
+        });
+        motor2.persistAll(global.motorData2);
+      }
+    } catch (_) {}
+  }
+
+  if (w.lockName && w.groupName) {
+    try {
+      const { setLock } = require("../../includes/nameLocks");
+      const nmRange = { min: 2000, max: 6000 };
+      api.gcname(w.groupName, tid, () => {});
+      setLock(tid, w.groupName, {
+        time: 4000, randomTime: true, randomRange: nmRange
+      });
+      if (!global._nmNextApply) global._nmNextApply = new Map();
+      global._nmNextApply.set(tid, Date.now() + Math.round(2000 + Math.random() * 4000));
+    } catch (_) {}
+  }
+
+  if (w.lockNick && w.nickName) {
+    try {
+      const { setLock: setNickLock } = require("../../includes/nicknameLocks");
+      setNickLock(tid, w.nickName, "all", {
+        time: w.nickTime || 500, randomTime: w.nickRandom, randomRange: w.nickRange
+      });
+    } catch (_) {}
+  }
+}
+
+function _fmtWizardSummary(w) {
+  const tFmt = (random, range, time) =>
+    random ? `🎲 ${range.min / 1000}s-${range.max / 1000}s` : `${time / 1000}s`;
+  let s = `✅ تم تطبيق الإعدادات على الغروب [${w.targetThread}]\n${"━".repeat(22)}\n`;
+  if (w.motorType && w.motorMsg) {
+    const lbl = w.motorType === "motor1" ? "محرك عادي" : "محرك ذكي";
+    s += `⚙️ ${lbl}: "${w.motorMsg}" كل ${tFmt(w.motorRandom, w.motorRange, w.motorTime)}\n`;
+  } else {
+    s += "⚙️ بلا محرك\n";
+  }
+  s += w.lockName
+    ? `🔒 اسم مقفول: "${w.groupName}" (2s-6s)\n`
+    : "🔒 الاسم: حر\n";
+  s += w.lockNick
+    ? `👤 كنيات مقفولة: "${w.nickName}" كل ${tFmt(w.nickRandom, w.nickRange, w.nickTime)}\n`
+    : "👤 الكنيات: حرة\n";
+  return s.trim();
+}
+
+function _startWizard(api, event) {
+  const { threadID, messageID, senderID } = event;
+  if (!global.zaoWizard) global.zaoWizard = new Map();
+  global.zaoWizard.set(senderID, {
+    step: "where",
+    callerThread: String(threadID),
+    targetThread: null,
+    motorType: null, motorMsg: null, motorTime: null, motorRandom: false, motorRange: null,
+    lockName: false, groupName: null,
+    lockNick: false, nickName: null, nickTime: null, nickRandom: false, nickRange: null,
+    lastBotMsgID: null
+  });
+  api.sendMessage("وين؟\n(قول 'هنا' أو أرسل ID الغروب)", threadID, (err, info) => {
+    if (!err) {
+      const w = global.zaoWizard?.get(senderID);
+      if (w) w.lastBotMsgID = info.messageID;
+    }
+  }, messageID);
+}
+
+async function _processWizard(api, event, text, w) {
+  const { threadID, messageID, senderID } = event;
+  const reply = (msg) => api.sendMessage(msg, threadID, (err, info) => {
+    if (!err && info) w.lastBotMsgID = info.messageID;
+  }, messageID);
+
+  text = (text || "").trim();
+
+  if (w.step === "where") {
+    if (text === "هنا") {
+      w.targetThread = String(threadID);
+    } else if (/^\d{10,}$/.test(text)) {
+      w.targetThread = text;
+    } else {
+      reply("وين بالضبط؟\nقول 'هنا' أو أرسل ID الغروب (رقم)");
+      return;
+    }
+    w.step = "motor_choice";
+    reply("محرك؟\n(نعم / التلقائي / لا)");
+    return;
+  }
+
+  if (w.step === "motor_choice") {
+    if (text === "نعم" || text === "التلقائي") {
+      w.motorType = text === "التلقائي" ? "motor2" : "motor1";
+      const label = text === "التلقائي" ? " (ذكي — يرسل فقط عند النشاط)" : "";
+      w.step = "motor_input";
+      reply(`شن المحرك${label}؟\nصيغة: [رسالة]/[وقت]\nأمثلة:\nhi/45s\nhi/2m\nhi/r 60s-5m`);
+    } else if (text === "لا") {
+      w.motorType = null;
+      w.step = "name_choice";
+      reply("اقفل الاسم؟\n(نعم / لا)");
+    } else {
+      reply("قول 'نعم' أو 'التلقائي' أو 'لا'");
+    }
+    return;
+  }
+
+  if (w.step === "motor_input") {
+    const parsed = _parseMotorInput(text);
+    if (!parsed) {
+      reply("صيغة غلط، جرب:\nhi/45s  |  hi/2m  |  hi/r 60s-5m\n(الحد الأدنى 5 ثواني)");
+      return;
+    }
+    w.motorMsg = parsed.msg; w.motorTime = parsed.time;
+    w.motorRandom = parsed.random; w.motorRange = parsed.range;
+    w.step = "name_choice";
+    reply("اقفل الاسم؟\n(نعم / لا)");
+    return;
+  }
+
+  if (w.step === "name_choice") {
+    if (text === "نعم") {
+      w.lockName = true;
+      w.step = "name_value";
+      reply("شن الاسم اللي تحب تقفله؟");
+    } else if (text === "لا") {
+      w.lockName = false;
+      w.step = "nick_choice";
+      reply("اقفل الكنيات؟\n(نعم / لا)");
+    } else {
+      reply("قول 'نعم' أو 'لا'");
+    }
+    return;
+  }
+
+  if (w.step === "name_value") {
+    if (!text) { reply("أدخل الاسم"); return; }
+    w.groupName = text;
+    w.step = "nick_choice";
+    reply("اقفل الكنيات؟\n(نعم / لا)");
+    return;
+  }
+
+  if (w.step === "nick_choice") {
+    if (text === "نعم") {
+      w.lockNick = true;
+      w.step = "nick_input";
+      reply("شن الكنية والوقت؟\nصيغة: [كنية]/[وقت]\nأمثلة:\nZAO/2s\nZAO/r 1s-5s\nZAO/500ms");
+    } else if (text === "لا") {
+      w.lockNick = false;
+      global.zaoWizard.delete(senderID);
+      _applyWizard(api, w);
+      reply(_fmtWizardSummary(w));
+    } else {
+      reply("قول 'نعم' أو 'لا'");
+    }
+    return;
+  }
+
+  if (w.step === "nick_input") {
+    const parsed = _parseNickInput(text);
+    if (!parsed) {
+      reply("صيغة غلط، جرب:\nZAO/2s  |  ZAO/r 1s-5s  |  ZAO/500ms");
+      return;
+    }
+    w.nickName = parsed.nick; w.nickTime = parsed.time;
+    w.nickRandom = parsed.random; w.nickRange = parsed.range;
+    global.zaoWizard.delete(senderID);
+    _applyWizard(api, w);
+    reply(_fmtWizardSummary(w));
+    return;
+  }
+}
+// ─── END WIZARD ───────────────────────────────────────────────────────────────
+
+async function askAI(history, senderID) {
   const messages = [
-    { role: "system", content: SYSTEM_PROMPT },
+    { role: "system", content: buildSystemPrompt(senderID) },
     ...history.map(msg => ({
       role: msg.role === "assistant" ? "assistant" : "user",
       content: msg.content
@@ -197,18 +509,34 @@ module.exports.handleEvent = async function ({ api, event }) {
   const { threadID, messageID, senderID, body, messageReply } = event;
 
   if (!messageReply) return;
-  if (!global.zaoHistory[senderID]) return;
   if (!body || typeof body !== "string") return;
 
+  // 1. Active wizard step: reply must match wizard's last prompt
+  const wizard = global.zaoWizard?.get(senderID);
+  if (wizard && String(threadID) === wizard.callerThread && messageReply.messageID === wizard.lastBotMsgID) {
+    await _processWizard(api, event, body.trim(), wizard);
+    return;
+  }
+
+  // 2. Regular AI session required from here
+  if (!global.zaoHistory[senderID]) return;
   const session = global.zaoHistory[senderID];
   if (messageReply.messageID !== session.lastBotMessageID) return;
 
+  // 2a. Wizard trigger via reply to "شني"
+  const trimmed = body.trim();
+  if (trimmed === "شد الجروب" || trimmed === "شد الجدروب") {
+    _startWizard(api, event);
+    return;
+  }
+
+  // 2b. Normal AI reply
   session.lastTouched = Date.now();
-  session.history.push({ role: "user", content: body.trim() });
+  session.history.push({ role: "user", content: trimmed });
   if (session.history.length > 20) session.history = session.history.slice(-20);
 
   try {
-    const reply = await askAI(session.history);
+    const reply = await askAI(session.history, senderID);
     session.history.push({ role: "assistant", content: reply });
     session.lastTouched = Date.now();
 
@@ -224,8 +552,23 @@ module.exports.handleEvent = async function ({ api, event }) {
 module.exports.run = async function ({ api, event, args }) {
   const { threadID, messageID, senderID } = event;
 
-  const userMsg = args.join(" ");
-  if (!userMsg) return api.sendMessage("شني", threadID, messageID);
+  const userMsg = args.join(" ").trim();
+
+  // Wizard trigger via direct command
+  if (userMsg === "شد الجروب" || userMsg === "شد الجدروب") {
+    _startWizard(api, event);
+    return;
+  }
+
+  if (!userMsg) return api.sendMessage("شني", threadID, (err, info) => {
+    if (!err) {
+      if (!global.zaoHistory[senderID]) {
+        global.zaoHistory[senderID] = { history: [], lastBotMessageID: null, lastTouched: Date.now() };
+      }
+      global.zaoHistory[senderID].lastBotMessageID = info.messageID;
+      global.zaoHistory[senderID].lastTouched = Date.now();
+    }
+  });
 
   if (!global.zaoHistory[senderID]) {
     global.zaoHistory[senderID] = { history: [], lastBotMessageID: null, lastTouched: Date.now() };
@@ -237,7 +580,7 @@ module.exports.run = async function ({ api, event, args }) {
   if (session.history.length > 20) session.history = session.history.slice(-20);
 
   try {
-    const reply = await askAI(session.history);
+    const reply = await askAI(session.history, senderID);
     session.history.push({ role: "assistant", content: reply });
     session.lastTouched = Date.now();
 

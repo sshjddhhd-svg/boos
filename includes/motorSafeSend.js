@@ -8,9 +8,24 @@ function sleep(ms) {
 }
 
 function pickJitter(baseMs) {
-  const jitterPct = 0.18;
+  const jitterPct = 0.30;
   const delta = baseMs * jitterPct;
   return Math.max(1000, Math.floor(baseMs + (Math.random() * 2 - 1) * delta));
+}
+
+function getNightMultiplier() {
+  try {
+    const hour = new Date().getHours();
+    const cfg = global.config?.stealthMode || {};
+    const start = Number(cfg.nightModeStart ?? 1);
+    const end   = Number(cfg.nightModeEnd   ?? 6);
+    const inNight = start <= end
+      ? (hour >= start && hour < end)
+      : (hour >= start || hour < end);
+    return inNight ? 3.0 : 1.0;
+  } catch (_) {
+    return 1.0;
+  }
 }
 
 function shouldDisableOnThreadError(errStr) {
@@ -129,18 +144,22 @@ function scheduleMotorLoop({ api, threadID, getData, onDisable }) {
     if (!data) { _cleanupHandle(); return; } // thread row was deleted
     const shouldSend = typeof data.shouldSend === "function" ? data.shouldSend : null;
 
+    const MOTOR_MIN_MS = global.config?.motorSafeSend?.hardMinMs ?? 5000; // hard floor — configurable via ZAO-SETTINGS.json motorSafeSend.hardMinMs
+    const nightMult = getNightMultiplier();
+
     let delay;
     if (backoffMs > 0) {
       delay = backoffMs;
     } else if (data.randomTime && data.randomRange &&
                Number.isFinite(data.randomRange.min) && Number.isFinite(data.randomRange.max) &&
                data.randomRange.max >= data.randomRange.min) {
-      const lo = Math.max(1000, data.randomRange.min);
+      const lo = Math.max(MOTOR_MIN_MS, data.randomRange.min);
       const hi = Math.max(lo, data.randomRange.max);
       delay = lo + Math.floor(Math.random() * (hi - lo + 1));
+      delay = Math.floor(delay * nightMult);
     } else {
-      const base = Math.max(5000, Number(data.time) || 0);
-      delay = pickJitter(base);
+      const base = Math.max(MOTOR_MIN_MS, Number(data.time) || 0);
+      delay = Math.floor(pickJitter(base) * nightMult);
     }
 
     // Record when the next send is expected so callers can display it.
