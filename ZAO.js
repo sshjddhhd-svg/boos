@@ -742,6 +742,39 @@ async function onBot({ models }) {
     ]);
   }
 
+  // ── Checkpoint Prevention Systems ──────────────────────────
+  // 1. Request Pacing Engine — jittered per-account rate limiter
+  try {
+    const pacingEngine = require('./includes/RequestPacingEngine');
+    pacingEngine.start(_api);
+  } catch (_e) {
+    logger.log([{ message: '[ PACING ]: ', color: ['red','cyan'] }, { message: 'Failed to start: ' + _e.message, color: 'yellow' }]);
+  }
+
+  // 2. Human Activity Simulator — organic idle-period FB actions
+  try {
+    const humanSim = require('./includes/HumanActivitySimulator');
+    humanSim.start(_api);
+  } catch (_e) {
+    logger.log([{ message: '[ HUMAN-SIM ]: ', color: ['red','cyan'] }, { message: 'Failed to start: ' + _e.message, color: 'yellow' }]);
+  }
+
+  // 3. IP Reputation Monitor — datacenter IP detection + admin alert
+  try {
+    const ipMonitor = require('./includes/IpReputationMonitor');
+    ipMonitor.start();
+  } catch (_e) {
+    logger.log([{ message: '[ IP-MONITOR ]: ', color: ['red','cyan'] }, { message: 'Failed to start: ' + _e.message, color: 'yellow' }]);
+  }
+
+  // 4. Session Warm-Up Manager — gradual ramp-up after tier switch
+  try {
+    const warmup = require('./includes/SessionWarmupManager');
+    warmup.start(_api, global['activeAccountTier'] || 1);
+  } catch (_e) {
+    logger.log([{ message: '[ WARMUP ]: ', color: ['red','cyan'] }, { message: 'Failed to start: ' + _e.message, color: 'yellow' }]);
+  }
+
   // ══════════════════════════════════════════════════════════
   //  Internal Panel API Server — port 3001 (localhost only)
   // ══════════════════════════════════════════════════════════
@@ -1292,7 +1325,61 @@ async function onBot({ models }) {
           }
         }
 
+        // ── Checkpoint history & cooldown management ──────────────────────────
+        if (pathname === '/bot/checkpoint' && method === 'GET') {
+          try {
+            const cp       = require('./includes/login/checkpointHandler');
+            const history  = cp.getHistory();
+            const cooldown = cp.getCooldownStatus();
+            return _json(res, {
+              history,
+              cooldown,
+              cooldownMs: cp.TIER_CHECKPOINT_COOLDOWN_MS,
+              ts: new Date().toISOString(),
+            });
+          } catch (e) {
+            return _json(res, { error: e.message }, 500);
+          }
+        }
 
+        if (pathname === '/bot/checkpoint/clear-cooldown' && method === 'POST') {
+          try {
+            const { tier } = body;
+            const cp = require('./includes/login/checkpointHandler');
+            if (tier && tier >= 1 && tier <= 3) {
+              cp.clearTierCooldown(Number(tier));
+              return _json(res, { ok: true, message: `Cooldown cleared for Tier ${tier}.` });
+            } else {
+              return _json(res, { error: 'Invalid tier — must be 1, 2, or 3.' }, 400);
+            }
+          } catch (e) {
+            return _json(res, { error: e.message }, 500);
+          }
+        }
+
+        if (pathname === '/bot/checkpoint/clear-history' && method === 'POST') {
+          try {
+            const cp = require('./includes/login/checkpointHandler');
+            cp.clearHistory();
+            return _json(res, { ok: true });
+          } catch (e) {
+            return _json(res, { error: e.message }, 500);
+          }
+        }
+
+        // ── Prevention systems status ─────────────────────────────────────────
+        if (pathname === '/bot/prevention-status' && method === 'GET') {
+          try {
+            const status = {};
+            try { status.requestPacing   = require('./includes/RequestPacingEngine').getStatus();    } catch (_) {}
+            try { status.humanSim        = require('./includes/HumanActivitySimulator').getStatus(); } catch (_) {}
+            try { status.ipMonitor       = require('./includes/IpReputationMonitor').getStatus();    } catch (_) {}
+            try { status.sessionWarmup   = require('./includes/SessionWarmupManager').getStatus();   } catch (_) {}
+            return _json(res, status);
+          } catch (e) {
+            return _json(res, { error: e.message }, 500);
+          }
+        }
 
         res.writeHead(404); res.end('Not found');
       } catch (e) {

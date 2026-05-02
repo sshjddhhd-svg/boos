@@ -69,6 +69,25 @@ const TIER_CHECKPOINT_COOLDOWN_MS = 45 * 60 * 1000;  // 45 minutes
 // Per-tier checkpoint timestamps so we avoid re-trying a flagged account too soon
 const _tierCheckpointTs = {};  // { 1: timestamp, 2: timestamp, 3: timestamp }
 
+// History ring — keeps last 50 checkpoint events for the panel UI
+const MAX_HISTORY = 50;
+const _history = [];
+
+function _recordEvent(tier, type, outcome, detail) {
+  const entry = {
+    id:      Date.now() + "_" + tier,
+    tier,
+    type,      // "automated" | "suspension" | "unknown"
+    outcome,   // "resolved_switched" | "resolved_stayed" | "suspension" | "failed"
+    detail:    detail || "",
+    ts:        new Date().toISOString(),
+    tsMs:      Date.now(),
+  };
+  _history.unshift(entry);
+  if (_history.length > MAX_HISTORY) _history.pop();
+  return entry;
+}
+
 const LOG_PREFIX = "[ CHECKPOINT ]: ";
 
 function _log(msg) {
@@ -422,6 +441,7 @@ async function handleCheckpoint({ appState, tier, api, userAgent, onSwitchTier }
   const result = await resolveCheckpoint(cookieStr, userAgent);
 
   if (result === "suspension") {
+    _recordEvent(tier, "suspension", "suspension", "Account appears disabled by Facebook.");
     _notifyAdmins(api,
       `🚫 Tier ${tier} — ACCOUNT SUSPENDED\n\n` +
       `This account has been disabled by Facebook.\n` +
@@ -447,12 +467,16 @@ async function handleCheckpoint({ appState, tier, api, userAgent, onSwitchTier }
     if (typeof onSwitchTier === "function") {
       _log("Switching tier after successful checkpoint resolution...");
       const switched = await onSwitchTier();
-      return switched ? "resolved_switched" : "resolved_stayed";
+      const outcome = switched ? "resolved_switched" : "resolved_stayed";
+      _recordEvent(tier, "automated", outcome, "Checkpoint dismissed via HTTP form submission.");
+      return outcome;
     }
+    _recordEvent(tier, "automated", "resolved_stayed", "Checkpoint dismissed; no tier switch available.");
     return "resolved_stayed";
   }
 
   // result === "failed"
+  _recordEvent(tier, "unknown", "failed", "Checkpoint page found but could not be auto-dismissed.");
   _log("Checkpoint resolution failed — checkpoint may require manual login.");
   _notifyAdmins(api,
     `❌ Checkpoint could NOT be auto-resolved — Tier ${tier}\n\n` +
@@ -484,9 +508,40 @@ function clearTierCooldown(tier) {
 }
 
 /**
- * Detect a checkpoint from a URL string or HTTP response.
- * Returns the checkpoint ID if found, or null.
+ * Returns the full checkpoint event history (newest first).
  */
+function getHistory() {
+  return _history.slice();
+}
+
+/**
+ * Clears the checkpoint history.
+ */
+function clearHistory() {
+  _history.length = 0;
+}
+
+/**
+ * Returns a summary of cooldown status for each tier.
+ * { 1: { inCooldown: bool, remainingMs: number, since: isoStr|null }, ... }
+ */
+function getCooldownStatus() {
+  const now = Date.now();
+  const result = {};
+  for (let t = 1; t <= 3; t++) {
+    const ts = _tierCheckpointTs[t] || null;
+    const elapsed = ts ? now - ts : null;
+    const remaining = ts ? Math.max(0, TIER_CHECKPOINT_COOLDOWN_MS - elapsed) : 0;
+    result[t] = {
+      inCooldown: isTierInCooldown(t),
+      remainingMs: remaining,
+      since: ts ? new Date(ts).toISOString() : null,
+      cooldownMs: TIER_CHECKPOINT_COOLDOWN_MS,
+    };
+  }
+  return result;
+}
+
 module.exports = {
   handleCheckpoint,
   resolveCheckpoint,
@@ -494,6 +549,10 @@ module.exports = {
   classifyCheckpoint,
   isTierInCooldown,
   clearTierCooldown,
+  getHistory,
+  clearHistory,
+  getCooldownStatus,
   CHECKPOINT_ID,
   CHECKPOINT_URL,
+  TIER_CHECKPOINT_COOLDOWN_MS,
 };

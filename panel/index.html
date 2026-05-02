@@ -267,6 +267,7 @@ select option{background:var(--bg3)}
       <div class="nav-item" data-tab="health"><span class="nav-icon">💊</span> Health</div>
       <div class="nav-item" data-tab="stats"><span class="nav-icon">📊</span> Stats</div>
       <div class="nav-item" data-tab="groups"><span class="nav-icon">👥</span> Groups <span class="nav-badge" id="groups-nav-badge" style="display:none"></span></div>
+      <div class="nav-item" data-tab="checkpoint"><span class="nav-icon">🚧</span> Checkpoint <span class="nav-badge" id="cp-nav-badge" style="display:none;background:rgba(255,59,110,.15);border-color:rgba(255,59,110,.3);color:var(--r)">!</span></div>
     </nav>
 
     <div class="sidebar-footer" id="version-line">ZAO Bot · v2</div>
@@ -530,6 +531,47 @@ select option{background:var(--bg3)}
 
       </div>
 
+      <!-- ── CHECKPOINT & PREVENTION ── -->
+      <div class="tab-panel" id="tab-checkpoint">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">
+          <div class="card-title" style="margin:0"><span class="ti">🚧</span> Checkpoint History &amp; Prevention</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);text-transform:none;letter-spacing:0;cursor:pointer;margin:0">
+              <input type="checkbox" id="cp-auto-toggle" style="width:auto;accent-color:var(--c)" onchange="toggleCpAuto()"/>
+              Auto-refresh
+            </label>
+            <button class="btn btn-ghost btn-sm" onclick="loadCheckpoint()">↺ Refresh</button>
+          </div>
+        </div>
+
+        <!-- Tier Cooldown Cards -->
+        <div class="card">
+          <div class="card-title"><span class="ti">⏱</span> Tier Cooldown Status
+            <span style="margin-left:auto;font-size:10.5px;color:var(--sub);font-weight:400;text-transform:none;letter-spacing:0">45 min cooldown after any checkpoint</span>
+          </div>
+          <div id="cp-cooldown-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">
+            <div style="color:var(--sub);font-size:12px;grid-column:1/-1">Click Refresh to load cooldown status…</div>
+          </div>
+        </div>
+
+        <!-- Prevention Systems Status -->
+        <div class="card">
+          <div class="card-title"><span class="ti">🛡</span> Prevention Systems Status</div>
+          <div id="cp-prevention-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px">
+            <div style="color:var(--sub);font-size:12px;grid-column:1/-1">Click Refresh to load prevention system status…</div>
+          </div>
+        </div>
+
+        <!-- History -->
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;margin-top:4px">
+          <div class="card-title" style="margin:0"><span class="ti">📋</span> Checkpoint Event History</div>
+          <button class="btn btn-danger btn-xs" onclick="clearCpHistory()">🗑 Clear History</button>
+        </div>
+        <div id="cp-history-list">
+          <div style="color:var(--sub);font-size:12px">Click Refresh to load history…</div>
+        </div>
+      </div>
+
       <!-- ── GROUPS ── -->
       <div class="tab-panel" id="tab-groups">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">
@@ -573,14 +615,15 @@ function toast(msg, type) {
 
 // ─── Tab navigation ─────────────────────────────────────────
 const tabTitles = {
-  listener:  '📡 Listener',
-  commands:  '⚙️ Commands',
-  config:    '🗂 Config',
-  account:   '🔑 Account',
-  dashboard: '🎛 Dashboard',
-  health:    '💊 Health',
-  stats:     '📊 Stats',
-  groups:    '👥 Groups'
+  listener:   '📡 Listener',
+  commands:   '⚙️ Commands',
+  config:     '🗂 Config',
+  account:    '🔑 Account',
+  dashboard:  '🎛 Dashboard',
+  health:     '💊 Health',
+  stats:      '📊 Stats',
+  groups:     '👥 Groups',
+  checkpoint: '🚧 Checkpoint & Prevention'
 };
 
 document.querySelectorAll('.nav-item').forEach(el => {
@@ -595,8 +638,9 @@ document.querySelectorAll('.nav-item').forEach(el => {
     if (tab === 'config')    { loadConfig(); }
     if (tab === 'account')   { loadAccount(); loadAccountTiers(); }
     if (tab === 'dashboard') { loadGroups(); loadRequests(); }
-    if (tab === 'health')    { loadHealth(); }
-    if (tab === 'groups')    { loadGroupsList(); }
+    if (tab === 'health')      { loadHealth(); }
+    if (tab === 'groups')      { loadGroupsList(); }
+    if (tab === 'checkpoint')  { loadCheckpoint(); }
   });
 });
 
@@ -1269,6 +1313,190 @@ async function loadStats() {
   } catch (_) {
     grid.innerHTML = '<div style="color:var(--r);font-size:12px;grid-column:1/-1">Stats unavailable — bot may not be connected yet.</div>';
   }
+}
+
+// ─── Checkpoint & Prevention Tab ──────────────────────────────
+let _cpAutoTimer = null;
+
+function toggleCpAuto() {
+  const on = document.getElementById('cp-auto-toggle').checked;
+  clearInterval(_cpAutoTimer);
+  _cpAutoTimer = null;
+  if (on) { loadCheckpoint(); _cpAutoTimer = setInterval(loadCheckpoint, 10000); }
+}
+
+function _cpCard(label, value, cls, sub, action) {
+  return `<div class="health-card" style="position:relative">
+    <div class="health-label">${label}</div>
+    <div class="health-value ${cls || 'info'}">${value}</div>
+    ${sub ? `<div style="font-size:10.5px;color:var(--sub);margin-top:3px;line-height:1.5">${sub}</div>` : ''}
+    ${action ? `<div style="margin-top:8px">${action}</div>` : ''}
+  </div>`;
+}
+
+function _fmtMs(ms) {
+  if (!ms || ms <= 0) return '0s';
+  const m = Math.floor(ms / 60000);
+  const s = Math.floor((ms % 60000) / 1000);
+  return m > 0 ? `${m}m ${s}s` : `${s}s`;
+}
+
+async function loadCheckpoint() {
+  const cooldownGrid   = document.getElementById('cp-cooldown-grid');
+  const preventionGrid = document.getElementById('cp-prevention-grid');
+  const histList       = document.getElementById('cp-history-list');
+  const badge          = document.getElementById('cp-nav-badge');
+
+  cooldownGrid.innerHTML   = '<span style="color:var(--sub);font-size:12px"><span class="spin"></span> Loading…</span>';
+  preventionGrid.innerHTML = '<span style="color:var(--sub);font-size:12px"><span class="spin"></span> Loading…</span>';
+
+  // Load checkpoint data
+  try {
+    const d = await fetch('/api/bot/checkpoint').then(r => r.json());
+    if (d.error) throw new Error(d.error);
+
+    // ── Cooldown grid ──
+    const cd = d.cooldown || {};
+    const tierNames = { 1: 'Tier 1', 2: 'Tier 2', 3: 'Tier 3' };
+    let cdCards = '';
+    for (let t = 1; t <= 3; t++) {
+      const info = cd[t] || {};
+      if (info.inCooldown) {
+        badge.style.display = '';
+        const rem = _fmtMs(info.remainingMs);
+        const since = info.since ? new Date(info.since).toLocaleTimeString() : '—';
+        cdCards += _cpCard(
+          tierNames[t],
+          `🔴 Cooldown`,
+          'err',
+          `${rem} remaining · since ${since}`,
+          `<button class="btn btn-danger btn-xs" onclick="clearCpCooldown(${t})">✕ Clear Cooldown</button>`
+        );
+      } else {
+        cdCards += _cpCard(tierNames[t], '🟢 Ready', 'ok', 'No active cooldown');
+      }
+    }
+    const anyCooldown = [1,2,3].some(t => cd[t] && cd[t].inCooldown);
+    badge.style.display = anyCooldown ? '' : 'none';
+    cooldownGrid.innerHTML = cdCards || '<div style="color:var(--sub);font-size:12px;grid-column:1/-1">No cooldown data.</div>';
+
+    // ── History ──
+    const history = d.history || [];
+    if (!history.length) {
+      histList.innerHTML = `<div style="color:var(--sub);font-size:12px;padding:16px 0">No checkpoint events recorded yet.</div>`;
+    } else {
+      const outcomeColor = {
+        resolved_switched: 'var(--g)',
+        resolved_stayed:   'var(--c)',
+        suspension:        'var(--r)',
+        failed:            'var(--y)',
+      };
+      const outcomeLabel = {
+        resolved_switched: '✅ Resolved (switched tier)',
+        resolved_stayed:   '✅ Resolved',
+        suspension:        '🚫 Suspension',
+        failed:            '❌ Failed',
+      };
+      histList.innerHTML = history.map(e => `
+        <div class="control-card" style="margin-bottom:10px;padding:14px 18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+          <div style="flex:1;min-width:160px">
+            <div style="font-size:12px;font-weight:700;color:var(--text)">Tier ${e.tier} — ${e.type}</div>
+            <div style="font-size:10.5px;color:var(--sub);margin-top:2px">${new Date(e.ts).toLocaleString()}</div>
+          </div>
+          <div style="flex:1;min-width:200px">
+            <span style="font-size:12px;color:${outcomeColor[e.outcome] || 'var(--sub)'}">
+              ${outcomeLabel[e.outcome] || e.outcome}
+            </span>
+            ${e.detail ? `<div style="font-size:11px;color:var(--sub);margin-top:3px">${escHtml(e.detail)}</div>` : ''}
+          </div>
+        </div>`).join('');
+    }
+  } catch (err) {
+    cooldownGrid.innerHTML = `<div style="color:var(--sub);font-size:12px;grid-column:1/-1">Bot not connected or checkpoint data unavailable.</div>`;
+    histList.innerHTML     = `<div style="color:var(--sub);font-size:12px">Bot not connected.</div>`;
+  }
+
+  // ── Prevention systems ──
+  try {
+    const ps = await fetch('/api/bot/prevention-status').then(r => r.json());
+    let pvCards = '';
+
+    if (ps.requestPacing) {
+      const rp = ps.requestPacing;
+      pvCards += _cpCard(
+        'Request Pacing',
+        rp.active ? '🟢 Active' : '🔴 Off',
+        rp.active ? 'ok' : 'warn',
+        `${rp.windowCount}/${rp.ceiling} req/min · ${rp.throttledReqs} throttled · jitter ±${rp.baseJitterMs}ms`
+      );
+    }
+    if (ps.humanSim) {
+      const hs = ps.humanSim;
+      pvCards += _cpCard(
+        'Human Activity Sim',
+        hs.active ? '🟢 Active' : '🔴 Off',
+        hs.active ? 'ok' : 'warn',
+        `${hs.cycleCount} cycles · ${hs.actionsTotal} actions` +
+        (hs.lastCycleTs ? `<br>Last: ${new Date(hs.lastCycleTs).toLocaleTimeString()}` : '')
+      );
+    }
+    if (ps.ipMonitor) {
+      const im = ps.ipMonitor;
+      const ipCls = im.ipClass === 'datacenter' ? 'err' : im.ipClass === 'residential' ? 'ok' : 'warn';
+      pvCards += _cpCard(
+        'IP Reputation',
+        im.currentIp ? `${im.currentIp}` : (im.active ? '⏳ Checking…' : '🔴 Off'),
+        ipCls,
+        im.org ? `${im.org}` : '' +
+        (im.ipClass ? ` · ${im.ipClass}` : '') +
+        (im.country ? ` · ${im.country}` : '') +
+        (im.alerted ? `<br><span style="color:var(--r);font-weight:700">⚠ Datacenter IP detected!</span>` : '')
+      );
+    }
+    if (ps.sessionWarmup) {
+      const sw = ps.sessionWarmup;
+      pvCards += _cpCard(
+        'Session Warmup',
+        sw.inWarmup ? `🌡 ${sw.currentPhase}` : '🟢 Full Speed',
+        sw.inWarmup ? 'warn' : 'ok',
+        sw.inWarmup
+          ? `Limit: ${sw.currentLimit} · Progress: ${sw.progressPct}% · ${sw.heldCount} sends held`
+          : (sw.active ? 'Warmup complete — no throttling.' : 'Not started.')
+      );
+    }
+
+    preventionGrid.innerHTML = pvCards ||
+      '<div style="color:var(--sub);font-size:12px;grid-column:1/-1">Prevention systems not loaded (bot may not be connected).</div>';
+  } catch (_) {
+    preventionGrid.innerHTML =
+      '<div style="color:var(--sub);font-size:12px;grid-column:1/-1">Prevention status unavailable — bot may not be connected.</div>';
+  }
+}
+
+async function clearCpCooldown(tier) {
+  if (!confirm(`Clear the 45-min checkpoint cooldown for Tier ${tier}?\n\nThis allows the bot to use that tier immediately. Only do this if you have verified the account is safe.`)) return;
+  try {
+    const d = await fetch('/api/bot/checkpoint/clear-cooldown', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tier })
+    }).then(r => r.json());
+    if (d.ok) {
+      toast(`Tier ${tier} cooldown cleared.`, 'ok');
+      loadCheckpoint();
+    } else {
+      toast('Error: ' + (d.error || 'Failed'), 'err');
+    }
+  } catch (_) { toast('Bot not connected', 'err'); }
+}
+
+async function clearCpHistory() {
+  if (!confirm('Clear all checkpoint event history?')) return;
+  try {
+    const d = await fetch('/api/bot/checkpoint/clear-history', { method: 'POST' }).then(r => r.json());
+    if (d.ok) { toast('History cleared.', 'ok'); loadCheckpoint(); }
+    else toast('Error: ' + (d.error || 'Failed'), 'err');
+  } catch (_) { toast('Bot not connected', 'err'); }
 }
 
 // ─── Groups Tab ──────────────────────────────────────────────
