@@ -59,6 +59,9 @@ const MARKETPLACE_SEARCH_TERMS = [
   "camera", "watch", "shoes", "headphones"
 ];
 
+// Action cooldown (minutes) — don't repeat same action within this window
+const ACTION_COOLDOWN_MINUTES = 30;
+
 // ── Defaults ───────────────────────────────────────────────────────────────────
 const DEFAULTS = {
   enable:              true,
@@ -90,14 +93,16 @@ const DEFAULTS = {
 
 // ── State ─────────────────────────────────────────────────────────────────────
 let _cfg            = Object.assign({}, DEFAULTS);
-let _timer          = null;
 let _started        = false;
-let _cycleCount     = 0;
-let _actionsTotal   = 0;
-let _lastCycleTs    = null;
-let _lastRealMsgTs  = 0;
-let _lastActionTypes= new Set();  // avoid repeating last 5 types (was 3)
-let _actionLog      = [];
+let _online         = false;
+let _sessionCount   = 0;
+let _todaySessions  = [];
+let _currentTimer   = null;
+let _statusLog      = [];
+let _pendingSeenQ   = [];
+let _coolingUntil   = 0;   // timestamp — don't go online before this
+let _midnightRebuildTimer = null;
+let _actionCooldowns = new Map(); // action type -> timestamp
 let _burstPending   = false;
 let _offlineSince   = 0;
 
@@ -331,10 +336,10 @@ const ACTIONS = [
   // ── Page browsing ──────────────────────────────────────────────────────────
 
   {
-    type: "browseNewsfeed", baseWeight: 7, onlineOnly: false,
+    type: "browseNewsfeed", baseWeight: 4, onlineOnly: false, riskyWhenSuspension: true,
     guard: () => _cfg.browsing,
     fn: async (api) => {
-      await _httpGet(api, "https://www.facebook.com/");
+      await _httpGet(api, "https://www.facebook.com/home.php");
       _log("Browsed newsfeed.", true);
       return "browseNewsfeed";
     }
@@ -526,11 +531,11 @@ const ACTIONS = [
   // ── Reels ──────────────────────────────────────────────────────────────────
 
   {
-    type: "browseReels", baseWeight: 5, onlineOnly: true,
+    type: "browseReels", baseWeight: 5, onlineOnly: true, riskyWhenSuspension: true,
     guard: () => _cfg.reels,
     fn: async (api) => {
-      await _httpGet(api, "https://www.facebook.com/reels/");
-      _log("Opened Reels feed.", true);
+      await _httpGet(api, "https://www.facebook.com/reel");
+      _log("Browsed Reels.", true);
       return "browseReels";
     }
   },
@@ -540,7 +545,7 @@ const ACTIONS = [
     guard: () => _cfg.reels,
     fn: async (api) => {
       const cat = REELS_CATS[Math.floor(Math.random() * REELS_CATS.length)];
-      await _httpGet(api, `https://www.facebook.com/reels/explore?category=${cat}`);
+      await _httpGet(api, `https://www.facebook.com/reel/explore?category=${cat}`);
       _log(`Browsed Reels category: ${cat}.`, true);
       return `reelsCategoryBrowse:${cat}`;
     }
@@ -548,7 +553,7 @@ const ACTIONS = [
 
   {
     // Facebook Shorts — similar to Reels but its own surface
-    type: "browseShorts", baseWeight: 4, onlineOnly: true,
+    type: "browseShorts", baseWeight: 4, onlineOnly: true, riskyWhenSuspension: true,
     guard: () => _cfg.reels,
     fn: async (api) => {
       await _httpGet(api, "https://www.facebook.com/shorts/");
@@ -562,11 +567,11 @@ const ACTIONS = [
   // ── Stories ────────────────────────────────────────────────────────────────
 
   {
-    type: "browseStories", baseWeight: 4, onlineOnly: true,
+    type: "browseStories", baseWeight: 4, onlineOnly: true, riskyWhenSuspension: true,
     guard: () => _cfg.stories,
     fn: async (api) => {
-      await _httpGet(api, "https://www.facebook.com/stories/");
-      _log("Opened Stories tray.", true);
+      await _httpGet(api, "https://www.facebook.com/stories");
+      _log("Browsed Stories.", true);
       return "browseStories";
     }
   },
@@ -588,7 +593,7 @@ const ACTIONS = [
   // ── Search ────────────────────────────────────────────────────────────────
 
   {
-    type: "searchFacebook", baseWeight: 5, onlineOnly: false,
+    type: "searchFacebook", baseWeight: 5, onlineOnly: false, riskyWhenSuspension: true,
     guard: () => _cfg.search,
     fn: async (api) => {
       const pool = (_cfg.searchTerms && _cfg.searchTerms.length > 0)
@@ -635,12 +640,12 @@ const ACTIONS = [
   // ── Marketplace ───────────────────────────────────────────────────────────
 
   {
-    type: "browseMarketplace", baseWeight: 2, onlineOnly: true,
+    type: "browseMarketplace", baseWeight: 2, onlineOnly: true, riskyWhenSuspension: true,
     guard: () => _cfg.marketplace,
     fn: async (api) => {
       const cat = MARKETPLACE_CATS[Math.floor(Math.random() * MARKETPLACE_CATS.length)];
-      await _httpGet(api, `https://www.facebook.com/marketplace/category/${cat}/`);
-      _log(`Browsed Marketplace (${cat}).`, true);
+      await _httpGet(api, `https://www.facebook.com/marketplace/${cat}`);
+      _log(`Browsed Marketplace category: ${cat}.`, true);
       return `browseMarketplace:${cat}`;
     }
   },
@@ -741,11 +746,36 @@ const ACTIONS = [
 
 // ── Weighted selection with time-of-day, weekend, and online/offline awareness ─
 
+function _isActionOnCooldown(actionType) {
+  const ts = _actionCooldowns.get(actionType);
+  if (!ts) return false;
+  const elapsed = Date.now() - ts;
+  const cooldownMs = (_cfg.actionCooldownMinutes || 30) * 60 * 1000;
+  return elapsed < cooldownMs;
+}
+
+function _recordActionCooldown(actionType) {
+  _actionCooldowns.set(actionType, Date.now());
+}
+
+function _isAntiSuspensionTripped() {
+  try {
+    const anti = global._antiSuspension;
+    if (!anti || typeof anti.isCircuitBreakerTripped !== 'function') return false;
+    return anti.isCircuitBreakerTripped();
+  } catch (_) { return false; }
+}
+
 function _pickActions(n, isBurst, onlineNow) {
+  const circuitTripped = _isAntiSuspensionTripped();
   const eligible = ACTIONS.filter(a => {
     try {
       if (!a.guard()) return false;
       if (a.onlineOnly && !onlineNow) return false;
+      // Respect per-action cooldown (unless burst)
+      if (!isBurst && _isActionOnCooldown(a.type)) return false;
+      // If circuit is tripped, block risky browsing actions but allow safe ones
+      if (circuitTripped && a.riskyWhenSuspension) return false;
       return true;
     } catch (_) { return false; }
   });
@@ -836,6 +866,10 @@ async function _runCycle(isBurst) {
           const iter = _lastActionTypes.values();
           _lastActionTypes.delete(iter.next().value);
         }
+        // Record cooldown on successful non-burst actions
+        if (!isBurst) {
+          _recordActionCooldown(action.type);
+        }
         _recordAction(action.type, typeof result === "string" ? result : "", true);
       }
     } catch (err) {
@@ -897,11 +931,14 @@ function start() {
   _log(`  Cycle: ${_cfg.cycleMinMin}-${_cfg.cycleMaxMin} min | Burst: ${_cfg.burstActionsMin}-${_cfg.burstActionsMax} actions | Night-mode: ${_cfg.nightMode} | Weekend: ${_isWeekend()}`);
   _log(`  Browsing: ${_cfg.browsing} | Reels: ${_cfg.reels} | Stories: ${_cfg.stories} | Search: ${_cfg.search} | IdleTyping: ${_cfg.idleTyping} | Marketplace: ${_cfg.marketplace}`);
   _log(`  Total actions registered: ${ACTIONS.length}`);
+  _log(`  Per-action cooldown: ${_cfg.actionCooldownMinutes || 30} minutes (non-burst cycles).`);
+  _log(`  Anti-suspension integration: risky actions blocked when circuit is tripped.`);
 
-  setTimeout(async () => {
+  const _firstTimer = setTimeout(async () => {
     try { await _runCycle(false); } catch (_) {}
     _scheduleNext();
   }, first);
+  if (typeof _firstTimer.unref === "function") _firstTimer.unref();
 }
 
 /** Called by OnlinePresenceEngine when a new online session begins */

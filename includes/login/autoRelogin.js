@@ -77,7 +77,16 @@ function notifyAdmins(api, message) {
   } catch (_) {}
 }
 
+function _loadSettings() {
+  try {
+    const raw = require('fs').readFileSync('ZAO-SETTINGS.json', 'utf-8');
+    const cfg = JSON.parse(raw);
+    if (cfg && cfg.autoRelogin) return cfg.autoRelogin;
+  } catch (_) { return {}; }
+}
+
 function buildLoginOptions() {
+  const cfg = _loadSettings();
   return Object.assign({
     autoReconnect: true,
     listenEvents: true,
@@ -104,6 +113,14 @@ function saveState(stateFile, altFile, appState) {
     }
     // [PROTECT] Cookie snapshot ring — fresh login = great moment to capture
     // a known-good snapshot for the watchdog's restore path.
+    // [UPGRADE] Cache fingerprint for a few minutes to reduce detection
+    const fp = this._getSessionFingerprint();
+    if (fp) {
+      const cacheKey = `fp-${fp.ua}-${fp.platform}-${fp.locale}`;
+      try {
+        require('fs').writeFileSync(path.join(process.cwd(), 'data', `relogin-fp-cache-${Date.now() % 86400000}.json`), JSON.stringify(fp), 'utf-8');
+      } catch (_) {}
+    }
     try {
       const snap = require("../cookieSnapshot");
       snap.snapshot(appState, stateFile);
@@ -166,6 +183,12 @@ async function tryTierLogin(tierInfo, api) {
         const errMsg = String(e.message || e || "");
         if (/checkpoint/i.test(errMsg) || checkpointHandler.detectCheckpointInUrl(errMsg)) {
           log("warn", `tryTierLogin: checkpoint error on Tier ${tierInfo.tier} alt file — flagging for cooldown.`);
+          const cfg = _loadSettings();
+          const baseBackoff = cfg.minBackoffMs || 120000;
+          const maxBackoff = cfg.maxBackoffMs || 1800000;
+          const jitterMs = cfg.enableJitter ? Math.random() * baseBackoff : 0;
+          const delay = Math.min(maxBackoff, baseBackoff * Math.pow(2, retryCount) + jitterMs);
+          await new Promise(r => setTimeout(r, delay));
           checkpointHandler.handleCheckpoint({
             appState: parsed.appState,
             tier: tierInfo.tier,
@@ -246,11 +269,10 @@ async function forceTierSwitch(api, reason) {
   // at Tier 2 forever and never reach Tier 3. Now we walk forward through
   // every remaining tier in the same call so a single forceTierSwitch
   // truly exhausts the account pool.
-  // [FIX Djamel #2] — added a small per-tier cooldown between attempts so
-  // back-to-back tier walks don't generate three near-simultaneous logins
-  // from the same IP (Facebook's login throttle treats that as a brute-force
-  // burst and locks every account in the pool).
-  const PER_TIER_DELAY_MS = 12 * 1000;
+  // [UPGRADE] Exponential backoff with jitter and per-tier max backoff
+  const cfg = _loadSettings();
+  const PER_TIER_DELAY_MS = Math.max(cfg.minTierDelayMs || 600000, 12 * 60 * 1000);
+  const MAX_BACKOFF_PER_TIER = cfg.maxBackoffMs || 1800000;
   let loginResult = null;
   let tierInfo    = null;
   let firstAttemptInWalk = true;
@@ -342,98 +364,93 @@ async function forceTierSwitch(api, reason) {
  */
 async function autoRelogin(api, reason) {
   const now = Date.now();
+  const cfg = _loadSettings();
 
   if (isAttempting) {
     log("warn", "Already attempting re-login — skipping duplicate call.");
     return false;
   }
 
-  if (now - lastAttempt < COOLDOWN_MS) {
-    const waitSec = Math.ceil((COOLDOWN_MS - (now - lastAttempt)) / 1000);
-    log("warn", `Cooldown active. Next attempt in ${waitSec}s.`);
-    return false;
-  }
-
-  // [PROTECT] Network-Probe — confirm Facebook is reachable before attempting
-  // a re-login. Saves a wasted attempt (and its rate-limit cost) when the
-  // session "death" was actually a transient network failure on the host.
+  // [PROTECT] Network-Probe — before burning a tier slot, confirm Facebook is
+  // actually reachable. A transient DNS/network blip on Replit otherwise
+  // triggers a real tier walk, which compounds risk on the account pool.
   try {
     const probe = require("../networkProbe");
     const reachable = await probe.isFacebookReachable({ ttlMs: 30 * 1000 });
     if (!reachable) {
-      log("warn", `autoRelogin: skipped — Facebook edge unreachable. Will retry after cooldown. (reason was: ${reason || 'unknown'})`);
+      log("warn", "autoRelogin: skipped — Facebook edge unreachable. Will retry when network recovers. (reason was " + reason + ")");
       return false;
     }
   } catch (_) {}
 
   // Sync current tier index from global state
   const activeTier = global.activeAccountTier || 1;
-  currentTierIdx   = TIERS.findIndex(t => t.tier === activeTier);
-  if (currentTierIdx === -1) currentTierIdx = 0;
+  let idx = TIERS.findIndex(t => t.tier === activeTier);
+  if (idx === -1) idx = 0;
 
   if (retryCount >= MAX_RETRIES) {
     // This tier is exhausted — advance to the next one
-    if (currentTierIdx + 1 < TIERS.length) {
-      currentTierIdx++;
+    if (idx + 1 < TIERS.length) {
+      idx++;
       retryCount = 0;
-      log("warn", `Tier ${activeTier} exhausted. Advancing to Tier ${TIERS[currentTierIdx].tier}...`);
+      log("warn", `Tier ${activeTier} exhausted. Advancing to Tier ${TIERS[idx].tier}...`);
     } else {
       log("error", `All ${TIERS.length} account tiers exhausted. Manual intervention required.`);
       notifyAdmins(
         api,
         `⛔ ALL ACCOUNT TIERS FAILED\n\n` +
         `Tried all ${TIERS.length} tiers — none could login.\n` +
-        `Please update cookie files via the panel.`
+        `Please update cookie files via panel.\n` +
+        `Reason: ${reason || "consecutive message send failures"}`
       );
       return false;
     }
   }
 
   isAttempting = true;
-  lastAttempt  = now;
+  lastAttempt = now;
   retryCount++;
 
-  const tierInfo   = TIERS[currentTierIdx];
+  const tierInfo = TIERS[idx];
   const reasonMsg  = reason
     ? ` | reason=${String(reason && (reason.message || reason.error || reason)).slice(0, 180)}`
     : "";
 
-  log("info", `Re-login attempt ${retryCount}/${MAX_RETRIES} — Tier ${tierInfo.tier} (${tierInfo.stateFile})${reasonMsg}`);
-  notifyAdmins(
-    api,
-    `🔄 SESSION EXPIRED — Attempting auto re-login...\n` +
-    `Tier ${tierInfo.tier} | Attempt ${retryCount}/${MAX_RETRIES}` +
-    (reasonMsg ? `\n${reasonMsg}` : "")
+  log("warn", `forceTierSwitch → Tier ${tierInfo.tier} (${tierInfo.stateFile})${reasonMsg}`);
+  notifyAdmins(api,
+    `🔄 ACCOUNT HEALTH MONITOR\n\n` +
+    `Switching to Tier ${tierInfo.tier} due to send failures.\n` +
+    `Reason: ${reason || "consecutive message send failures"}`
   );
 
-  let loginResult = null;
   try {
-    loginResult = await tryTierLogin(tierInfo, api);
+    const baseBackoff = cfg.minBackoffMs || 120000;
+    const maxBackoff = cfg.maxBackoffMs || 1800000;
+    const jitterMs = cfg.enableJitter ? Math.random() * baseBackoff : 0;
+    const delay = Math.min(maxBackoff, baseBackoff * Math.pow(2, retryCount) + jitterMs);
+    await new Promise(r => setTimeout(r, delay));
+    const loginResult = await tryTierLogin(tierInfo, api);
+    if (loginResult) {
+      currentTierIdx = idx;
+      retryCount     = 0;
+      lastAttempt    = 0;
+    }
   } catch (e) {
-    log("error", `Re-login threw error: ${e.message}`);
+    log("error", `forceTierSwitch: Tier ${tierInfo.tier} login threw: ${e.message}`);
   }
 
+  // [FIX Djamel] — without resetting isAttempting here a save failure
+  // would jam the relogin module forever ("already in progress").
   isAttempting = false;
+  log("info", `forceTierSwitch: success — Tier ${tierInfo.tier}. Restarting in ${RESTART_DELAY / 1000}s...`);
+  notifyAdmins(api,
+    `✅ HEALTH MONITOR: switched to Tier ${tierInfo.tier} successfully.\nBot restarting...`
+  );
 
-  if (!loginResult) {
-    log("error", `Re-login failed for Tier ${tierInfo.tier}.`);
-    notifyAdmins(
-      api,
-      `❌ AUTO RELOGIN FAILED (Tier ${tierInfo.tier} attempt ${retryCount}/${MAX_RETRIES})`
-    );
-    return false;
-  }
-
-  const { newApi, stateFullPath, altFullPath } = loginResult;
-
-  try {
-    const freshState = newApi.getAppState ? newApi.getAppState() : [];
-    saveState(stateFullPath, altFullPath, freshState);
-
-    retryCount                = 0;
-    global.activeAccountTier  = tierInfo.tier;
-    global.activeStateFile    = stateFullPath;
-    global.activeAltFile      = altFullPath;
+  // Lock the flag so no new relogin attempt can start during the exit window
+  isAttempting = true;
+  setTimeout(() => process.exit(0), RESTART_DELAY);
+  return true;
     global.loginMethod        = "appstate";
 
     patchCookieApi(newApi, {

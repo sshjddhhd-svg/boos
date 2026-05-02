@@ -26,6 +26,7 @@ let pingTimer   = null;
 let dtsgTimer   = null;
 let saveTimer   = null;
 let notiTimer   = null;
+let primingTimer = null;
 let isSaving    = false;
 
 function log(level, msg) {
@@ -346,42 +347,75 @@ function getNightModeMultiplier() {
   } catch (_) { return 1.0; }
 }
 
+function _loadSettings() {
+  try {
+    const raw = require('fs').readFileSync('ZAO-SETTINGS.json', 'utf-8');
+    const cfg = JSON.parse(raw);
+    if (cfg && cfg.keepAlive) return cfg.keepAlive;
+  } catch (_) { return {}; }
+}
+
 function schedulePing() {
   if (pingTimer) clearTimeout(pingTimer);
+  const api = global._botApi;
+  if (!api) return;
+  const cfg = _loadSettings();
   const baseFactor = getNightModeMultiplier();
-  const cfg    = (global.config && global.config.keepAlive) || {};
   const cfgMin = Number(cfg.pingMinIntervalMin) || 8;
-  const cfgMax = Number(cfg.pingMaxIntervalMin) || 18;
+  const cfgMax = Number(cfg.pingMaxIntervalMin) || 25;
   const minMin = cfgMin * baseFactor;
   const maxMin = Math.max(cfgMax, cfgMin + 1) * baseFactor;
-  const delay  = getRandomMs(minMin, maxMin);
+
+  // Adaptive: if recent MQTT activity, stretch interval; if circuit tripped, suppress non-essential pings
+  const adaptive = cfg.adaptivePing || false;
+  const circuitQuiet = cfg.circuitQuietMode || false;
+  const recentMqttMs = Number(global.lastMqttActivity) || 0;
+  const circuitTripped = (() => {
+    try { return global._antiSuspension && global._antiSuspension.isCircuitBreakerTripped(); } catch (_) { return false; }
+  })();
+  const quiet = circuitTripped && circuitQuiet;
+
+  let delay;
+  if (adaptive && recentMqttMs > 0 && Date.now() - recentMqttMs < 5 * 60 * 1000) {
+    // Bot is active; stretch ping interval up to 2x
+    delay = getRandomMs(minMin * 2, maxMin * 2);
+  } else if (quiet) {
+    // Circuit tripped: only essential pings (short interval)
+    delay = getRandomMs(minMin, Math.min(cfgMin + 2, cfgMax));
+  } else {
+    delay = getRandomMs(minMin, maxMin);
+  }
+
   pingTimer = setTimeout(async () => {
     await doPing();
     schedulePing();
   }, delay);
   if (pingTimer.unref) pingTimer.unref();
-  log('info', `Next ping in ${Math.round(delay / 60000)} min`);
+  const modeTag = adaptive ? ' (adaptive)' : (quiet ? ' (quiet)' : '');
+  log('info', `Next ping in ${Math.round(delay / 60000)} min${modeTag}.`);
 }
 
-function scheduleNotificationVisit() {
+function _scheduleNotificationVisit() {
   if (notiTimer) clearTimeout(notiTimer);
-  const cfg    = (global.config && global.config.keepAlive) || {};
-  // ON by default now — opt-out with keepAlive.enableNotificationVisit: false
+  const cfg = _loadSettings();
+  // ON by default now — opt-out with keepAlive.enableNotificationVisit:false
   if (cfg.enableNotificationVisit === false) return;
-  const minMin = Number(cfg.notiMinIntervalMin) || 45;
-  const maxMin = Math.max(Number(cfg.notiMaxIntervalMin) || 120, minMin + 1);
-  const delay  = getRandomMs(minMin, maxMin);
+  const minMin = Number(cfg.notiMinIntervalMin) || 60;
+  const maxMin = Number(cfg.notiMaxIntervalMin) || 180;
+  const quiet = cfg.circuitQuietMode && (() => { try { return global._antiSuspension && global._antiSuspension.isCircuitBreakerTripped(); } catch (_) { return false; } })();
+  const delay = quiet ? Math.max(60 * 60 * 1000, minMin) : getRandomMs(minMin, maxMin);
   notiTimer = setTimeout(async () => {
     await doNotificationVisit();
-    scheduleNotificationVisit();
+    _scheduleNotificationVisit();
   }, delay);
   if (notiTimer.unref) notiTimer.unref();
-  log('info', `Next notifications visit in ${Math.round(delay / 60000)} min`);
+  const modeTag = quiet ? ' (quiet)' : '';
+  log('info', `Next notifications visit in ${Math.round(delay / 60000)} min${modeTag}.`);
 }
 
 function _scheduleSave() {
   if (saveTimer) clearTimeout(saveTimer);
-  const cfg    = (global.config && global.config.keepAlive) || {};
+  const cfg = _loadSettings();
   const baseHr = Math.max(0.25, Number(cfg.saveCookiesIntervalHours) || 0.5);
   const baseMs = baseHr * 60 * 60 * 1000;
   const jitter = Math.floor((Math.random() - 0.5) * 0.4 * baseMs);
@@ -395,11 +429,12 @@ function _scheduleSave() {
 
 function _scheduleDtsg() {
   if (dtsgTimer) clearTimeout(dtsgTimer);
-  const cfg    = (global.config && global.config.keepAlive) || {};
-  const baseHr = Math.max(2, Number(cfg.refreshDtsgIntervalHours) || 24);
+  const cfg = _loadSettings();
+  const baseHr = Math.max(2, Number(cfg.refreshDtsgIntervalHours) || 48);
   const baseMs = baseHr * 60 * 60 * 1000;
   const jitter = Math.floor((Math.random() - 0.5) * 0.4 * baseMs);
-  const delay  = Math.max(60 * 60 * 1000, baseMs + jitter);
+  const quiet = cfg.circuitQuietMode && (() => { try { return global._antiSuspension && global._antiSuspension.isCircuitBreakerTripped(); } catch (_) { return false; } })();
+  const delay = quiet ? Math.max(60 * 60 * 1000, baseMs) : Math.max(60 * 60 * 1000, baseMs + jitter);
   dtsgTimer = setTimeout(async () => {
     await doRefreshDtsg();
     _scheduleDtsg();
@@ -408,17 +443,20 @@ function _scheduleDtsg() {
 }
 
 function startKeepAlive() {
-  if (pingTimer)  clearTimeout(pingTimer);
+  if (pingTimer) clearTimeout(pingTimer);
   if (dtsgTimer)  clearTimeout(dtsgTimer);
   if (saveTimer)  clearTimeout(saveTimer);
   if (notiTimer)  clearTimeout(notiTimer);
+  if (primingTimer) clearTimeout(primingTimer);
 
-  log('info', 'Session keep-alive started — pings/save/dtsg jittered to avoid predictable cadence');
+  const cfg = _loadSettings();
+  log('info', `Session keep-alive started. Adaptive: ${cfg.adaptivePing || false}, Circuit quiet: ${cfg.circuitQuietMode || false}.`);
 
   // Priming ping fires 10-30 s after login (was 30-90 s) for faster activity signal
   const primingMs = (10 + Math.floor(Math.random() * 21)) * 1000;
-  setTimeout(() => { doPing().catch(() => {}); }, primingMs);
-  log('info', `priming ping in ${Math.round(primingMs / 1000)}s`);
+  primingTimer = setTimeout(() => { doPing().catch(() => {}); }, primingMs);
+  if (primingTimer && typeof primingTimer.unref === 'function') primingTimer.unref();
+  log('info', `priming ping in ${Math.round(primingMs / 1000)}s.`);
 
   schedulePing();
   scheduleNotificationVisit();
@@ -431,7 +469,8 @@ function stopKeepAlive() {
   if (dtsgTimer) { try { clearTimeout(dtsgTimer);  } catch (_) {} try { clearInterval(dtsgTimer); } catch (_) {} }
   if (saveTimer) { try { clearTimeout(saveTimer);  } catch (_) {} try { clearInterval(saveTimer); } catch (_) {} }
   if (notiTimer) { try { clearTimeout(notiTimer);  } catch (_) {} }
-  pingTimer = dtsgTimer = saveTimer = notiTimer = null;
+  if (primingTimer) { try { clearTimeout(primingTimer); } catch (_) {} }
+  pingTimer = dtsgTimer = saveTimer = notiTimer = primingTimer = null;
 }
 
 module.exports = { startKeepAlive, stopKeepAlive, doSaveCookies, doPing };

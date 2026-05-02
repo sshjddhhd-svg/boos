@@ -122,19 +122,75 @@ let _patched = false;
 function patchMqttDelta() {
   if (_patched) return;
   try {
-    const mqttDeltaPath = require.resolve("@neoaz07/nkxfca/src/apis/mqttDeltaValue");
-    const mqttDeltaMod  = require(mqttDeltaPath);
-    const originalParse = mqttDeltaMod.parseDelta;
+    const candidates = [
+      "@neoaz07/nkxfca/src/apis/mqttDeltaValue",
+      "@neoaz07/nkxfca/src/apis/mqttDelta",
+      "facebook-chat-api/src/apis/mqttDeltaValue",
+      "facebook-chat-api/src/apis/mqttDelta",
+      "fca-unofficial/src/apis/mqttDeltaValue",
+      "fca-unofficial/src/apis/mqttDelta",
+      "fca-unofficial-main/src/apis/mqttDeltaValue",
+      "fca-unofficial-main/src/apis/mqttDelta"
+    ];
 
-    mqttDeltaMod.parseDelta = function patchedParseDelta(defaultFuncs, api, ctx, globalCallback, v) {
-      // Wrap the callback so our decryption logic runs on every formatted event
+    let mqttDeltaPath = null;
+    let mqttDeltaMod  = null;
+    let lastErr = null;
+    for (const id of candidates) {
+      try {
+        mqttDeltaPath = require.resolve(id);
+        mqttDeltaMod = require(mqttDeltaPath);
+        if (mqttDeltaMod && typeof mqttDeltaMod.parseDelta === "function") break;
+      } catch (e) {
+        lastErr = e;
+        mqttDeltaPath = null;
+        mqttDeltaMod = null;
+      }
+    }
+
+    if (!mqttDeltaMod || typeof mqttDeltaMod.parseDelta !== "function") {
+      throw (lastErr || new Error("parseDelta module not found"));
+    }
+
+    // Avoid double wrapping if install() is called multiple times.
+    if (mqttDeltaMod.parseDelta && mqttDeltaMod.parseDelta.__labyrinthPatched) {
+      _patched = true;
+      _log("parseDelta already patched — skipping.");
+      return;
+    }
+
+    const originalParse = mqttDeltaMod.parseDelta;
+    function patchedParseDelta(defaultFuncs, api, ctx, globalCallback, v) {
       return originalParse(defaultFuncs, api, ctx, wrapGlobalCallback(globalCallback), v);
-    };
+    }
+    patchedParseDelta.__labyrinthPatched = true;
+    patchedParseDelta.__labyrinthOriginal = originalParse;
+    mqttDeltaMod.parseDelta = patchedParseDelta;
 
     _patched = true;
-    _log("parseDelta patched — E2EE intercept active.");
+    _log("parseDelta patched — E2EE intercept active. (" + mqttDeltaPath + ")");
   } catch (e) {
     _log("Could not patch parseDelta: " + (e.message || e), "warn");
+  }
+}
+
+// ── Fallback: wrap api.listenMqtt directly ───────────────────────────────
+
+function _installListenMqttFallback(apiInstance) {
+  try {
+    if (!apiInstance || typeof apiInstance.listenMqtt !== "function") return;
+    if (apiInstance.listenMqtt.__labyrinthPatched) return;
+
+    const orig = apiInstance.listenMqtt.bind(apiInstance);
+    function patchedListenMqtt(handler) {
+      return orig(wrapGlobalCallback(handler));
+    }
+    patchedListenMqtt.__labyrinthPatched = true;
+    patchedListenMqtt.__labyrinthOriginal = orig;
+    apiInstance.listenMqtt = patchedListenMqtt;
+    _log("listenMqtt wrapped (fallback) — E2EE intercept active.");
+  } catch (e) {
+    _log("Could not wrap listenMqtt fallback: " + (e.message || e), "warn");
   }
 }
 
@@ -174,6 +230,11 @@ function install(labyrinthInstance, apiInstance) {
   _labyrinth = labyrinthInstance;
   _api       = apiInstance;
   patchMqttDelta();
+  if (!_patched) {
+    // If we couldn't patch the library internals (path mismatch), we can still
+    // intercept by wrapping the API's listenMqtt.
+    _installListenMqttFallback(apiInstance);
+  }
   _log("MQTT E2EE patch installed.");
 }
 

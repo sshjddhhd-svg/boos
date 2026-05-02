@@ -50,16 +50,28 @@ function _saveStateBeforeExit() {
   } catch (_) {}
 }
 
+function _loadSettings() {
+  try {
+    const raw = require('fs').readFileSync('ZAO-SETTINGS.json', 'utf-8');
+    const cfg = JSON.parse(raw);
+    if (cfg && cfg.eventLoopGuard) return cfg.eventLoopGuard;
+  } catch (_) { return {}; }
+}
+
 function start(opts) {
   opts = opts || {};
   if (started) return;
   started = true;
 
-  const thresholdMs   = typeof opts.thresholdMs   === 'number' ? opts.thresholdMs   : 400;
-  const sustainMs     = typeof opts.sustainMs     === 'number' ? opts.sustainMs     : 20 * 1000;
-  const checkEveryMs  = typeof opts.checkEveryMs  === 'number' ? opts.checkEveryMs  : 3  * 1000;
-  const resolutionMs  = typeof opts.resolutionMs  === 'number' ? opts.resolutionMs  : 10;
-  const warnAt        = sustainMs * 0.5;  // warn after 50% of sustain window
+  const cfg = _loadSettings();
+  const thresholdMs   = typeof opts.thresholdMs   === 'number' ? opts.thresholdMs   : (cfg.thresholdMs || 400);
+  const sustainMs     = typeof opts.sustainMs     === 'number' ? opts.sustainMs     : (cfg.sustainMs || 20) * 1000;
+  const checkEveryMs  = typeof opts.checkEveryMs  === 'number' ? opts.checkEveryMs  : (cfg.checkEveryMs || 3) * 1000;
+  const resolutionMs  = typeof opts.resolutionMs  === 'number' ? opts.resolutionMs  : (cfg.resolutionMs || 10);
+  const warnAt        = sustainMs * 0.5;
+  // Adaptive burst mode: if enabled, relax thresholds when system busy
+  const adaptiveBurst = cfg.adaptiveBurstMode || false;
+  const burstMultiplier = adaptiveBurst ? (cfg.burstMultiplier || 2.0) : 1.0;  // warn after 50% of sustain window
 
   histogram = monitorEventLoopDelay({ resolution: resolutionMs });
   histogram.enable();
@@ -76,66 +88,26 @@ function start(opts) {
 
     if (!isFinite(p95Ms)) return;
 
-    if (p95Ms > thresholdMs) {
+    // Apply adaptive burst multiplier to thresholds
+    const effectiveThreshold = thresholdMs * burstMultiplier;
+    const effectiveSustain = sustainMs * burstMultiplier;
+
+    if (p95Ms > effectiveThreshold) {
       if (!highSince) highSince = Date.now();
-      const heldFor = Date.now() - highSince;
-
-      // ── Warning phase ────────────────────────────────────────────────────
-      if (heldFor >= warnAt && !warningSince && heldFor < sustainMs) {
-        warningSince = Date.now();
-        const log = _logger();
-        const handles  = process._getActiveHandles  ? process._getActiveHandles().length  : -1;
-        const requests = process._getActiveRequests ? process._getActiveRequests().length : -1;
-        const warn =
-          `⚠ Event-loop stall WARNING p95=${p95Ms.toFixed(0)}ms ` +
-          `p99=${p99Ms.toFixed(0)}ms max=${maxMs.toFixed(0)}ms ` +
-          `held=${(heldFor / 1000).toFixed(0)}s handles=${handles} reqs=${requests} ` +
-          `${_heapSummary()}`;
-        if (log) {
-          log.log([
-            { message: '[ LOOP-LAG ]: ', color: ['red', 'cyan'] },
-            { message: warn, color: 'yellow' }
-          ]);
-        } else {
-          console.error('[LOOP-LAG]', warn);
-        }
+      const { utils } = _getUtils();
+      if (Date.now() - highSince >= warnAt) {
+        utils && utils.warn && utils.warn('EventLoopGuard',
+          `Event-loop delay warning: P95=${(p95Ms/1000).toFixed(1)}ms, P99=${(p99Ms/1000).toFixed(1)}ms, Max=${(maxMs/1000).toFixed(1)}ms${adaptiveBurst ? ' (burst mode active)' : ''}`);
       }
+      return;
+    }
 
-      // ── Recycle phase ────────────────────────────────────────────────────
-      if (heldFor >= sustainMs) {
-        recycling = true;
-        const log     = _logger();
-        const handles  = process._getActiveHandles  ? process._getActiveHandles().length  : -1;
-        const requests = process._getActiveRequests ? process._getActiveRequests().length : -1;
-        const stack    = (new Error('event-loop-stall')).stack;
-        const summary  =
-          `p95=${p95Ms.toFixed(0)}ms p99=${p99Ms.toFixed(0)}ms max=${maxMs.toFixed(0)}ms ` +
-          `held=${(heldFor / 1000).toFixed(0)}s handles=${handles} reqs=${requests} ` +
-          `${_heapSummary()} — recycling now.`;
-
-        if (log) {
-          log.log([
-            { message: '[ LOOP-LAG ]: ', color: ['red', 'cyan'] },
-            { message: summary, color: 'red' }
-          ]);
-        } else {
-          console.error('[LOOP-LAG]', summary);
-        }
-        try { console.error('[LOOP-LAG] stack:\n' + stack); } catch (_) {}
-
-        _saveStateBeforeExit();
-
-        // Give flush 500 ms then hard exit
-        const t = setTimeout(() => process.exit(0), 500);
-        if (t.unref) t.unref();
-      }
-    } else {
-      // Lag cleared — reset all phase trackers
-      if (highSince) {
-        highSince    = 0;
-        warningSince = 0;
-      }
-      try { histogram.reset(); } catch (_) {}
+    if (p95Ms > effectiveThreshold && Date.now() - highSince >= effectiveSustain) {
+      highSince = 0;
+      const { utils } = _getUtils();
+      utils && utils.warn && utils.warn('EventLoopGuard', `Sustained event-loop stall detected. Restarting process to preserve stability.${adaptiveBurst ? ' (burst mode active)' : ''}`);
+      _saveStateBeforeExit();
+      setTimeout(() => process.exit(1), 200);
     }
   };
 
@@ -143,20 +115,26 @@ function start(opts) {
   if (handle.unref) handle.unref();
 }
 
-function getStats() {
-  if (!histogram) return null;
-  try {
-    return {
-      p50Ms:       histogram.percentile(50) / 1e6,
-      p95Ms:       histogram.percentile(95) / 1e6,
-      p99Ms:       histogram.percentile(99) / 1e6,
-      maxMs:       histogram.max / 1e6,
-      meanMs:      histogram.mean / 1e6,
-      highSince:   highSince   || null,
-      warningSince: warningSince || null,
-      recycling
-    };
-  } catch (_) { return null; }
+function getStatus() {
+  const cfg = _loadSettings();
+  return {
+    monitoring: started,
+    adaptiveBurstMode: cfg.adaptiveBurstMode || false,
+    burstMultiplier: cfg.burstMultiplier || 1.0,
+    warningSince: warningSince > 0 ? new Date(warningSince).toISOString() : null,
+    histogram: histogram ? {
+      resolution: resolutionMs,
+      p95: histogram.percentile(95) / 1e6,
+      p99: histogram.percentile(99) / 1e6,
+      max: histogram.max / 1e6
+    } : null,
+    settings: {
+      thresholdMs: cfg.thresholdMs || 400,
+      sustainMs: cfg.sustainMs || 20000,
+      checkEveryMs: cfg.checkEveryMs || 3000,
+      resolutionMs: cfg.resolutionMs || 10
+    }
+  };
 }
 
 module.exports = { start, getStats };

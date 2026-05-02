@@ -83,19 +83,25 @@ function _computeDelay() {
   const minGap    = Math.max(0, MIN_GAP_MS - sinceLast);
 
   // Add Gaussian jitter on top of the minimum gap
-  const jitter = Math.max(0, _gaussJitter());
-
-  let delay = minGap + jitter;
+  const cfg = _loadSettings();
+  const jitterMs = cfg.burstMode ? Math.max(0, _gaussJitter() * 2) : _gaussJitter();
+  let delay = Math.max(0, minGap + jitterMs);
 
   // Progressive back-off as we approach the ceiling
-  const throttleAt = Math.floor(BASE_CEIL * THROTTLE_FACTOR);
+  const endpointCeilings = cfg.endpointCeilings || {};
+  const effectiveCeiling = endpointCeilings['default'] || BASE_CEIL;
+  const throttleAt = Math.floor(effectiveCeiling * THROTTLE_FACTOR);
   if (count > BURST_CEIL) {
     // Hard cap exceeded — add 1-3 second hold
     delay += 1000 + Math.floor(Math.random() * 2000);
     _throttledReqs++;
   } else if (count > throttleAt) {
     const excess = count - throttleAt;
-    delay += excess * BACK_OFF_STEP_MS + Math.floor(Math.random() * 200);
+    delay += excess * BACK_OFF_STEP_MS;
+    _throttledReqs++;
+  } else if (count > effectiveCeiling) {
+    // Per-endpoint ceiling hit
+    delay += 1000 + Math.floor(Math.random() * 2000);
     _throttledReqs++;
   }
 
@@ -107,12 +113,18 @@ function _computeDelay() {
  */
 function _pace() {
   const delay = _computeDelay();
-  const now   = Date.now() + delay;
-  _reqTimestamps.push(now);
-  _lastReqTs = now;
   _totalReqs++;
-  if (delay <= 0) return Promise.resolve();
-  return new Promise(r => setTimeout(r, delay));
+  if (delay <= 0) {
+    const ts = Date.now();
+    _reqTimestamps.push(ts);
+    _lastReqTs = ts;
+    return Promise.resolve();
+  }
+  return new Promise(r => setTimeout(r, delay)).then(() => {
+    const ts = Date.now();
+    _reqTimestamps.push(ts);
+    _lastReqTs = ts;
+  });
 }
 
 /**
@@ -159,14 +171,25 @@ function patch(api) {
   _log("Request pacing applied to FCA API instance.");
 }
 
+function _loadSettings() {
+  try {
+    const raw = require('fs').readFileSync('ZAO-SETTINGS.json', 'utf-8');
+    const cfg = JSON.parse(raw);
+    if (cfg && cfg.requestPacing) return cfg.requestPacing;
+  } catch (_) { return {}; }
+}
+
 /**
- * Start the engine — logs startup status and sets up the global hook.
+ * Start the engine — logs startup status and applies pacing to the provided api
  */
 function start(api) {
   if (!_started) {
     _started = true;
-    _log(`Request Pacing Engine started.`);
-    _log(`  Ceiling: ${BASE_CEIL} req/min | Hard cap: ${BURST_CEIL} | Min gap: ${MIN_GAP_MS}ms | Jitter: ±${BASE_JITTER_MS}ms`);
+    const cfg = _loadSettings();
+    _log(`Request Pacing Engine started. Burst mode: ${cfg.burstMode || false}.`);
+    _log(`  Ceiling: ${BASE_CEIL} req/min | Hard cap: ${BURST_CEIL} req/min`);
+    _log(`  Min gap: ${MIN_GAP_MS}ms | Jitter: ±${BASE_JITTER_MS}ms`);
+    _log(`  Per-endpoint ceilings: ${JSON.stringify(cfg.endpointCeilings || {})}`);
   }
   if (api) patch(api);
 }
@@ -175,8 +198,10 @@ function start(api) {
  * Return current engine status for the panel.
  */
 function getStatus() {
+  const cfg = _loadSettings();
   return {
     active:        _started,
+    burstMode:     cfg.burstMode || false,
     windowCount:   _windowCount(),
     windowMs:      WINDOW_MS,
     ceiling:       BASE_CEIL,
@@ -185,7 +210,26 @@ function getStatus() {
     baseJitterMs:  BASE_JITTER_MS,
     totalRequests: _totalReqs,
     throttledReqs: _throttledReqs,
+    endpointCeilings: cfg.endpointCeilings || {},
+    pressure: {
+      current: _windowCount(),
+      ceiling: BASE_CEIL,
+      percent: Math.round((_windowCount() / BASE_CEIL) * 100)
+    }
   };
 }
 
 module.exports = { start, patch, getStatus };
+module.exports.getBurstPressure = () => {
+  const cfg = _loadSettings();
+  return cfg.burstMode || false;
+};
+module.exports.getPressure = () => {
+  const count = _windowCount();
+  const cfg = _loadSettings();
+  return {
+    current: count,
+    ceiling: cfg.endpointCeilings?.default || BASE_CEIL,
+    percent: Math.round((count / (cfg.endpointCeilings?.default || BASE_CEIL)) * 100)
+  };
+};

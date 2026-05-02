@@ -174,10 +174,11 @@ async function start() {
 
   // First check with a short random delay (15-45s) to not block bot startup
   const firstDelay = 15000 + Math.floor(Math.random() * 30000);
-  setTimeout(async () => {
+  const t = setTimeout(async () => {
     try { await _runCheck(); } catch (_) {}
     _scheduleNext();
   }, firstDelay);
+  if (t && typeof t.unref === "function") t.unref();
 }
 
 /**
