@@ -46,5 +46,8 @@
     "string-similarity": "^1.2.2",
     "youtubei.js": "^17.0.1",
     "yt-search": "^2.13.1"
+  },
+  "devDependencies": {
+    "javascript-obfuscator": "^5.4.2"
   }
 }
