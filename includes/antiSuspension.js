@@ -669,5 +669,14 @@ class AntiSuspension {
 // counters are consistent across every call site.
 const _globalInstance = new AntiSuspension();
 
+// Bug 5 fix: expose the singleton on global so that:
+//   • ZAO.js panel (line ~1471) shows real circuit-breaker status and
+//     correctly scores health (was always "not tripped" = phantom +1 point).
+//   • eventLoopGuard._saveStateBeforeExit() (line ~48) can flush circuit-
+//     breaker state to disk before a forced process restart caused by
+//     event-loop lag — preserving daily counters and warmup state across
+//     restarts.
+global._antiSuspension = _globalInstance;
+
 module.exports = AntiSuspension;
 module.exports.globalAntiSuspension = _globalInstance;
