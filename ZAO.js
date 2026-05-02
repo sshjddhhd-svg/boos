@@ -953,7 +953,9 @@ async function onBot({ models }) {
           const _md2 = global['motorData2'] || {};
           const motor1Active  = Object.values(_md).filter(d => d && d.status).length;
           const motor2Active  = Object.values(_md2).filter(d => d && d.status).length;
-          const groupCount = (global['data']?.allThreadID || []).length;
+          // Use cached live count from last /bot/groups fetch (accurate INBOX count)
+          // Falls back to -1 so the panel knows it hasn't been fetched yet
+          const groupCount = global['_liveGroupCount'] !== undefined ? global['_liveGroupCount'] : -1;
           return _json(res, {
             connected:    !!_api,
             botID:        global['botUserID'] || '',
@@ -1015,6 +1017,8 @@ async function onBot({ models }) {
                 members:  g.participantIDs ? g.participantIDs.length : 0,
                 timestamp: g.timestamp || 0
               }));
+            // Cache the live count so /bot/status can serve the accurate number
+            global['_liveGroupCount'] = groups.length;
             return _json(res, groups);
           } catch (e) {
             return _json(res, { error: e.message }, 500);

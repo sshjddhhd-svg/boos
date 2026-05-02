@@ -724,6 +724,19 @@ document.querySelectorAll('.nav-item').forEach(el => {
 });
 
 // ─── Status polling ──────────────────────────────────────────
+let _prevBotAlive = false;
+let _groupsFetching = false;
+
+function _refreshGroupCount() {
+  if (_groupsFetching) return;
+  _groupsFetching = true;
+  fetch('/api/bot/groups').then(r => r.json()).then(groups => {
+    if (Array.isArray(groups)) {
+      document.getElementById('stat-groups').textContent = groups.length;
+    }
+  }).catch(() => {}).finally(() => { _groupsFetching = false; });
+}
+
 function pollStatus() {
   fetch('/api/bot/status').then(r => r.json()).then(d => {
     botAlive = d.connected === true;
@@ -737,9 +750,16 @@ function pollStatus() {
       card.className = 'bot-status live';
       meta.innerHTML = `${d.commands} cmds · up ${fmtSeconds(d.uptime)}`;
       document.getElementById('stat-cmds').textContent = d.commands || '—';
-      if (d.groupCount !== undefined) {
+      // groupCount >= 0 means the bot has a cached live count from /bot/groups
+      // groupCount === -1 means not yet fetched — trigger a fetch now
+      if (d.groupCount >= 0) {
         document.getElementById('stat-groups').textContent = d.groupCount;
+      } else if (!_prevBotAlive) {
+        // First time we see the bot alive — fetch the real list to prime the cache
+        _refreshGroupCount();
       }
+      // Also re-fetch whenever bot just came back online
+      if (!_prevBotAlive) _refreshGroupCount();
       // Global motor counts (available without selecting a group)
       const m1 = d.motor1Active;
       const m2 = d.motor2Active;
@@ -761,9 +781,11 @@ function pollStatus() {
     }
     document.getElementById('stat-status').textContent = botAlive ? 'Online' : 'Offline';
     document.getElementById('stat-status').style.color = botAlive ? 'var(--g)' : 'var(--r)';
+    _prevBotAlive = botAlive;
   }).catch(() => {
     document.getElementById('status-dot').className = 'dot';
     document.getElementById('status-text').textContent = 'Bot offline';
+    _prevBotAlive = false;
   });
 
   fetch('/api/status').then(r => r.json()).then(d => {
