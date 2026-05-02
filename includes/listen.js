@@ -199,7 +199,12 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
     global.__listenCooldownCleanTimer.unref();
   } // end __listenCooldownCleanTimer guard
 
-        return (event) => {
+        // ── Labyrinth E2EE — lazy ref (may not be ready at listen() call time) ──
+  function _getLabyrinth() {
+    try { return global._labyrinth || null; } catch (_) { return null; }
+  }
+
+  return (event) => {
   // Raw entry-point trace — catches everything before any processing
   try {
     const _sid = String(event.senderID || "?");
@@ -212,6 +217,50 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
       );
     }
   } catch (_) {}
+
+  // ── Labyrinth E2EE intercept ─────────────────────────────────────────
+  // Runs before WhiteList / command dispatch so handlers always see plaintext.
+  try {
+    if (event && (event.type === "message" || event.type === "message_reply")) {
+      const lab = _getLabyrinth();
+      if (lab) {
+        const body = event.body || "";
+
+        // 1. Decrypt our own wire-format E2EE messages (🔐ZAO|…)
+        if (lab.isLabyrinthMessage(body)) {
+          const result = lab.decrypt(event.threadID, body);
+          if (result) {
+            if (result.msgType === "handshake_init") {
+              // Handshake completed — swallow the raw event; MqttPatch already
+              // sent the confirmation. Do NOT pass to command handlers.
+              return;
+            }
+            if (result.plaintext !== null && result.plaintext !== undefined) {
+              event.body           = result.plaintext;
+              event._e2eeDecrypted = true;
+            }
+          }
+        }
+
+        // 2. Attempt re-fetch for FB Labyrinth E2EE messages (body === "000000")
+        //    Flag them so admins can see which chats use FB native E2EE.
+        if (event._fbE2eeEncrypted || body === "000000" || body === "&&;)") {
+          event._fbE2eeEncrypted = true;
+          // Attempt HTTP re-fetch if we have an API and messageID
+          if (api && event.messageID) {
+            const MqttPatch = (() => { try { return require("./labyrinth/MqttPatch"); } catch (_) { return null; } })();
+            if (MqttPatch) {
+              MqttPatch.tryFetchEncryptedMessage(api, event).then(plain => {
+                if (plain) event.body = plain;
+              }).catch(() => {});
+            }
+          }
+        }
+      }
+    }
+  } catch (labErr) {
+    // Never let E2EE errors crash the listener
+  }
 
   // ── WhiteList enforcement ────────────────────────────────────
   // If enabled, silently drop events from non-whitelisted users/threads.

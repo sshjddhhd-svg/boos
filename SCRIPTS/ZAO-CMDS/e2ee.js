@@ -1,134 +1,154 @@
 module.exports.config = {
   name: "e2ee",
-  version: "1.0.0",
-  hasPermssion: 1,
-  credits: "SAIM",
-  description: "إدارة التشفير الكامل (E2EE) بين البوت والمستخدم",
-  commandCategory: "نظام",
-  usages: "مفتاح | ربط [مفتاح-المستخدم] | قطع | حالة | قائمة",
-  cooldowns: 5
+  version: "2.0.0",
+  hasPermssion: 0,
+  credits: "SAIM / ZAO Labyrinth",
+  description: "Signal Protocol E2EE — X3DH handshake + Double Ratchet encrypted messaging",
+  commandCategory: "Security",
+  usages: "bundle | handshake <bundle_b64> | send <msg> | status | drop | list",
+  cooldowns: 3
 };
 
-module.exports.run = async function ({ api, event, args, permssion }) {
-  const { threadID, messageID } = event;
+module.exports.run = async function ({ api, event, args }) {
+  const { threadID, messageID, senderID } = event;
 
-  if (!api.e2ee || typeof api.e2ee.isEnabled !== "function") {
-    return api.sendMessage(
-      "⚠️ نظام E2EE غير مفعّل على هذا البوت.\n" +
-      "يحتاج المطور إلى تفعيل enableE2EE في الإعدادات.",
-      threadID, messageID
-    );
-  }
+  const lab = (() => { try { return global._labyrinth || null; } catch (_) { return null; } })();
 
-  const keyManager = (() => {
-    try { return require("../../includes/e2ee/keyManager"); } catch (_) { return null; }
-  })();
+  const action = (args[0] || "status").toLowerCase().trim();
 
-  const action = (args[0] || "حالة").trim();
+  // ── status ────────────────────────────────────────────────────────────────
+  if (action === "status") {
+    const lines = ["🔐 *Labyrinth E2EE — Signal Protocol*", ""];
 
-  // ── حالة ──────────────────────────────────────────────────────────────
-  if (action === "حالة") {
-    const enabled  = api.e2ee.isEnabled();
-    const hasPeer  = api.e2ee.hasPeer(threadID);
-    const lines = [
-      "🔐 حالة E2EE في هذا الشات:",
-      `• الحالة العامة : ${enabled  ? "🟢 مفعّل" : "🔴 موقوف"}`,
-      `• مفتاح الجلسة : ${hasPeer  ? "🟢 مسجّل" : "🔴 غير مسجّل"}`,
-      "",
-      "📌 الأوامر:",
-      "• e2ee مفتاح       — عرض المفتاح العام للبوت",
-      "• e2ee ربط [مفتاح] — تسجيل مفتاحك لتفعيل التشفير",
-      "• e2ee قطع         — إلغاء التشفير لهذا الشات",
-      "• e2ee قائمة       — عرض الشاتات المشفّرة (أدمن)"
-    ];
+    if (!lab) {
+      lines.push("⚠️  Labyrinth E2EE is disabled.");
+      lines.push("Enable it by setting `labyrinth.enabled = true` in ZAO-SETTINGS.json.");
+    } else {
+      const hasSession = lab.hasSession(threadID);
+      const cfg        = (global.config && global.config.labyrinth) || {};
+      lines.push(`• Engine:       ✅ Active`);
+      lines.push(`• Session:      ${hasSession ? "🔒 Established" : "🔓 None"}`);
+      lines.push(`• PIN:          ${cfg.pin ? "🔑 Set" : "⚠️ Not set (keys unencrypted)"}`);
+      lines.push("");
+      lines.push("📌 Commands:");
+      lines.push("  .e2ee bundle          — send your prekey bundle to a peer");
+      lines.push("  .e2ee handshake <b64> — process a peer's handshake_init");
+      lines.push("  .e2ee send <message>  — send encrypted message to this thread");
+      lines.push("  .e2ee drop            — destroy this thread's session");
+      lines.push("  .e2ee list            — list all active sessions (admin)");
+    }
     return api.sendMessage(lines.join("\n"), threadID, messageID);
   }
 
-  // ── مفتاح ─────────────────────────────────────────────────────────────
-  if (action === "مفتاح") {
-    if (!api.e2ee.isEnabled()) {
-      return api.sendMessage("🔴 E2EE موقوف حالياً. يحتاج المطور لتفعيله أولاً.", threadID, messageID);
-    }
-    let pubKey;
-    try {
-      pubKey = api.e2ee.getPublicKey();
-    } catch (e) {
-      return api.sendMessage("❌ فشل جلب المفتاح العام: " + (e.message || e), threadID, messageID);
-    }
+  if (!lab) {
     return api.sendMessage(
-      "🔑 المفتاح العام للبوت (X25519 SPKI):\n\n" +
-      pubKey + "\n\n" +
-      "📋 انسخ هذا المفتاح إلى تطبيقك، ثم أرسل مفتاحك باستخدام:\ne2ee ربط [مفتاحك]",
+      "⚠️ Labyrinth E2EE is not active.\nSet `labyrinth.enabled = true` in ZAO-SETTINGS.json and restart.",
       threadID, messageID
     );
   }
 
-  // ── ربط ──────────────────────────────────────────────────────────────
-  if (action === "ربط") {
-    if (!api.e2ee.isEnabled()) {
-      return api.sendMessage("🔴 E2EE موقوف حالياً.", threadID, messageID);
-    }
-    const peerKey = args.slice(1).join("").trim();
-    if (!peerKey) {
+  // ── bundle — publish bot's prekey bundle ──────────────────────────────────
+  if (action === "bundle") {
+    try {
+      const bundleMsg = lab.buildBundleMessage();
       return api.sendMessage(
-        "⚠️ أرسل مفتاحك العام بعد الأمر.\nمثال: e2ee ربط <base64-key>",
+        "🔑 *ZAO Prekey Bundle* (Signal X3DH)\n\n" +
+        "Send this to the peer who wants to initiate E2EE with the bot.\n" +
+        "They should use `.e2ee handshake <bundle>` after receiving their bundle from you.\n\n" +
+        bundleMsg,
+        threadID, messageID
+      );
+    } catch (e) {
+      return api.sendMessage("❌ Failed to build bundle: " + (e.message || e), threadID, messageID);
+    }
+  }
+
+  // ── handshake — process peer's handshake_init message ────────────────────
+  if (action === "handshake") {
+    const raw = args.slice(1).join("").trim();
+    if (!raw) {
+      return api.sendMessage(
+        "⚠️ Provide the peer's handshake message.\nUsage: .e2ee handshake <🔐ZAO|...>",
         threadID, messageID
       );
     }
     try {
-      if (keyManager) {
-        const ok = keyManager.addPeer(api, threadID, peerKey);
-        if (!ok) throw new Error("فشل تسجيل المفتاح");
-      } else {
-        api.e2ee.setPeerKey(threadID, peerKey);
+      const result = lab.decrypt(threadID, raw.startsWith("🔐ZAO|") ? raw : "🔐ZAO|" + raw);
+      if (!result) {
+        return api.sendMessage(
+          "❌ Could not process handshake. Make sure the message is a valid 🔐ZAO| handshake_init.",
+          threadID, messageID
+        );
       }
-      return api.sendMessage(
-        "✅ تم تسجيل مفتاحك.\n" +
-        "🔐 الرسائل بين البوت وهذا الشات مشفّرة الآن بـ X25519 + AES-256-GCM.\n\n" +
-        "🔑 المفتاح العام للبوت:\n" + api.e2ee.getPublicKey(),
-        threadID, messageID
-      );
+      const lines = [
+        "✅ *E2EE Session Established!*",
+        "",
+        "🔒 This thread is now protected by Signal Protocol.",
+        "  • Key Exchange: X3DH (Extended Triple Diffie-Hellman)",
+        "  • Cipher:       AES-256-GCM",
+        "  • Forward secrecy: Double Ratchet ✓",
+        ""
+      ];
+      if (result.plaintext) lines.push("📩 First encrypted message: " + result.plaintext);
+      return api.sendMessage(lines.join("\n"), threadID, messageID);
     } catch (e) {
-      return api.sendMessage(
-        "❌ مفتاح غير صالح: " + (e.message || e) + "\nتأكد أن المفتاح بصيغة base64 صحيحة (SPKI X25519).",
-        threadID, messageID
-      );
+      return api.sendMessage("❌ Handshake error: " + (e.message || e), threadID, messageID);
     }
   }
 
-  // ── قطع ──────────────────────────────────────────────────────────────
-  if (action === "قطع") {
-    if (!api.e2ee.hasPeer(threadID)) {
-      return api.sendMessage("⚠️ لا يوجد تشفير مفعّل لهذا الشات أصلاً.", threadID, messageID);
+  // ── send — encrypt and send a message ────────────────────────────────────
+  if (action === "send") {
+    const plaintext = args.slice(1).join(" ").trim();
+    if (!plaintext) {
+      return api.sendMessage("⚠️ Usage: .e2ee send <your message>", threadID, messageID);
+    }
+    if (!lab.hasSession(threadID)) {
+      return api.sendMessage(
+        "🔓 No E2EE session for this thread.\n" +
+        "Ask the peer to initiate a handshake first, or use `.e2ee bundle` to share your bundle.",
+        threadID, messageID
+      );
     }
     try {
-      if (keyManager) {
-        keyManager.removePeer(api, threadID);
-      } else {
-        api.e2ee.clearPeerKey(threadID);
-      }
-      return api.sendMessage("🔓 تم إلغاء التشفير لهذا الشات.", threadID, messageID);
+      const encrypted = lab.encrypt(threadID, plaintext);
+      if (!encrypted) throw new Error("Encryption returned null");
+      return api.sendMessage(encrypted, threadID, messageID);
     } catch (e) {
-      return api.sendMessage("❌ فشل إلغاء المفتاح: " + (e.message || e), threadID, messageID);
+      return api.sendMessage("❌ Encrypt error: " + (e.message || e), threadID, messageID);
     }
   }
 
-  // ── قائمة (أدمن فقط) ─────────────────────────────────────────────────
-  if (action === "قائمة") {
-    if (permssion < 2) {
-      return api.sendMessage("⛔ هذا الأمر خاص بأدمن البوت فقط.", threadID, messageID);
+  // ── drop — destroy session for this thread ────────────────────────────────
+  if (action === "drop") {
+    if (!lab.hasSession(threadID)) {
+      return api.sendMessage("⚠️ No active session for this thread.", threadID, messageID);
     }
-    const peers = keyManager ? keyManager.listPeers(api) : [];
-    if (peers.length === 0) {
-      return api.sendMessage("📋 لا توجد جلسات E2EE مفعّلة حالياً.", threadID, messageID);
+    lab.dropSession(threadID);
+    return api.sendMessage("🔓 E2EE session destroyed for this thread.", threadID, messageID);
+  }
+
+  // ── list — show all sessions (admin only) ─────────────────────────────────
+  if (action === "list") {
+    const isAdmin = (global.config.ADMINBOT || []).map(String).includes(String(senderID));
+    if (!isAdmin) {
+      return api.sendMessage("⛔ Admin only.", threadID, messageID);
     }
-    let msg = `🔐 الشاتات المشفّرة (${peers.length}):\n`;
-    peers.forEach((tid, i) => { msg += `${i + 1}. ${tid}\n`; });
-    return api.sendMessage(msg.trim(), threadID, messageID);
+    try {
+      const store    = lab.sessionStore;
+      const sessions = Object.keys(store._sessions || {});
+      if (sessions.length === 0) {
+        return api.sendMessage("📋 No active E2EE sessions.", threadID, messageID);
+      }
+      let msg = `🔒 Active E2EE sessions (${sessions.length}):\n`;
+      sessions.forEach((tid, i) => { msg += `${i + 1}. Thread: ${tid}\n`; });
+      return api.sendMessage(msg.trim(), threadID, messageID);
+    } catch (e) {
+      return api.sendMessage("❌ Error: " + (e.message || e), threadID, messageID);
+    }
   }
 
   return api.sendMessage(
-    "❌ أمر غير معروف.\n📌 الأوامر: مفتاح | ربط | قطع | حالة | قائمة",
+    "❓ Unknown action.\nUsage: bundle | handshake <b64> | send <msg> | status | drop | list",
     threadID, messageID
   );
 };

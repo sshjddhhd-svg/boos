@@ -313,6 +313,28 @@ async function onBot({ models }) {
   global.botUserID = _api.getCurrentUserID ? _api.getCurrentUserID() : '';
   global._botApi   = _api;   // exposed so timers/keepAlive/health modules can reach the live API
 
+  // ── Labyrinth E2EE — Signal Protocol (X3DH + Double Ratchet) ──────────
+  // Boots AFTER login so the MQTT patch can hook into parseDelta.
+  try {
+    const labyrinthBoot = require('./includes/labyrinth');
+    labyrinthBoot.init(_api).then(() => {
+      logger.log([
+        { message: '[ LABYRINTH ]: ', color: ['red', 'cyan'] },
+        { message: 'Signal-Protocol E2EE (X3DH + Double Ratchet) active ✓', color: 'white' }
+      ]);
+    }).catch(e => {
+      logger.log([
+        { message: '[ LABYRINTH ]: ', color: ['red', 'cyan'] },
+        { message: `E2EE init error: ${e.message || e}`, color: 'white' }
+      ]);
+    });
+  } catch (e) {
+    logger.log([
+      { message: '[ LABYRINTH ]: ', color: ['red', 'cyan'] },
+      { message: `E2EE boot failed: ${e.message || e}`, color: 'white' }
+    ]);
+  }
+
   // ── Set API options ───────────────────────────────────────
   _api.setOptions({
     listenEvents:  true,
@@ -1516,6 +1538,7 @@ async function onBot({ models }) {
   logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: 'Keep-Alive       ✓  Ping مباشر لفيسبوك كل 8-18 دقيقة + تجديد fb_dtsg كل 48 ساعة', color: 'white' }]);
   logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: 'Memory-Guard     ✓  clean restart if heap > 512 MB', color: 'white' }]);
   logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: 'Graceful-Exit    ✓  two-stage drain — stop dispatch → flush motors/locks → save cookies', color: 'white' }]);
+  logger.log([{ message: '[ PROTECT ]: ', color: ['red', 'cyan'] }, { message: 'Labyrinth-E2EE   ✓  Signal Protocol X3DH + Double Ratchet + PIN-protected identity keys', color: 'white' }]);
   // ─── New process-death prevention layers ──────────────────
   // Started here so they appear under the PROTECTION SYSTEMS banner.
   try { require('./includes/eventLoopGuard').start({ thresholdMs: 500, sustainMs: 30 * 1000, checkEveryMs: 5 * 1000 }); } catch (_) {}

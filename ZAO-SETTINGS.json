@@ -182,7 +182,17 @@
         "autoDecryptIncoming": true,
         "keyFile": "data/e2ee-keys.json",
         "announcePublicKey": true,
-        "_note": "X25519 ECDH + HKDF + AES-256-GCM end-to-end encryption. Set nkxModern.enableE2EE=true to activate. autoEncryptDMs encrypts outgoing messages when a peer key is registered. autoDecryptIncoming transparently decrypts .NKX-E2EE| messages before commands see them. keyFile stores the bot key pair and all peer keys across restarts."
+        "_note": "Legacy X25519 ECDH + HKDF + AES-256-GCM. Use labyrinth block below for the full Signal Protocol system."
+    },
+
+    "labyrinth": {
+        "enabled": true,
+        "pin": "",
+        "keyFile": "data/labyrinth-keys.json",
+        "sessionFile": "data/labyrinth-sessions.json",
+        "autoHandshake": true,
+        "announceReady": true,
+        "_note": "Signal Protocol E2EE (Facebook Labyrinth-style). pin protects the identity private key with PBKDF2+AES-256-GCM — set a strong PIN to secure keys at rest. autoHandshake=true means the bot automatically completes X3DH handshakes. Messages are encrypted with the Double Ratchet algorithm (AES-256-GCM + HMAC-SHA256). MQTT E2EE patch intercepts &&;) / 000000 messages and attempts decryption. Commands: .e2ee bundle | handshake | send | status | drop | list"
     },
 
     "stealthMode": {
