@@ -22,15 +22,6 @@
   },
   "OPKs": [
     {
-      "id": 1777731547760,
-      "kp": {
-        "pub": "MCowBQYDK2VuAyEAo3Hm5l6NXee1T74eZ7fsQXlpS5ABOeVFdSQAf6X1Xm0=",
-        "priv": {
-          "plain": "MC4CAQAwBQYDK2VuBCIEIACU7ccLvYQTGnkXmx4zsToVkESCfpALht3Z5Id5MWN2"
-        }
-      }
-    },
-    {
       "id": 1777731547761,
       "kp": {
         "pub": "MCowBQYDK2VuAyEAmMTsvWJAYp/kRzEiTyGyiCTvx4kYdHMhKIlK1C/OjTo=",

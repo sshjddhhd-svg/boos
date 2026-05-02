@@ -220,42 +220,77 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
 
   // ── Labyrinth E2EE intercept ─────────────────────────────────────────
   // Runs before WhiteList / command dispatch so handlers always see plaintext.
+  // Returns true if we handled the event asynchronously (caller must return).
+  function _dispatchEvent(ev) {
+    // Re-entry point used after async re-fetch; runs the rest of the pipeline.
+    try {
+      const message2 = Messages(api, ev);
+      const _p2 = [
+        storedDatabase({ event: ev }),
+      ];
+      Promise.all(_p2.map(p => Promise.resolve(p).catch(() => {}))).then(() => {
+        [
+          storedCommand({ event: ev, message: message2 }),
+          storedReply({ event: ev, message: message2 }),
+          storedCommandEvent({ event: ev, message: message2 }),
+        ].forEach(p => Promise.resolve(p).catch(() => {}));
+      });
+    } catch (_) {}
+  }
+
   try {
     if (event && (event.type === "message" || event.type === "message_reply")) {
-      const lab = _getLabyrinth();
-      if (lab) {
-        const body = event.body || "";
+      const lab  = _getLabyrinth();
+      const body = event.body || "";
 
-        // 1. Decrypt our own wire-format E2EE messages (🔐ZAO|…)
-        if (lab.isLabyrinthMessage(body)) {
-          const result = lab.decrypt(event.threadID, body);
-          if (result) {
-            if (result.msgType === "handshake_init") {
-              // Handshake completed — swallow the raw event; MqttPatch already
-              // sent the confirmation. Do NOT pass to command handlers.
-              return;
-            }
-            if (result.plaintext !== null && result.plaintext !== undefined) {
-              event.body           = result.plaintext;
-              event._e2eeDecrypted = true;
-            }
+      // 1. Decrypt our own wire-format E2EE messages (🔐ZAO|…)
+      if (lab && lab.isLabyrinthMessage(body)) {
+        const result = lab.decrypt(event.threadID, body);
+        if (result) {
+          if (result.msgType === "handshake_init") {
+            return; // handshake — swallow; MqttPatch sent the ack
+          }
+          if (result.plaintext !== null && result.plaintext !== undefined) {
+            event.body           = result.plaintext;
+            event._e2eeDecrypted = true;
           }
         }
+      }
 
-        // 2. Attempt re-fetch for FB Labyrinth E2EE messages (body === "000000")
-        //    Flag them so admins can see which chats use FB native E2EE.
-        if (event._fbE2eeEncrypted || body === "000000" || body === "&&;)") {
-          event._fbE2eeEncrypted = true;
-          // Attempt HTTP re-fetch if we have an API and messageID
-          if (api && event.messageID) {
-            const MqttPatch = (() => { try { return require("./labyrinth/MqttPatch"); } catch (_) { return null; } })();
-            if (MqttPatch) {
-              MqttPatch.tryFetchEncryptedMessage(api, event).then(plain => {
-                if (plain) event.body = plain;
-              }).catch(() => {});
-            }
+      // 2. FB Labyrinth E2EE DMs — body arrives as "", "000000", or "&&;)"
+      //    because Facebook encrypts all DMs by default.
+      //    Strategy:
+      //      a) Intercept BEFORE the rest of the pipeline.
+      //      b) Attempt HTTP getMessage() re-fetch to recover real body.
+      //      c) If recovered → update event.body and re-dispatch.
+      //      d) If not recoverable → notify the user once, then drop.
+      const isFbE2ee = event._fbE2eeEncrypted
+        || body === "000000"
+        || body === "&&;)"
+        || (!event.isGroup && !body);   // DM with no body = FB E2EE
+
+      if (isFbE2ee) {
+        event._fbE2eeEncrypted = true;
+
+        if (api && event.messageID) {
+          const MqttPatch = (() => { try { return require("./labyrinth/MqttPatch"); } catch (_) { return null; } })();
+          if (MqttPatch) {
+            // ASYNC — intercept the event here, re-dispatch after fetch
+            MqttPatch.tryFetchEncryptedMessage(api, event).then(plain => {
+              if (plain && plain.trim()) {
+                event.body             = plain;
+                event._fbE2eeDecrypted = true;
+                // Re-enter the full dispatch pipeline with the recovered body
+                _dispatchEvent(event);
+              }
+              // If no plaintext recovered — message is native FB E2EE and
+              // we cannot decrypt it. Silently drop; do NOT send noisy errors.
+            }).catch(() => {});
+            return; // Stop synchronous dispatch — async path took over
           }
         }
+        // No API or no messageID — drop silently
+        return;
       }
     }
   } catch (labErr) {
