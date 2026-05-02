@@ -58,8 +58,37 @@ module.exports.config = {
 
 module.exports.languages = { vi: {}, en: {} };
 
+// Timestamp recorded when onLoad fires. The interval skips the first
+// 25 seconds so MQTT has time to connect before we attempt gcname calls.
+let _nmLoadTs = 0;
+const NM_STARTUP_GRACE_MS = 25000;
+
+/** Returns true when MQTT appears ready to handle gcname calls. */
+function _isMqttReady(botApi) {
+  // Grace period: never fire within 25 s of startup
+  if (Date.now() - _nmLoadTs < NM_STARTUP_GRACE_MS) return false;
+
+  // Prefer direct health status from the API (most accurate)
+  if (botApi && typeof botApi.getHealthStatus === "function") {
+    try {
+      const h = botApi.getHealthStatus();
+      return h?.mqtt?.isConnected ?? h?.mqttConnected ?? true;
+    } catch (_) {}
+  }
+
+  // Fall back to NKX health broadcast (populated every 15 min, but better than nothing)
+  const health = global.nkx?.health;
+  if (health) {
+    return health?.mqtt?.isConnected ?? health?.mqttConnected ?? true;
+  }
+
+  // No health info at all — only safe to proceed if enough time has passed
+  return Date.now() - _nmLoadTs >= NM_STARTUP_GRACE_MS;
+}
+
 module.exports.onLoad = function ({ api }) {
   const locks = getLocks();
+  _nmLoadTs = Date.now();
 
   if (global._nmInterval) {
     clearInterval(global._nmInterval);
@@ -68,45 +97,47 @@ module.exports.onLoad = function ({ api }) {
   if (!global._nmNextApply) global._nmNextApply = new Map();
 
   global._nmInterval = setInterval(async () => {
-    const botApi = global._botApi || api;
-    if (!botApi || locks.size === 0) return;
+    try {
+      const botApi = global._botApi || api;
+      if (!botApi || locks.size === 0) return;
 
-    const health = global.nkx?.health;
-    if (health) {
-      const mqttOk = health?.mqtt?.isConnected ?? health?.mqttConnected ?? true;
-      if (!mqttOk) return;
-    }
+      // Always check MQTT readiness before calling gcname
+      if (!_isMqttReady(botApi)) return;
 
-    const now = Date.now();
-    for (const [threadID, lock] of locks.entries()) {
-      const nextApply = global._nmNextApply.get(threadID) || 0;
-      if (now < nextApply) continue;
+      const now = Date.now();
+      for (const [threadID, lock] of locks.entries()) {
+        const nextApply = global._nmNextApply.get(threadID) || 0;
+        if (now < nextApply) continue;
 
-      try {
-        await setTitle(botApi, lock.name, threadID);
-      } catch (err) {
-        const msg = String(err && (err.message || err)).toLowerCase();
-        if (msg.includes("not connected to mqtt") ||
-            msg.includes("mqtt client is not initialized") ||
-            msg.includes("mqtt")) {
-          continue;
+        try {
+          await setTitle(botApi, lock.name, threadID);
+        } catch (err) {
+          const msg = String(err && (err.message || err)).toLowerCase();
+          if (msg.includes("not connected to mqtt") ||
+              msg.includes("mqtt client is not initialized") ||
+              msg.includes("mqtt")) {
+            continue;
+          }
+          if (msg.includes("no message_thread") ||
+              msg.includes("thread may not exist") ||
+              msg.includes("access may be restricted") ||
+              msg.includes("not a participant") ||
+              msg.includes("not found") ||
+              msg.includes("cannot set title")) {
+            clearLock(threadID);
+            global._nmNextApply.delete(threadID);
+            continue;
+          }
         }
-        if (msg.includes("no message_thread") ||
-            msg.includes("thread may not exist") ||
-            msg.includes("access may be restricted") ||
-            msg.includes("not a participant") ||
-            msg.includes("not found") ||
-            msg.includes("cannot set title")) {
-          clearLock(threadID);
-          global._nmNextApply.delete(threadID);
-          continue;
-        }
+
+        const interval = lock.randomTime && lock.randomRange
+          ? _randInRange(lock.randomRange)
+          : (lock.time || 6000);
+        global._nmNextApply.set(threadID, Date.now() + interval);
       }
-
-      const interval = lock.randomTime && lock.randomRange
-        ? _randInRange(lock.randomRange)
-        : (lock.time || 6000);
-      global._nmNextApply.set(threadID, Date.now() + interval);
+    } catch (_) {
+      // Top-level safety net — the async interval must never produce an
+      // unhandled rejection that ZAO's global handler would catch.
     }
   }, 1000);
 };

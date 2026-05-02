@@ -586,6 +586,44 @@ class AntiSuspension {
         };
     }
 
+    /**
+     * Called by nkxfcaModernizer before every sendMessage.
+     * Enforces circuit-breaker, volume limits, and adaptive delay.
+     * Throws if the circuit breaker is tripped so the message is aborted.
+     */
+    async prepareBeforeMessage(threadID, form) {
+        // Hard stop if circuit breaker is tripped
+        if (this.isCircuitBreakerTripped()) {
+            const remainMs = this.getCircuitBreakerRemainingMs();
+            throw new Error(
+                `AntiSuspension circuit breaker tripped — sending paused for ${Math.ceil(remainMs / 60000)} more min.`
+            );
+        }
+
+        // Soft warnings (log only — don't block, nkxPatcher already raised caps)
+        const volumeWarn = this.checkVolumeLimit(threadID);
+        if (volumeWarn) {
+            const { utils } = this._getUtils();
+            utils && utils.warn && utils.warn('AntiSuspension', volumeWarn);
+        }
+
+        // Adaptive inter-message delay
+        await this.addAdaptiveDelay(threadID);
+
+        // Per-thread throttle
+        await this.enforceThreadThrottling(threadID);
+
+        // Count the message
+        this._incrementDailyStats(threadID);
+    }
+
+    /**
+     * Alias for getStatus() — used by nkxfcaModernizer circuit-breaker controls.
+     */
+    getConfig() {
+        return this.getStatus();
+    }
+
     async safeRetry(fn, maxRetries) {
         if (typeof maxRetries !== 'number') maxRetries = 5; // ↑ 3 → 5
         for (let i = 0; i < maxRetries; i++) {
@@ -625,4 +663,11 @@ class AntiSuspension {
     }
 }
 
+// ── Singleton ────────────────────────────────────────────────────────────────
+// nkxfcaModernizer imports { globalAntiSuspension } from this module.
+// We create one shared instance so warmup, circuit-breaker state, and message
+// counters are consistent across every call site.
+const _globalInstance = new AntiSuspension();
+
 module.exports = AntiSuspension;
+module.exports.globalAntiSuspension = _globalInstance;

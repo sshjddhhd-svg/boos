@@ -1,5 +1,5 @@
 {
-  "savedAt": 1777739472252,
+  "savedAt": 1777750310496,
   "dailyStats": {
     "date": "Sat May 02 2026",
     "messageCount": 16,
@@ -35,19 +35,19 @@
     ]
   },
   "hourlyBucket": {
-    "hour": 16,
+    "hour": 19,
     "count": 0
   },
   "circuitBreaker": {
     "tripped": false,
     "trippedAt": null,
-    "cooldownMs": 2700000,
+    "cooldownMs": 5400000,
     "signalCount": 0,
     "lastSignalAt": null
   },
   "warmup": {
     "active": true,
-    "startedAt": 1777738878370
+    "startedAt": 1777750305496
   },
   "loginAttempts": 0,
   "sessionFingerprint": null
