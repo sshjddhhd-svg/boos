@@ -737,6 +737,9 @@ function pollStatus() {
       card.className = 'bot-status live';
       meta.innerHTML = `${d.commands} cmds · up ${fmtSeconds(d.uptime)}`;
       document.getElementById('stat-cmds').textContent = d.commands || '—';
+      if (d.groupCount !== undefined) {
+        document.getElementById('stat-groups').textContent = d.groupCount;
+      }
       // Global motor counts (available without selecting a group)
       const m1 = d.motor1Active;
       const m2 = d.motor2Active;

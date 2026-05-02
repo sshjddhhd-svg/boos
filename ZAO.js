@@ -953,6 +953,7 @@ async function onBot({ models }) {
           const _md2 = global['motorData2'] || {};
           const motor1Active  = Object.values(_md).filter(d => d && d.status).length;
           const motor2Active  = Object.values(_md2).filter(d => d && d.status).length;
+          const groupCount = (global['data']?.allThreadID || []).length;
           return _json(res, {
             connected:    !!_api,
             botID:        global['botUserID'] || '',
@@ -961,7 +962,8 @@ async function onBot({ models }) {
             uptime:       global['_botStartTime'] ? Math.floor((Date.now() - global['_botStartTime']) / 1000) : 0,
             mqttAlive:    global['lastMqttActivity'] ? (Date.now() - global['lastMqttActivity'] < 120000) : false,
             motor1Active,
-            motor2Active
+            motor2Active,
+            groupCount
           });
         }
 
