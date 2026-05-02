@@ -19,6 +19,7 @@ const fs             = require("fs-extra");
 const path           = require("path");
 const parseAppState  = require("./parseAppState");
 const { patchCookieApi } = require("../zaoCookiePatcher");
+const checkpointHandler = require("./checkpointHandler");
 // [FIX Djamel] — atomic writes for tier-state files. A torn write here
 // would lose the active-tier marker AND corrupt the cookie file, forcing
 // the bot back to Tier 1 on every restart.
@@ -137,7 +138,20 @@ async function tryTierLogin(tierInfo, api) {
       const newApi = await loginAsync({ appState: parsed.appState }, opts);
       const uid    = newApi && newApi.getCurrentUserID ? newApi.getCurrentUserID() : null;
       if (uid && uid !== "0") return { newApi, stateFullPath, altFullPath };
-    } catch (_) {}
+    } catch (e) {
+      const errMsg = String(e.message || e || "");
+      if (/checkpoint/i.test(errMsg) || checkpointHandler.detectCheckpointInUrl(errMsg)) {
+        log("warn", `tryTierLogin: checkpoint error on Tier ${tierInfo.tier} main file — will try to resolve.`);
+        checkpointHandler.handleCheckpoint({
+          appState: parsed.appState,
+          tier: tierInfo.tier,
+          api,
+          userAgent: ua,
+          onSwitchTier: null,
+        }).catch(() => {});
+        return null;
+      }
+    }
   }
 
   // ── 2. Try alt file ─────────────────────────────────────────────
@@ -148,7 +162,20 @@ async function tryTierLogin(tierInfo, api) {
         const newApi = await loginAsync({ appState: parsed.appState }, opts);
         const uid    = newApi && newApi.getCurrentUserID ? newApi.getCurrentUserID() : null;
         if (uid && uid !== "0") return { newApi, stateFullPath, altFullPath };
-      } catch (_) {}
+      } catch (e) {
+        const errMsg = String(e.message || e || "");
+        if (/checkpoint/i.test(errMsg) || checkpointHandler.detectCheckpointInUrl(errMsg)) {
+          log("warn", `tryTierLogin: checkpoint error on Tier ${tierInfo.tier} alt file — flagging for cooldown.`);
+          checkpointHandler.handleCheckpoint({
+            appState: parsed.appState,
+            tier: tierInfo.tier,
+            api,
+            userAgent: ua,
+            onSwitchTier: null,
+          }).catch(() => {});
+          return null;
+        }
+      }
     }
   }
 

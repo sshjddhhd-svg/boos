@@ -5,6 +5,7 @@ const { join }  = require("path");
 const { loginAsync } = require("../fcaClient");
 const parseAppState  = require("../login/parseAppState");
 const { patchCookieApi } = require("../zaoCookiePatcher");
+const checkpointHandler = require("../login/checkpointHandler");
 // [FIX Djamel] — atomic writes for cookie state files. Without this a
 // SIGKILL during the initial saveState would leave both the main and
 // alt cookie files truncated, locking the user out on next boot.
@@ -114,6 +115,22 @@ async function tryLoginWithFile(filePath, loginOptions, label) {
     console.log(`[ Login ]: ${label} — AppState login successful ✓  (uid=${uid})`);
     return { api, appState: api.getAppState ? api.getAppState() : appState };
   } catch (e) {
+    const errMsg = String(e.message || e || "");
+    // Detect checkpoint error from FCA (e.g. redirect during login)
+    if (/checkpoint/i.test(errMsg) || checkpointHandler.detectCheckpointInUrl(errMsg)) {
+      console.warn(`[ Login ]: ${label} — checkpoint detected during FCA login. Flagging tier for cooldown.`);
+      // Extract which tier this is from the label ("Tier 1", "Tier 2", etc.)
+      const tierMatch = label.match(/Tier (\d+)/);
+      if (tierMatch) checkpointHandler.clearTierCooldown(Number(tierMatch[1])); // reset then re-set on handleCheckpoint
+      // Fire-and-forget: attempt to resolve the checkpoint; no api yet so skip tier switch here
+      checkpointHandler.handleCheckpoint({
+        appState,
+        tier: tierMatch ? Number(tierMatch[1]) : 1,
+        api: null,
+        userAgent: loginOptions.userAgent || global.config?.FCAOption?.userAgent,
+        onSwitchTier: null, // tier switch is handled by the outer loop falling through
+      }).catch(() => {});
+    }
     console.error(`[ Login ]: ${label} — AppState login rejected: ${e.message}`);
     return null;
   }
@@ -186,6 +203,12 @@ module.exports = async function multiAccountLogin({ FCAOption = {}, email, passw
     const altFullPath   = join(cwd, altFile);
     const credsFullPath = join(cwd, credsFile);
     const label         = `Tier ${tier}`;
+
+    // Skip tiers that recently hit a checkpoint — let them cool down
+    if (checkpointHandler.isTierInCooldown(tier)) {
+      console.log(`[ Login ]: ${label} — skipping (checkpoint cooldown active, account is resting).`);
+      continue;
+    }
 
     console.log(`[ Login ]: ── Trying ${label} (${stateFile}) ──`);
 

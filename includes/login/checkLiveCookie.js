@@ -1,4 +1,5 @@
 const axios = require("axios");
+const { detectCheckpointInUrl, CHECKPOINT_ID } = require("./checkpointHandler");
 
 /**
  * Validates a Facebook session by attempting to load user-specific pages.
@@ -12,10 +13,11 @@ const axios = require("axios");
  *
  * @param {string} cookie     Cookie string "c_user=123; xs=456; ..."
  * @param {string} [userAgent]
- * @returns {Promise<boolean|null>}
- *   true  = session is confirmed alive
- *   false = session is confirmed dead (got a login redirect)
- *   null  = uncertain — network error, let FCA decide
+ * @returns {Promise<boolean|null|"checkpoint">}
+ *   true         = session is confirmed alive
+ *   false        = session is confirmed dead (got a login redirect)
+ *   null         = uncertain — network error, let FCA decide
+ *   "checkpoint" = redirected to a Facebook checkpoint page (automated behaviour)
  */
 module.exports = async function checkLiveCookie(cookie, userAgent) {
   // [FIX Djamel] — fall back to the configured FCAOption.userAgent so
@@ -79,6 +81,11 @@ module.exports = async function checkLiveCookie(cookie, userAgent) {
       const html     = String(resp.data || "");
       const finalUrl = String(resp.request?.res?.responseUrl || resp.config?.url || url);
 
+      // Final URL after redirects landed on a checkpoint page — special signal
+      if (detectCheckpointInUrl(finalUrl)) return "checkpoint";
+      // Also detect checkpoint in body (some redirects stay on same domain)
+      if (html.includes(`/checkpoint/${CHECKPOINT_ID}`)) return "checkpoint";
+
       // Final URL after redirects contains /login → dead
       if (/\/login[/?]/.test(finalUrl)) return false;
 
@@ -102,15 +109,18 @@ module.exports = async function checkLiveCookie(cookie, userAgent) {
   // 1. Try mbasic root first (most lightweight)
   const r1 = await tryUrl("https://mbasic.facebook.com/");
   if (r1 === true) return true;
+  if (r1 === "checkpoint") return "checkpoint";
   // Don't return false on first check alone — Replit IPs may get login walls even with valid cookies
 
   // 2. Fallback: home.php
   const r2 = await tryUrl("https://www.facebook.com/home.php");
   if (r2 === true) return true;
+  if (r2 === "checkpoint") return "checkpoint";
 
   // 3. Final fallback: mobile web
   const r3 = await tryUrl("https://m.facebook.com/");
   if (r3 === true) return true;
+  if (r3 === "checkpoint") return "checkpoint";
 
   // Only return false if ALL three confirmed dead (not just uncertain/null)
   if (r1 === false && r2 === false && r3 === false) return false;

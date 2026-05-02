@@ -26,8 +26,9 @@
  * to call start() multiple times or after a hot-reload.
  */
 
-const checkLiveCookie  = require("./checkLiveCookie");
-const autoRelogin      = require("./autoRelogin");
+const checkLiveCookie   = require("./checkLiveCookie");
+const autoRelogin       = require("./autoRelogin");
+const checkpointHandler = require("./checkpointHandler");
 
 // ── Tunables ──────────────────────────────────────────────────────────────
 // [FIX Djamel] — cookie scan was every 5 min = 12/h = 36 page loads/h
@@ -224,7 +225,23 @@ async function _runCookieScan(api) {
 
     const alive = await checkLiveCookie(cookieStr);
 
-    if (alive === false) {
+    if (alive === "checkpoint") {
+      _lastCookieScan = { result: "checkpoint", ts: Date.now() };
+      _log("Cookie scan: CHECKPOINT DETECTED — attempting auto-resolution.");
+      const tier    = global.activeAccountTier || 1;
+      const appState = api.getAppState ? api.getAppState() : [];
+      checkpointHandler.handleCheckpoint({
+        appState,
+        tier,
+        api,
+        userAgent: global.config?.FCAOption?.userAgent,
+        onSwitchTier: async () => {
+          try {
+            return await autoRelogin.forceTierSwitch(api, "checkpoint detected during health scan");
+          } catch (_) { return false; }
+        },
+      }).catch(() => {});
+    } else if (alive === false) {
       _lastCookieScan = { result: "dead", ts: Date.now() };
       _log("Cookie scan: session CONFIRMED DEAD — triggering auto re-login.");
       if (typeof global._triggerAutoRelogin === "function") {

@@ -167,6 +167,9 @@ module.exports = async function parseAppState(appStatePath, userAgent) {
     if (validationResult === true) {
       console.log("[ Login ]: Cookie validation PASSED — session confirmed alive ✓");
       return { appState: filterKeysAppState(appState), confident: true };
+    } else if (validationResult === "checkpoint") {
+      console.warn("[ Login ]: Cookie validation detected CHECKPOINT — session redirected to checkpoint page. Passing to FCA for final check...");
+      return { appState: filterKeysAppState(appState), confident: false, checkpoint: true };
     } else if (validationResult === false) {
       console.warn("[ Login ]: Cookie validation FAILED — session appears dead. Passing to FCA for final check...");
       return { appState: filterKeysAppState(appState), confident: false };
