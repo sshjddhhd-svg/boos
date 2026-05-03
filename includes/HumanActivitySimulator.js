@@ -105,13 +105,16 @@ let _midnightRebuildTimer = null;
 let _actionCooldowns = new Map(); // action type -> timestamp
 let _burstPending   = false;
 let _offlineSince   = 0;
-let _timer          = null;   // handle for _scheduleNext / triggerBurst timeout
-let _actionLog      = [];     // ring buffer of recent action records (max 30)
-let _lastRealMsgTs  = 0;      // timestamp of last real incoming message
-let _cycleCount     = 0;      // total cycles run since start
-let _actionsTotal   = 0;      // total individual actions executed
-let _lastCycleTs    = null;   // ISO timestamp of last cycle
-let _lastActionTypes = new Set(); // last ≤5 action types for variety enforcement
+let _timer               = null;   // handle for _scheduleNext / triggerBurst timeout
+let _actionLog           = [];     // ring buffer of recent action records (max 30)
+let _lastRealMsgTs       = 0;      // timestamp of last real incoming message
+let _cycleCount          = 0;      // total cycles run since start
+let _actionsTotal        = 0;      // total individual actions executed
+let _lastCycleTs         = null;   // ISO timestamp of last cycle
+let _lastActionTypes     = new Set(); // last ≤5 action types for variety enforcement
+let _consecutiveErrors   = 0;      // consecutive action errors (any type)
+let _errorBackoffUntil   = 0;      // timestamp — skip cycles until this passes
+let _lastBurstTs         = 0;      // timestamp of most recent burst trigger
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function _log(msg, verbose) {
@@ -795,7 +798,9 @@ function _pickActions(n, isBurst, onlineNow) {
 
   const totalWeight = weighted.reduce((s, a) => s + a.weight, 0);
   const picked      = [];
-  const usedTypes   = new Set(_lastActionTypes);  // avoid last-5 types
+  // Relax variety enforcement when the eligible pool is small to avoid empty picks
+  const relaxVariety = eligible.length < 8;
+  const usedTypes    = relaxVariety ? new Set() : new Set(_lastActionTypes);
 
   for (let attempt = 0; attempt < n * 16 && picked.length < n; attempt++) {
     let r = Math.random() * totalWeight;
@@ -821,6 +826,13 @@ async function _runCycle(isBurst) {
   if (!_cfg.enable) return;
   if (global.isRelogining) {
     _log("Skipping cycle — relogin in progress.");
+    return;
+  }
+
+  // Error backoff: if too many consecutive failures occurred, pause all cycles
+  if (!isBurst && _errorBackoffUntil > Date.now()) {
+    const remMin = Math.round((_errorBackoffUntil - Date.now()) / 60000);
+    _log(`Error backoff active — ${remMin} min remaining. Skipping cycle.`);
     return;
   }
 
@@ -858,16 +870,20 @@ async function _runCycle(isBurst) {
   const modeTag = isBurst ? "BURST" : (onlineNow ? "online" : "offline-sync");
   _log(`Cycle ${_cycleCount} [${modeTag}${_isWeekend() ? "/weekend" : ""}] — ${selected.length} action(s): [${selected.map(a => a.type).join(", ")}]`);
 
-  const pauseMin = isBurst ? _cfg.burstInterActionMin : _cfg.interActionMinSec;
-  const pauseMax = isBurst ? _cfg.burstInterActionMax : _cfg.interActionMaxSec;
+  // Scale inter-action pause by time of day — slower at night/late to look natural
+  const tod        = _timeOfDay();
+  const pauseScale = (tod === "late" || tod === "night") ? 2.0 : (tod === "morning" ? 1.3 : 1.0);
+  const pauseMin   = (isBurst ? _cfg.burstInterActionMin : _cfg.interActionMinSec) * pauseScale;
+  const pauseMax   = (isBurst ? _cfg.burstInterActionMax : _cfg.interActionMaxSec) * pauseScale;
 
   for (let i = 0; i < selected.length; i++) {
     const action = selected[i];
     try {
       const result = await action.fn(api);
       if (result !== false) {
+        _consecutiveErrors = 0; // reset streak on any success
         _actionsTotal++;
-        // Track last 5 action types to enforce variety (was 3)
+        // Track last 5 action types to enforce variety
         _lastActionTypes.add(action.type);
         if (_lastActionTypes.size > 5) {
           const iter = _lastActionTypes.values();
@@ -880,8 +896,15 @@ async function _runCycle(isBurst) {
         _recordAction(action.type, typeof result === "string" ? result : "", true);
       }
     } catch (err) {
+      _consecutiveErrors++;
       _recordAction(action.type, String(err.message || err), false);
       _log(`Action ${action.type} errored: ${err.message || err}`, true);
+      // Enter backoff if 3+ consecutive errors — FB may be blocking requests
+      if (_consecutiveErrors >= 3 && _errorBackoffUntil <= Date.now()) {
+        const backoffMs = _min(_rnd(30, 60));
+        _errorBackoffUntil = Date.now() + backoffMs;
+        _log(`${_consecutiveErrors} consecutive action errors — entering backoff for ${Math.round(backoffMs / 60000)} min.`);
+      }
     }
 
     if (i < selected.length - 1) {
@@ -950,6 +973,15 @@ function start() {
 
 /** Called by OnlinePresenceEngine when a new online session begins */
 function triggerBurst() {
+  // Guard: prevent bursting more than once per 10 minutes to avoid traffic spikes
+  const BURST_COOLDOWN_MIN = 10;
+  if (_lastBurstTs > 0 && Date.now() - _lastBurstTs < _min(BURST_COOLDOWN_MIN)) {
+    const agoMin = Math.round((Date.now() - _lastBurstTs) / 60000);
+    _log(`Burst guard — last burst was ${agoMin} min ago (cooldown ${BURST_COOLDOWN_MIN} min). Skipping.`, true);
+    return;
+  }
+  _lastBurstTs = Date.now();
+
   _burstPending = true;
   _log("Burst mode triggered by OnlinePresenceEngine — firing on next tick.");
 

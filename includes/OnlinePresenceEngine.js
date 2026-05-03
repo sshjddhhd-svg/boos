@@ -91,10 +91,14 @@ function _sec(s)         { return s * 1000; }
 
 function _loadSettings() {
   try {
-    const raw = require("fs").readFileSync("ZAO-SETTINGS.json", "utf8");
-    const cfg = JSON.parse(raw);
-    if (cfg && cfg.onlinePresence) _cfg = Object.assign({}, DEFAULTS, cfg.onlinePresence);
+    const raw = require('fs').readFileSync('ZAO-SETTINGS.json', 'utf-8');
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.onlinePresence) {
+      _cfg = Object.assign({}, DEFAULTS, parsed.onlinePresence);
+      return parsed.onlinePresence;
+    }
   } catch (_) {}
+  return {};
 }
 
 function _api() {
@@ -113,15 +117,6 @@ function _isWeekend() {
 }
 
 // ── Session schedule generation ───────────────────────────────────────────────
-
-function _loadSettings() {
-  try {
-    const raw = require('fs').readFileSync('ZAO-SETTINGS.json', 'utf-8');
-    const cfg = JSON.parse(raw);
-    if (cfg && cfg.onlinePresence) return cfg.onlinePresence;
-  } catch (_) {}
-  return {};
-}
 
 function _buildDaySchedule() {
   _loadSettings();
@@ -168,16 +163,7 @@ function _buildDaySchedule() {
     if (picked.length >= targetCount) break;
     if (w.label === "evening") continue;
     if (!_cfg.nightSessions && w.label === "night-check" && _rndF(0, 1) > 0.4) continue;
-    // Apply micro-online/idle-online modifiers to regular sessions
-    const session = {
-      label: w.label,
-      startMs: 0,
-      durationMs: 0,
-      isLong: false,
-      isMicro: false,
-      isIdle: false
-    };
-    picked.push(session);
+    picked.push(w);
   }
 
   const longChance = weekend
@@ -319,6 +305,31 @@ function _calcCoolingMs(durationMs) {
   return Math.round(actual * 60 * 1000);
 }
 
+// ── Going offline ─────────────────────────────────────────────────────────────
+
+function _goOffline(sessionDurationMs) {
+  if (!_online) return;
+  _online           = false;
+  global._botOnline = false;
+
+  if (_currentTimer) { clearTimeout(_currentTimer); _currentTimer = null; }
+
+  const durationMin = Math.round((sessionDurationMs || 0) / 60000);
+  _log(`Going OFFLINE — session ended (${durationMin} min).`);
+  _recordStatus("offline", "session_end");
+
+  const coolingMs  = _calcCoolingMs(sessionDurationMs || 0);
+  _coolingUntil    = Date.now() + coolingMs;
+  _log(`Post-session cooling: ${Math.round(coolingMs / 60000)} min before next session.`);
+
+  try {
+    const sim = require("./HumanActivitySimulator");
+    if (typeof sim.onPresenceOffline === "function") sim.onPresenceOffline();
+  } catch (_) {}
+
+  _scheduleNextSession();
+}
+
 // ── Going online ──────────────────────────────────────────────────────────────
 
 async function _goOnline(session) {
@@ -416,20 +427,23 @@ function _scheduleNextSession() {
   _todaySessions = _todaySessions.filter(s => s.startMs > now);
 
   if (_todaySessions.length === 0) {
-    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const msUntilMidnight = midnight - now;
-    const maintenanceMode = cfg.maintenanceMode || false;
+    const d = new Date();
+    const tomorrowMidnight = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime();
+    const msUntilMidnight  = Math.max(60 * 1000, tomorrowMidnight - Date.now());
+    const maintenanceMode  = cfg.maintenanceMode || false;
     if (maintenanceMode) {
       _log(`Maintenance mode active — suppressing new sessions until reset.`);
-      setTimeout(() => _scheduleNextSession(), 24 * 60 * 1000);
+      const t = setTimeout(() => _scheduleNextSession(), 24 * 60 * 1000);
+      if (typeof t.unref === "function") t.unref();
       return;
     }
 
     _log(`All sessions done for today. Next schedule in ${Math.round(msUntilMidnight / 60000)} min.`);
-    setTimeout(() => {
+    const t = setTimeout(() => {
       _buildDaySchedule();
       _scheduleNextSession();
     }, msUntilMidnight);
+    if (typeof t.unref === "function") t.unref();
     return;
   }
 
