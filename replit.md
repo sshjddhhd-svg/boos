@@ -56,7 +56,15 @@ The web panel, served by `Main.js` on port 5000, offers a responsive SPA interfa
 ### Security Features
 - **Auto-Lock Guard**: `autoLockGuard.js` automatically restricts non-admin command usage if a rate threshold is exceeded.
 - **CrashFingerprinter**: Tracks, deduplicates, and persists bot crash signatures, displayed in the panel's "Crashes" tab.
-- **E2EE Labyrinth**: Implements full Signal Protocol E2EE for secure messaging.
+- **E2EE Labyrinth v3**: Merged Signal Protocol + Liberty Protocol E2EE engine. Supports:
+  - **Signal mode**: X3DH (Extended Triple Diffie-Hellman) + Double Ratchet — X25519/Ed25519 curves, AES-256-GCM. Primary mode.
+  - **PIN mode**: Shared PIN → PBKDF2 (210k iters) → AES-256-GCM. Works in groups, no prior key exchange needed.
+  - **Passive mode**: Global PIN decrypts incoming messages even without an established session (Liberty Protocol compat).
+  - **Auto-encrypt**: Per-thread flag that auto-encrypts all outgoing `sendMessage` calls.
+  - **Safety numbers**: Session fingerprint (HMAC-SHA256 of both identity keys) for out-of-band verification.
+  - **Dual-prefix detection**: Handles both `🔐ZAO|` (Signal) and `🔒E2EE:` (Liberty/WHITE-V3) wire formats.
+  - **FB E2EE handling**: `MqttPatch.js` intercepts `000000`/`&&;)` sentinels and retries `getMessage` with 3× exponential backoff.
+  - **Commands**: `.e2ee status|bundle|handshake|send|pinmsg|pin set/clear|autoencrypt|verify|selftest|drop|list|import`
 
 ## External Dependencies
 

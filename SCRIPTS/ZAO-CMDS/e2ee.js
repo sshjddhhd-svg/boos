@@ -1,29 +1,32 @@
 module.exports.config = {
-  name: "e2ee",
-  version: "2.2.0",
-  hasPermssion: 0,
-  credits: "SAIM / ZAO Labyrinth",
-  description: "Signal Protocol E2EE — X3DH handshake + Double Ratchet encrypted messaging",
+  name:            "e2ee",
+  version:         "3.0.0",
+  hasPermssion:    0,
+  credits:         "SAIM / ZAO Labyrinth v3 (merged Signal + Liberty Protocol)",
+  description:     "Unified E2EE — Signal Protocol (X3DH + Double Ratchet) + PIN passive mode",
   commandCategory: "Security",
-  usages: "bundle | handshake <msg> | send <msg> | selftest | status | drop | list",
-  cooldowns: 3
+  usages:          "status | bundle | handshake <msg> | send <msg> | pinmsg <msg> | pin <set|clear> [pin] | autoencrypt <on|off> | verify | selftest | drop | list | import <bundle>",
+  cooldowns:       3
 };
 
-const MSG_PREFIX = "🔐ZAO|";
+const SIGNAL_PFX  = "🔐ZAO|";
+const LIBERTY_PFX = "🔒E2EE:";
 
 function _parseWire(raw) {
   try {
-    const b64 = raw.startsWith(MSG_PREFIX) ? raw.slice(MSG_PREFIX.length) : raw;
-    return JSON.parse(Buffer.from(b64, "base64").toString("utf8"));
+    const stripped = raw.startsWith(SIGNAL_PFX)
+      ? raw.slice(SIGNAL_PFX.length)
+      : raw.startsWith(LIBERTY_PFX)
+        ? raw.slice(LIBERTY_PFX.length)
+        : raw;
+    return JSON.parse(Buffer.from(stripped, "base64").toString("utf8"));
   } catch (_) { return null; }
 }
 
-// ── Admin check helper ───────────────────────────────────────────────────────
-// FIX: check both camelCase and UPPERCASE variants used across ZAO config
 function _isAdmin(senderID) {
   try {
-    const cfg = global.config || {};
-    const admins = [
+    const cfg     = global.config || {};
+    const admins  = [
       ...(cfg.adminBot      || []),
       ...(cfg.ADMINBOT      || []),
       ...(cfg.admin         || []),
@@ -31,73 +34,106 @@ function _isAdmin(senderID) {
       ...(cfg.superAdminBot || [])
     ].map(String);
     return admins.includes(String(senderID));
-  } catch (_) {
-    return false;
-  }
+  } catch (_) { return false; }
 }
+
+function _getLab() {
+  try { return global._labyrinth || null; } catch (_) { return null; }
+}
+
+// ── HELP TEXT ─────────────────────────────────────────────────────────────────
+const HELP = [
+  "🔐 ZAO E2EE v3 — Commands",
+  "",
+  "  .e2ee status              — show engine + session status",
+  "  .e2ee bundle              — publish bot's Signal prekey bundle",
+  "  .e2ee handshake <msg>     — complete X3DH handshake (both roles)",
+  "  .e2ee send <message>      — send Signal-encrypted message",
+  "  .e2ee pinmsg <message>    — send PIN-encrypted message",
+  "  .e2ee pin set <pin>       — start PIN session for this thread",
+  "  .e2ee pin clear           — remove PIN session for this thread",
+  "  .e2ee autoencrypt on/off  — auto-encrypt all outgoing (this thread)",
+  "  .e2ee verify              — show safety number for this session",
+  "  .e2ee selftest            — full round-trip encryption test",
+  "  .e2ee drop                — destroy all sessions for this thread",
+  "  .e2ee list                — list all sessions (admin only)",
+  "  .e2ee import <bundle>     — import Liberty-format bundle and respond"
+].join("\n");
+
+// ─────────────────────────────────────────────────────────────────────────────
 
 module.exports.run = async function ({ api, event, args }) {
   const { threadID, messageID, senderID } = event;
-
-  const lab = (() => { try { return global._labyrinth || null; } catch (_) { return null; } })();
-
+  const lab    = _getLab();
   const action = (args[0] || "status").toLowerCase().trim();
 
-  // ── status ────────────────────────────────────────────────────────────────
+  // ── status ─────────────────────────────────────────────────────────────────
   if (action === "status") {
-    const lines = ["🔐 Labyrinth E2EE — Signal Protocol", ""];
+    const lines = ["🔐 ZAO E2EE v3 — Status", ""];
     if (!lab) {
-      lines.push("⚠️  Labyrinth E2EE is disabled.");
-      lines.push("Set labyrinth.enabled = true in ZAO-SETTINGS.json.");
+      lines.push("⚠️  Labyrinth not active. Set labyrinth.enabled=true and restart.");
     } else {
-      const hasSession = lab.hasSession(threadID);
-      const cfg = (global.config && global.config.labyrinth) || {};
-      const st  = lab.getStatus ? lab.getStatus() : {};
-      lines.push(`• Engine:     ✅ Active`);
-      lines.push(`• Protocol:   ${st.protocol || "Signal Protocol (X3DH + Double Ratchet)"}`);
-      lines.push(`• Cipher:     ${st.cipher    || "AES-256-GCM"}`);
-      lines.push(`• Session:    ${hasSession ? "🔒 Established" : "🔓 None"}`);
-      lines.push(`• PIN:        ${cfg.pin ? "🔑 Set" : "⚠️ Not set (keys unencrypted)"}`);
-      lines.push(`• OPKs left:  ${st.opksAvailable ?? (lab.keyStore ? lab.keyStore.OPKs.length : "?")}`);
-      lines.push(`• Handshakes: ${st.handshakes ?? "?"}`);
-      lines.push(`• Msgs sent:  ${st.msgSent ?? "?"}`);
-      lines.push(`• Msgs recv:  ${st.msgRecv ?? "?"}`);
+      const st      = lab.getStatus ? lab.getStatus() : {};
+      const info    = lab.getSessionInfo ? lab.getSessionInfo(threadID) : null;
+      const hasSignal = lab.hasSession(threadID);
+      const hasPin    = lab.hasPinSession(threadID);
+      const anyPin    = !!st.hasGlobalPin;
+
+      lines.push(`  Engine:          ✅ Active`);
+      lines.push(`  Protocol:        Signal X3DH + Double Ratchet`);
+      lines.push(`  Cipher:          AES-256-GCM | Curve: X25519/Ed25519`);
+      lines.push(`  PIN passive:     ${anyPin ? "🔑 Enabled" : "⚫ Off"}`);
+      lines.push(`  Keystore PIN:    ${st.hasPin ? "🔑 Set (keys encrypted)" : "⚠️ Not set (keys unencrypted)"}`);
       lines.push("");
-      lines.push("Commands:");
-      lines.push("  .e2ee bundle          — get bot's prekey bundle");
-      lines.push("  .e2ee handshake <msg> — complete handshake (both directions)");
-      lines.push("  .e2ee send <message>  — send encrypted message");
-      lines.push("  .e2ee selftest        — full round-trip test");
-      lines.push("  .e2ee drop            — destroy this thread's session");
-      lines.push("  .e2ee list            — list sessions (admin)");
+      lines.push(`  This thread:`);
+      lines.push(`    Signal session: ${hasSignal ? "🔒 Active" : "🔓 None"}`);
+      lines.push(`    PIN session:    ${hasPin ? "🔑 Active" : "⚫ None"}`);
+      lines.push(`    Auto-encrypt:   ${lab.isAutoEncrypt(threadID) ? "✅ ON" : "⚫ OFF"}`);
+      if (info) {
+        lines.push(`    Msgs sent:      ${info.msgSent || 0}`);
+        lines.push(`    Msgs received:  ${info.msgRecv || 0}`);
+        if (info.hasSafetyNum) {
+          lines.push("    Safety number:  ✅ (use .e2ee verify)");
+        }
+      }
+      lines.push("");
+      lines.push(`  Global:`);
+      lines.push(`    Total sessions: ${st.sessions || 0}`);
+      lines.push(`    Signal:         ${st.signalSessions || 0}`);
+      lines.push(`    PIN:            ${st.pinSessions || 0}`);
+      lines.push(`    OPKs left:      ${st.opksAvailable ?? "?"}`);
+      lines.push(`    Handshakes:     ${st.handshakes ?? "?"}`);
+      lines.push(`    Msgs sent:      ${st.msgSent ?? "?"}`);
+      lines.push(`    Msgs received:  ${st.msgRecv ?? "?"}`);
+      lines.push("");
+      lines.push(HELP);
     }
     return api.sendMessage(lines.join("\n"), threadID, messageID);
   }
 
+  // ── help ───────────────────────────────────────────────────────────────────
+  if (action === "help") {
+    return api.sendMessage(HELP, threadID, messageID);
+  }
+
+  // require lab for everything below
   if (!lab) {
     return api.sendMessage(
-      "⚠️ Labyrinth E2EE is not active.\nSet labyrinth.enabled = true in ZAO-SETTINGS.json and restart.",
+      "⚠️ Labyrinth E2EE is not active.\nSet labyrinth.enabled=true in ZAO-SETTINGS.json and restart.",
       threadID, messageID
     );
   }
 
-  function sendBundlePrompt() {
-    return api.sendMessage(
-      "🔑 Send a bundle or handshake payload.\n" +
-      "Use `.e2ee bundle` first, then share the output with the peer.",
-      threadID, messageID
-    );
-  }
-
-  // ── bundle — publish bot's prekey bundle ──────────────────────────────────
+  // ── bundle — publish Signal prekey bundle ─────────────────────────────────
   if (action === "bundle") {
     try {
       const bundleMsg = lab.buildBundleMessage();
       return api.sendMessage(
         "🔑 ZAO Prekey Bundle (Signal X3DH)\n\n" +
-        "Two ways to use this:\n" +
-        "1. Send it to a peer → they do .e2ee handshake <this>\n" +
-        "2. Get the peer's bundle → you do .e2ee handshake <peer bundle>\n\n" +
+        "Share this with the peer. They do:\n" +
+        "  .e2ee handshake <this bundle>\n\n" +
+        "Or paste their bundle here:\n" +
+        "  .e2ee handshake <their bundle>\n\n" +
         bundleMsg,
         threadID, messageID
       );
@@ -106,161 +142,89 @@ module.exports.run = async function ({ api, event, args }) {
     }
   }
 
-  // ── handshake — handles BOTH directions ───────────────────────────────────
-  //   • prekey_bundle  → bot acts as Alice (initiator): performs senderX3DH,
-  //                      establishes sender session, sends handshake_init to thread
-  //   • handshake_init → bot acts as Bob  (receiver):  performs receiverX3DH,
-  //                      establishes receiver session, confirms
+  // ── handshake — handles both roles ───────────────────────────────────────
   if (action === "handshake") {
     const raw = args.slice(1).join("").trim();
-    if (!raw) return sendBundlePrompt();
-
-    const wireRaw = raw.startsWith(MSG_PREFIX) ? raw : (MSG_PREFIX + raw);
-    const payload = _parseWire(wireRaw);
-
-    if (!payload || !payload.type) {
+    if (!raw) {
       return api.sendMessage(
-        "❌ Could not parse message. Make sure you paste the full 🔐ZAO|... string.",
+        "Usage: .e2ee handshake <bundle or handshake_init>\n\nGet the bot's bundle first: .e2ee bundle",
         threadID, messageID
       );
     }
 
-    // ── Case 1: received a prekey_bundle — bot acts as Alice (sender) ───
+    const wireRaw = (raw.startsWith(SIGNAL_PFX) || raw.startsWith(LIBERTY_PFX))
+      ? raw
+      : SIGNAL_PFX + raw;
+    const payload = _parseWire(wireRaw);
+
+    if (!payload || !payload.type) {
+      return api.sendMessage(
+        "❌ Could not parse payload. Paste the full 🔐ZAO|... string.",
+        threadID, messageID
+      );
+    }
+
+    // ── Case 1: prekey_bundle → bot is Alice (sender) ─────────────────────
     if (payload.type === "prekey_bundle") {
       try {
         const bundle = payload.bundle;
-        if (!bundle || !bundle.ikPub || !bundle.spkPub) {
-          throw new Error("Malformed bundle — missing required fields");
-        }
+        if (!bundle || !bundle.ikPub || !bundle.spkPub) throw new Error("Malformed bundle");
         const initWire = lab.initHandshake(threadID, bundle);
-        await api.sendMessage(
-          "🔐 E2EE Initiated (X3DH sender role)\n\n" +
-          "Session established on bot side ✓\n" +
-          "Share the message below with the peer — they must process it to complete the handshake:\n\n" +
-          initWire,
-          threadID, messageID
-        );
-        return;
-      } catch (e) {
         return api.sendMessage(
-          "❌ Handshake (sender) error: " + (e.message || e),
+          "🔐 X3DH Handshake Initiated (sender role)\n\n" +
+          "Session established ✓ — share this with the peer:\n\n" + initWire,
           threadID, messageID
         );
+      } catch (e) {
+        return api.sendMessage("❌ Handshake sender error: " + (e.message || e), threadID, messageID);
       }
     }
 
-    // ── Case 2: received a handshake_init — bot acts as Bob (receiver) ──
+    // ── Case 2: handshake_init → bot is Bob (receiver) ───────────────────
     if (payload.type === "handshake_init") {
       try {
         const result = lab.decrypt(threadID, wireRaw);
         if (!result) {
           return api.sendMessage(
-            "❌ Could not complete handshake. The handshake_init may be invalid or use a consumed OPK.\n" +
-            "Try generating a fresh bundle with .e2ee bundle and share it with the peer.",
+            "❌ Handshake failed — OPK may be consumed.\n" +
+            "Generate a fresh bundle: .e2ee bundle",
             threadID, messageID
           );
         }
+        const sn    = lab.getSafetyNumber(threadID);
         const lines = [
-          "✅ E2EE Session Established! (receiver role)",
+          "✅ E2EE Session Established (receiver role)",
           "",
-          "🔒 This thread is now protected by Signal Protocol.",
+          "🔒 Signal Protocol active:",
           "  • Key Exchange:    X3DH (Extended Triple Diffie-Hellman)",
-          "  • Cipher:          AES-256-GCM",
-          "  • Forward secrecy: Double Ratchet ✓",
-        ];
-        if (result.plaintext) lines.push("", "📩 First message: " + result.plaintext);
+          "  • Encryption:      AES-256-GCM",
+          "  • Forward Secrecy: Double Ratchet ✓",
+          "  • Curve:           X25519 / Ed25519",
+          result.plaintext ? "\n📩 First message: " + result.plaintext : null,
+          sn ? "\n🔑 Safety Number:\n" + sn : null,
+          "",
+          "Use .e2ee send <msg> or .e2ee autoencrypt on"
+        ].filter(l => l !== null);
         return api.sendMessage(lines.join("\n"), threadID, messageID);
       } catch (e) {
-        return api.sendMessage(
-          "❌ Handshake (receiver) error: " + (e.message || e),
-          threadID, messageID
-        );
+        return api.sendMessage("❌ Handshake receiver error: " + (e.message || e), threadID, messageID);
       }
     }
 
-    return sendBundlePrompt();
+    return api.sendMessage(
+      "❌ Unknown payload type: " + payload.type + "\nExpected prekey_bundle or handshake_init.",
+      threadID, messageID
+    );
   }
 
-  // ── selftest — complete round-trip test in this thread ────────────────────
-  if (action === "selftest") {
-    try {
-      const DR   = require("../../includes/labyrinth/DoubleRatchet");
-      const X3DH = require("../../includes/labyrinth/X3DH");
-
-      // Step 1: build bot's bundle (Bob)
-      const bobBundleMsg = lab.buildBundleMessage();
-      const bobPayload   = _parseWire(bobBundleMsg);
-      const bobBundle    = bobPayload.bundle;
-
-      // Step 2: simulate Alice — ephemeral IK + senderX3DH
-      const aliceIK  = X3DH.generateKeyPair();
-      const senderR  = X3DH.senderX3DH(aliceIK, bobBundle);
-      const aliceSt  = DR.initSender(senderR.SK, Buffer.from(bobBundle.spkPub, "base64"));
-
-      // Step 3: Alice encrypts a test message
-      const testMsg  = "🔐 ZAO E2EE self-test message";
-      const aliceEnc = DR.encrypt(aliceSt, testMsg);
-
-      // Step 4: build handshake_init with bundled first message
-      const initPayload = {
-        v: 1, type: "handshake_init",
-        ikAPub:   Buffer.from(aliceIK.pub).toString("base64"),
-        ekAPub:   senderR.EKpub,
-        opkId:    senderR.opkId,
-        firstMsg: aliceEnc
-      };
-      const initWire = MSG_PREFIX + Buffer.from(JSON.stringify(initPayload)).toString("base64");
-
-      // Step 5: bot (Bob) receives handshake_init — use isolated scratch threadID
-      const _testTID = "_selftest_" + threadID;
-      lab.dropSession(_testTID);
-      const result = lab.decrypt(_testTID, initWire);
-      if (!result) throw new Error("Bot failed to process handshake_init");
-
-      // Step 6: verify first message decrypted correctly
-      const firstMsgOk = result.plaintext === testMsg;
-
-      // Step 7: bot (Bob) sends a reply → Alice decrypts
-      if (!lab.hasSession(_testTID)) throw new Error("Session not established after handshake");
-      const bobEnc   = lab.encrypt(_testTID, "✅ Reply from Bob (bot)");
-      const bobPayl  = _parseWire(bobEnc);
-      const aliceReply = DR.decrypt(aliceSt, bobPayl);
-      const replyOk  = aliceReply === "✅ Reply from Bob (bot)";
-
-      // Cleanup — only the scratch session; real session preserved
-      lab.dropSession(_testTID);
-
-      const lines = [
-        "🔐 Labyrinth E2EE — Self-Test Results",
-        "",
-        `X3DH key agreement:    ${firstMsgOk  ? "✅ PASS" : "❌ FAIL"}`,
-        `First message decrypt: ${firstMsgOk  ? "✅ PASS" : "❌ FAIL"}`,
-        `Double Ratchet reply:  ${replyOk     ? "✅ PASS" : "❌ FAIL"}`,
-        "",
-        firstMsgOk && replyOk
-          ? "All tests passed — Labyrinth E2EE is working correctly."
-          : "⚠️ Some tests failed — check bot logs for details."
-      ];
-      return api.sendMessage(lines.join("\n"), threadID, messageID);
-    } catch (e) {
-      return api.sendMessage(
-        "❌ Self-test error: " + (e.message || e) + "\n\nCheck bot logs for stack trace.",
-        threadID, messageID
-      );
-    }
-  }
-
-  // ── send — encrypt and send a message ────────────────────────────────────
+  // ── send — Signal-encrypted message ──────────────────────────────────────
   if (action === "send") {
     const plaintext = args.slice(1).join(" ").trim();
-    if (!plaintext) {
-      return api.sendMessage("⚠️ Usage: .e2ee send <your message>", threadID, messageID);
-    }
+    if (!plaintext) return api.sendMessage("Usage: .e2ee send <message>", threadID, messageID);
     if (!lab.hasSession(threadID)) {
       return api.sendMessage(
-        "🔓 No E2EE session for this thread.\n" +
-        "• To initiate: get peer's bundle → .e2ee handshake <bundle>\n" +
-        "• To accept:   share .e2ee bundle with peer → peer sends handshake_init → .e2ee handshake <init>",
+        "🔓 No Signal session for this thread.\n" +
+        "Start one: .e2ee bundle (share with peer) or .e2ee handshake <their bundle>",
         threadID, messageID
       );
     }
@@ -273,35 +237,191 @@ module.exports.run = async function ({ api, event, args }) {
     }
   }
 
-  // ── drop — destroy session for this thread ────────────────────────────────
-  if (action === "drop") {
-    if (!lab.hasSession(threadID)) {
-      return api.sendMessage("⚠️ No active session for this thread.", threadID, messageID);
-    }
-    lab.dropSession(threadID);
-    return api.sendMessage("🔓 E2EE session destroyed for this thread.", threadID, messageID);
-  }
-
-  // ── list — show all sessions (admin only) ─────────────────────────────────
-  if (action === "list") {
-    // FIX: check all admin config variants (was only checking ADMINBOT uppercase)
-    if (!_isAdmin(senderID)) {
-      return api.sendMessage("⛔ Admin only.", threadID, messageID);
+  // ── pinmsg — PIN-encrypted message ───────────────────────────────────────
+  if (action === "pinmsg") {
+    const plaintext = args.slice(1).join(" ").trim();
+    if (!plaintext) return api.sendMessage("Usage: .e2ee pinmsg <message>", threadID, messageID);
+    if (!lab.hasPinSession(threadID) && !lab.getGlobalPin()) {
+      return api.sendMessage(
+        "🔓 No PIN session.\nSet one first: .e2ee pin set <your-pin>",
+        threadID, messageID
+      );
     }
     try {
-      const sessions = typeof lab.listSessions === "function"
-        ? lab.listSessions()
-        : Object.keys((lab.sessionStore && lab.sessionStore._sessions) || {});
+      const encrypted = lab.pinEncrypt(threadID, plaintext);
+      if (!encrypted) throw new Error("PIN encrypt returned null");
+      return api.sendMessage(encrypted, threadID, messageID);
+    } catch (e) {
+      return api.sendMessage("❌ PIN encrypt error: " + (e.message || e), threadID, messageID);
+    }
+  }
+
+  // ── pin set/clear ─────────────────────────────────────────────────────────
+  if (action === "pin") {
+    const sub = (args[1] || "").toLowerCase().trim();
+    if (sub === "set") {
+      const pin = args.slice(2).join(" ").trim();
+      if (!pin) return api.sendMessage("Usage: .e2ee pin set <your-pin>", threadID, messageID);
+      lab.setPinSession(threadID, pin);
+      return api.sendMessage(
+        "🔑 PIN session set for this thread.\n" +
+        "Both sides must use the same PIN.\n" +
+        "Send: .e2ee pinmsg <message>",
+        threadID, messageID
+      );
+    }
+    if (sub === "clear") {
+      lab.clearPinSession(threadID);
+      return api.sendMessage("🔓 PIN session cleared for this thread.", threadID, messageID);
+    }
+    return api.sendMessage("Usage: .e2ee pin set <pin>  |  .e2ee pin clear", threadID, messageID);
+  }
+
+  // ── autoencrypt on/off ────────────────────────────────────────────────────
+  if (action === "autoencrypt") {
+    const sub = (args[1] || "").toLowerCase().trim();
+    if (sub === "on") {
+      if (!lab.hasAnySession(threadID)) {
+        return api.sendMessage(
+          "⚠️ No session active for this thread.\n" +
+          "Start a Signal session (.e2ee handshake) or PIN session (.e2ee pin set) first.",
+          threadID, messageID
+        );
+      }
+      lab.setAutoEncrypt(threadID, true);
+      return api.sendMessage(
+        "✅ Auto-encrypt ON — all outgoing messages in this thread will be encrypted.",
+        threadID, messageID
+      );
+    }
+    if (sub === "off") {
+      lab.setAutoEncrypt(threadID, false);
+      return api.sendMessage("⚫ Auto-encrypt OFF for this thread.", threadID, messageID);
+    }
+    return api.sendMessage("Usage: .e2ee autoencrypt on  |  .e2ee autoencrypt off", threadID, messageID);
+  }
+
+  // ── verify — show safety number ───────────────────────────────────────────
+  if (action === "verify") {
+    if (!lab.hasSession(threadID)) {
+      return api.sendMessage(
+        "🔓 No Signal session for this thread.\nSafety numbers are only available after a Signal handshake.",
+        threadID, messageID
+      );
+    }
+    const sn = lab.getSafetyNumber(threadID);
+    if (!sn) {
+      return api.sendMessage(
+        "⚠️ Safety number unavailable — peer identity key not yet recorded.\n" +
+        "Complete a handshake first.",
+        threadID, messageID
+      );
+    }
+    return api.sendMessage(
+      "🔑 Safety Number for this session:\n\n" + sn + "\n\n" +
+      "Compare this number with your peer out-of-band (voice call, in-person).\n" +
+      "If they match, the channel is authenticated and secure.",
+      threadID, messageID
+    );
+  }
+
+  // ── selftest — full round-trip test ──────────────────────────────────────
+  if (action === "selftest") {
+    try {
+      const DR   = require("../../includes/labyrinth/DoubleRatchet");
+      const X3DH = require("../../includes/labyrinth/X3DH");
+
+      const bobBundleMsg = lab.buildBundleMessage();
+      const bobPayload   = _parseWire(bobBundleMsg);
+      const bobBundle    = bobPayload.bundle;
+
+      const aliceIK = X3DH.generateKeyPair();
+      const senderR = X3DH.senderX3DH(aliceIK, bobBundle);
+      const aliceSt = DR.initSender(senderR.SK, Buffer.from(bobBundle.spkPub, "base64"));
+
+      const testMsg  = "🔐 ZAO E2EE v3 self-test";
+      const aliceEnc = DR.encrypt(aliceSt, testMsg);
+
+      const initPayload = {
+        v: 1, type: "handshake_init",
+        ikAPub:   Buffer.from(aliceIK.pub).toString("base64"),
+        ekAPub:   senderR.EKpub,
+        opkId:    senderR.opkId,
+        firstMsg: aliceEnc
+      };
+      const initWire = SIGNAL_PFX + Buffer.from(JSON.stringify(initPayload)).toString("base64");
+
+      const _testTID = "_selftest_" + threadID;
+      lab.dropSession(_testTID);
+      const result = lab.decrypt(_testTID, initWire);
+      if (!result) throw new Error("Bot failed to process handshake_init");
+
+      const firstMsgOk = result.plaintext === testMsg;
+
+      const bobEnc  = lab.encrypt(_testTID, "✅ Reply from Bob");
+      const bobPayl = _parseWire(bobEnc);
+      const aliceReply = DR.decrypt(aliceSt, bobPayl);
+      const replyOk  = aliceReply === "✅ Reply from Bob";
+
+      // PIN self-test
+      const testPin = "zao_test_pin_" + Date.now();
+      lab.setPinSession(_testTID, testPin);
+      const pinEncrypted = lab.pinEncrypt(_testTID, "🔑 PIN test");
+      const pinResult    = lab.decrypt(_testTID, pinEncrypted);
+      const pinOk        = pinResult && pinResult.plaintext === "🔑 PIN test";
+
+      lab.dropSession(_testTID);
+
+      const lines = [
+        "🔐 Labyrinth v3 — Self-Test",
+        "",
+        `X3DH key agreement:        ${firstMsgOk ? "✅ PASS" : "❌ FAIL"}`,
+        `Double Ratchet (recv msg):  ${firstMsgOk ? "✅ PASS" : "❌ FAIL"}`,
+        `Double Ratchet (reply):     ${replyOk    ? "✅ PASS" : "❌ FAIL"}`,
+        `PIN encrypt/decrypt:        ${pinOk      ? "✅ PASS" : "❌ FAIL"}`,
+        "",
+        (firstMsgOk && replyOk && pinOk)
+          ? "✅ All tests passed — E2EE is fully functional."
+          : "⚠️ Some tests failed — check bot logs."
+      ];
+      return api.sendMessage(lines.join("\n"), threadID, messageID);
+    } catch (e) {
+      return api.sendMessage("❌ Self-test error: " + (e.message || e), threadID, messageID);
+    }
+  }
+
+  // ── drop — destroy all sessions for this thread ───────────────────────────
+  if (action === "drop") {
+    const hadSignal = lab.hasSession(threadID);
+    const hadPin    = lab.hasPinSession(threadID);
+    const hadAuto   = lab.isAutoEncrypt(threadID);
+    if (!hadSignal && !hadPin && !hadAuto) {
+      return api.sendMessage("⚠️ No active sessions or settings for this thread.", threadID, messageID);
+    }
+    lab.dropSession(threadID);
+    const dropped = [
+      hadSignal ? "Signal session" : null,
+      hadPin    ? "PIN session"    : null,
+      hadAuto   ? "auto-encrypt"   : null
+    ].filter(Boolean).join(", ");
+    return api.sendMessage("🔓 Dropped: " + dropped + " for this thread.", threadID, messageID);
+  }
+
+  // ── list — all sessions (admin only) ─────────────────────────────────────
+  if (action === "list") {
+    if (!_isAdmin(senderID)) return api.sendMessage("⛔ Admin only.", threadID, messageID);
+    try {
+      const sessions = lab.listSessions ? lab.listSessions() : [];
       if (sessions.length === 0) {
         return api.sendMessage("📋 No active E2EE sessions.", threadID, messageID);
       }
-      let msg = `🔒 Active E2EE sessions (${sessions.length}):\n`;
+      let msg = `🔒 Active E2EE sessions (${sessions.length}):\n\n`;
       sessions.forEach((tid, i) => {
         const info = lab.getSessionInfo ? lab.getSessionInfo(tid) : null;
-        const detail = info
-          ? ` [↑${info.msgSent} ↓${info.msgRecv}]`
-          : "";
-        msg += `${i + 1}. Thread: ${tid}${detail}\n`;
+        const mode = info ? info.mode : "?";
+        const msgs = info ? ` [↑${info.msgSent} ↓${info.msgRecv}]` : "";
+        const ae   = (info && info.autoEncrypt) ? " [auto-enc]" : "";
+        msg += `${i + 1}. ${tid}\n   Mode: ${mode}${msgs}${ae}\n`;
       });
       return api.sendMessage(msg.trim(), threadID, messageID);
     } catch (e) {
@@ -309,8 +429,42 @@ module.exports.run = async function ({ api, event, args }) {
     }
   }
 
-  return api.sendMessage(
-    "❓ Unknown action.\nUsage: bundle | handshake <msg> | send <msg> | selftest | status | drop | list",
-    threadID, messageID
-  );
+  // ── import — accept Liberty-format bundle and respond ────────────────────
+  if (action === "import") {
+    const raw = args.slice(1).join("").trim();
+    if (!raw) {
+      return api.sendMessage(
+        "Usage: .e2ee import <🔒E2EE:... bundle>\n\n" +
+        "Accepts Liberty Protocol (WHITE-V3) key bundles and responds with ZAO's Signal bundle.",
+        threadID, messageID
+      );
+    }
+    try {
+      // Parse the Liberty bundle (🔒E2EE: prefix)
+      const input = raw.startsWith(LIBERTY_PFX) ? raw : LIBERTY_PFX + raw;
+      const payload = _parseWire(input);
+      if (!payload || payload.type !== "handshake") {
+        return api.sendMessage(
+          "❌ Not a Liberty handshake bundle.\n" +
+          "Expected type: handshake. Got: " + (payload && payload.type || "unknown"),
+          threadID, messageID
+        );
+      }
+      // Respond with our own Signal bundle — they can upgrade to full X3DH if they support it
+      const myBundle = lab.buildBundleMessage();
+      return api.sendMessage(
+        "🔐 Liberty bundle received (acknowledged).\n\n" +
+        "ZAO uses Signal Protocol (X25519). Here is ZAO's bundle:\n\n" +
+        myBundle + "\n\n" +
+        "For PIN-only encryption (works with Liberty), use:\n" +
+        ".e2ee pin set <shared-pin>  then  .e2ee pinmsg <message>",
+        threadID, messageID
+      );
+    } catch (e) {
+      return api.sendMessage("❌ Import error: " + (e.message || e), threadID, messageID);
+    }
+  }
+
+  // fallback
+  return api.sendMessage(HELP, threadID, messageID);
 };
