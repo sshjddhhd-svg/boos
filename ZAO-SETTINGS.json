@@ -421,5 +421,32 @@
     "aiUsers": {
         "file": "data/ai-users.json",
         "_note": "قاعدة بيانات شخصيات المستخدمين — تعديلها مباشرة في data/ai-users.json بدون إعادة تشغيل البوت."
+    },
+
+    "antispam": {
+        "enable": true,
+        "maxMessages": 6,
+        "timeWindowSeconds": 8,
+        "warnBeforeAction": true,
+        "action": "kick",
+        "_note": "Anti-spam: warn then kick users who send >maxMessages in timeWindowSeconds. action: 'kick' or 'warn'. Admins (ADMINBOT) are always exempt."
+    },
+
+    "antiflood": {
+        "enable": true,
+        "sameMessageThreshold": 3,
+        "timeWindowSeconds": 6,
+        "deleteFlood": true,
+        "kickOnFlood": false,
+        "_note": "Anti-flood: detects the same (or very similar) message repeated >sameMessageThreshold times in timeWindowSeconds. deleteFlood=true removes flood messages. kickOnFlood=true kicks the user."
+    },
+
+    "antiImpersonation": {
+        "enable": true,
+        "_note": "Anti-impersonation: detects users who change their nickname to impersonate admins/bot/authority roles (e.g. '[ADMIN]', '[BOT]', '[OWNER]'). Reverts nickname and warns the group."
+    },
+
+    "groupLocks": {
+        "_note": "Group nick locks are controlled per-thread via the grouplock command. Protected nicknames are stored in thread data under groupLocks.protectedNicks."
     }
 }

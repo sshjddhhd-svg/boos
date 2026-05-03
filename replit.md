@@ -58,13 +58,31 @@ The web panel, served by `Main.js` on port 5000, offers a responsive SPA interfa
 - **CrashFingerprinter**: Tracks, deduplicates, and persists bot crash signatures, displayed in the panel's "Crashes" tab.
 - **E2EE Labyrinth v3**: Merged Signal Protocol + Liberty Protocol E2EE engine. Supports:
   - **Signal mode**: X3DH (Extended Triple Diffie-Hellman) + Double Ratchet — X25519/Ed25519 curves, AES-256-GCM. Primary mode.
-  - **PIN mode**: Shared PIN → PBKDF2 (210k iters) → AES-256-GCM. Works in groups, no prior key exchange needed.
+  - **PIN mode**: Shared PIN → PBKDF2 (210k iters) → AES-256-GCM. Works in groups, no prior key exchange needed. Wire format fixed to use `LIBERTY_PREFIX` (`🔒E2EE:`) for cross-client compatibility.
   - **Passive mode**: Global PIN decrypts incoming messages even without an established session (Liberty Protocol compat).
   - **Auto-encrypt**: Per-thread flag that auto-encrypts all outgoing `sendMessage` calls.
   - **Safety numbers**: Session fingerprint (HMAC-SHA256 of both identity keys) for out-of-band verification.
   - **Dual-prefix detection**: Handles both `🔐ZAO|` (Signal) and `🔒E2EE:` (Liberty/WHITE-V3) wire formats.
   - **FB E2EE handling**: `MqttPatch.js` intercepts `000000`/`&&;)` sentinels and retries `getMessage` with 3× exponential backoff.
   - **Commands**: `.e2ee status|bundle|handshake|send|pinmsg|pin set/clear|autoencrypt|verify|selftest|drop|list|import`
+
+### ZAO Protection Layer (`includes/protection/`)
+Ported and adapted from /white security codebase. Activated on every incoming message via `includes/listen.js`.
+
+- **`rateLimit.js`** — Centralized sliding-window rate limiter shared by all protection modules. Supports per-key event tracking, warned-state tracking, and automatic cleanup every 5 minutes.
+- **`antispam.js`** — Per-user message frequency tracking. Issues a warning on first breach (6 msgs / 8s default), then kicks on second breach. Admins (`ADMINBOT`) are always exempt. Configured via `ZAO-SETTINGS.json → antispam`.
+
+### ZAO Protection Events (`SCRIPTS/ZAO-EVTS/`)
+
+- **`antiflood.js`** — Detects rapid repeated identical messages (flood/raid pattern). Deletes flood messages and notifies the group; optionally kicks the user. Fires on `event.type = "message"/"message_reply"` via the new message-event dispatch loop in `listen.js`. Configured via `ZAO-SETTINGS.json → antiflood`.
+- **`antiImpersonation.js`** — Fires on `log:user-nickname` and `log:subscribe`. Detects authority-impersonating nicknames (`[ADMIN]`, `[BOT]`, `[OWNER]`, Arabic equivalents, etc.). Reverts the nickname via `api.changeNickname` and warns the group. Configured via `ZAO-SETTINGS.json → antiImpersonation`.
+- **`groupLocks.js`** — Fires on `log:user-nickname`. Enforces protected nicknames per thread (stored in thread data under `groupLocks.protectedNicks`). Bot-admins can freely update protected nicks; regular users have changes reverted with a 1.5s delay.
+
+### Event Dispatch Enhancement (`includes/listen.js`)
+Added a message-event ZAO-EVTS dispatch loop in the `case "message"/"message_reply"` branch. Events that declare `eventType: ["message", "message_reply"]` (e.g. `antiflood`) are now fired for all incoming messages, using the same sandboxed pattern as the log-event dispatch in `handleEvent.js`.
+
+### React-Unsend (already implemented in `listen.js`)
+Enabled by `ZAO-SETTINGS.json → reactUnsend`. Admins react to any bot message with a configured emoji (default `😡`/`😠`) to unsend it instantly.
 
 ## External Dependencies
 

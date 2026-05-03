@@ -410,6 +410,26 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
               await global._stealthEngine.handleIncoming(String(event.threadID || ''));
             }
           } catch (_) {}
+          // ── Anti-spam protection (ZAO Protection Layer) ────────────────────
+          try {
+            const _antispam = require('./protection/antispam');
+            if (typeof _antispam.check === 'function' && _antispam.check(api, event)) return;
+          } catch (_) {}
+
+          // ── Dispatch to ZAO-EVTS events that subscribe to message events ──────
+          // (handleEvent.js only fires for case "event". This covers ZAO-EVTS
+          //  with eventType: ['message', 'message_reply'] e.g. antiflood)
+          try {
+            const _msgEvtType = event.type;
+            for (const [, _evtMod] of (global.client?.events || new Map()).entries()) {
+              const _types = _evtMod?.config?.eventType;
+              if (!Array.isArray(_types) || !_types.includes(_msgEvtType)) continue;
+              Promise.resolve().then(() =>
+                _evtMod.run({ api, event, Users, Threads, Currencies, models, usersData, threadsData, message })
+              ).catch(() => {});
+            }
+          } catch (_) {}
+
           try {
             await Promise.resolve(storedDatabase({ event })).catch(err => {
               const errMsg = (err && err.message) ? err.message : String(err);

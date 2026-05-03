@@ -322,7 +322,9 @@ class Labyrinth {
       // Actually for AES-GCM, a fresh salt per message is correct and required.
       // The session saltHex is only the one generated at setPinSession time.
       const payload = _pinEncryptPayload(plaintext, pin);
-      return _encode(SIGNAL_PREFIX, payload);
+      // FIX: PIN messages use LIBERTY_PREFIX for cross-client compat.
+      // Signal X3DH/DR messages use SIGNAL_PREFIX — these are distinct protocols.
+      return _encode(LIBERTY_PREFIX, payload);
     } catch (e) {
       _log("PIN encrypt error for " + tid + ": " + (e.message || e), "warn");
       return null;

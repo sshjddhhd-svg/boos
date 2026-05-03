@@ -32,7 +32,7 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
 
     const eventType = event.logMessageType;
 
-    // ── Dispatch to ZAO-EVTS events ──────────────────────────
+    // ── Dispatch to ZAO-EVTS events (log events) ────────────
     if (eventType) {
       for (const [key, value] of events.entries()) {
         if (!value.config?.eventType) continue;
