@@ -59,6 +59,65 @@ const MARKETPLACE_SEARCH_TERMS = [
   "camera", "watch", "shoes", "headphones"
 ];
 
+// ── Topic rotation pools ───────────────────────────────────────────────────────
+// Each topic drives what the bot searches, browses reels for, and shops on
+// Marketplace. Topics rotate every ~8 hours (keyed by day + 8h-block).
+const TOPICS = {
+  sports: {
+    search:      ["كرة القدم", "رياضة", "basketball", "football highlights", "مباريات اليوم", "formula 1", "boxing", "fitness workout"],
+    reels:       ["sports", "gaming", "humor"],
+    marketplace: ["bicycle", "sports equipment", "football", "gym", "running shoes"]
+  },
+  tech: {
+    search:      ["تقنية", "technology", "artificial intelligence", "gaming setup", "الذكاء الاصطناعي", "phone review", "laptop 2025", "coding tips"],
+    reels:       ["tech", "gaming", "nature"],
+    marketplace: ["iphone", "laptop", "headphones", "camera", "tablet"]
+  },
+  entertainment: {
+    search:      ["موسيقى عربية", "مسلسلات", "music", "anime", "افلام", "فيديو مضحك", "movies 2025", "funny videos"],
+    reels:       ["music", "humor", "fashion", "beauty"],
+    marketplace: ["guitar", "books", "music", "headphones", "watch"]
+  },
+  lifestyle: {
+    search:      ["سفر", "travel", "طبخ سهل", "cooking", "وصفات", "home decor", "photography", "fashion tips"],
+    reels:       ["food", "travel", "fashion", "beauty", "nature"],
+    marketplace: ["sofa", "furniture", "clothing", "shoes", "camera"]
+  },
+  arabic: {
+    search:      ["اخبار اليوم", "ترفيه", "مضحك", "نصائح", "صحة", "دين", "اسلام", "مطبخ عربي", "ديكور"],
+    reels:       ["humor", "food", "music", "sports"],
+    marketplace: ["car", "sofa", "watch", "shoes", "iphone"]
+  }
+};
+
+const TOPIC_KEYS = Object.keys(TOPICS);
+
+/** Returns the active topic name — rotates every 8 hours so days feel different */
+function _getActiveTopic() {
+  const d = new Date();
+  const slot = Math.floor(d.getHours() / 8);               // 0, 1, or 2
+  const seed  = d.getDay() * 3 + slot;                     // 0-20 → stable per 8h block
+  return TOPIC_KEYS[seed % TOPIC_KEYS.length];
+}
+
+/** Merge topic pool with the base pool, giving topic items 2× weight by repeating */
+function _topicSearchPool() {
+  const base  = SEARCH_TERMS;
+  const topic = TOPICS[_getActiveTopic()].search;
+  const cfg   = (_cfg.searchTerms && _cfg.searchTerms.length > 0) ? _cfg.searchTerms : [];
+  return cfg.length ? cfg : [...base, ...topic, ...topic]; // topic items appear 3× vs base 1×
+}
+
+function _topicReelsCat() {
+  const cats = TOPICS[_getActiveTopic()].reels;
+  return cats[Math.floor(Math.random() * cats.length)];
+}
+
+function _topicMarketplaceTerm() {
+  const pool = TOPICS[_getActiveTopic()].marketplace;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
 // Action cooldown (minutes) — don't repeat same action within this window
 const ACTION_COOLDOWN_MINUTES = 30;
 
@@ -105,6 +164,20 @@ let _midnightRebuildTimer = null;
 let _actionCooldowns = new Map(); // action type -> timestamp
 let _burstPending   = false;
 let _offlineSince   = 0;
+let _timer               = null;   // handle for _scheduleNext / triggerBurst timeout
+let _actionLog           = [];     // ring buffer of recent action records (max 30)
+let _lastRealMsgTs       = 0;      // timestamp of last real incoming message
+let _cycleCount          = 0;      // total cycles run since start
+let _actionsTotal        = 0;      // total individual actions executed
+let _lastCycleTs         = null;   // ISO timestamp of last cycle
+let _lastActionTypes     = new Set(); // last ≤5 action types for variety enforcement
+let _consecutiveErrors   = 0;      // consecutive action errors (any type)
+let _errorBackoffUntil   = 0;      // timestamp — skip cycles until this passes
+let _lastBurstTs         = 0;      // timestamp of most recent burst trigger
+let _lastDayPatternKey   = "";
+let _sessionPatternLog   = [];
+let _activityPressure    = 0;
+let _lastRealThreadHint  = "";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function _log(msg, verbose) {
@@ -156,6 +229,55 @@ function _sample(arr, n) {
 function _recordAction(type, detail, ok) {
   _actionLog.unshift({ ts: new Date().toISOString(), type, detail: detail || "", ok: !!ok });
   if (_actionLog.length > 30) _actionLog.pop();
+}
+
+function _getThreadStats() {
+  const td = global.data && global.data.threadInfo;
+  const count = td && typeof td.size === "number" ? td.size : 0;
+  const recent = count > 0 ? [...td.keys()].slice(0, 10).map(String) : [];
+  return { count, recent };
+}
+
+function _todayPatternKey() {
+  const d = new Date();
+  const hour = d.getHours();
+  const kind = hour < 6 ? "late" : hour < 10 ? "morning" : hour < 17 ? "day" : hour < 22 ? "evening" : "night";
+  return `${d.getDay()}:${kind}:${_isWeekend() ? "w" : "d"}`;
+}
+
+function _deriveBurstWindow() {
+  const threadStats = _getThreadStats();
+  const base = threadStats.count > 25 ? 0.45 : threadStats.count > 10 ? 0.65 : 0.85;
+  const pressure = Math.max(0, Math.min(1, _activityPressure));
+  const gap = Math.max(8, Math.round(18 + (base * 10) - (pressure * 6)));
+  return { gap, threadStats };
+}
+
+function _getRelationshipWeight(threadID) {
+  const id = String(threadID || "");
+  if (!id) return 1;
+  const recent = _sessionPatternLog.slice(0, 12).filter(x => x && String(x.threadID || x.thread || "") === id).length;
+  const hintMatch = _lastRealThreadHint && _lastRealThreadHint === id ? 2 : 0;
+  return 1 + Math.min(3, recent + hintMatch) * 0.25;
+}
+
+function _applyMoodDrift(action) {
+  const tod = _timeOfDay();
+  if (tod === "late" || tod === "night") {
+    action.baseWeight *= 0.85;
+  } else if (tod === "morning") {
+    action.baseWeight *= 1.08;
+  } else if (tod === "evening") {
+    action.baseWeight *= 1.12;
+  }
+  if (_activityPressure > 0.7) action.baseWeight *= 0.88;
+  return action;
+}
+
+function _shouldSlowForPressure(actionType) {
+  const exempt = new Set(["motor", "motor2", "nicknames", "nm"]);
+  if (exempt.has(actionType)) return false;
+  return _activityPressure >= 0.6 || _consecutiveErrors >= 2;
 }
 
 function _loadSettings() {
@@ -544,9 +666,9 @@ const ACTIONS = [
     type: "reelsCategoryBrowse", baseWeight: 3, onlineOnly: true,
     guard: () => _cfg.reels,
     fn: async (api) => {
-      const cat = REELS_CATS[Math.floor(Math.random() * REELS_CATS.length)];
+      const cat = _topicReelsCat();
       await _httpGet(api, `https://www.facebook.com/reel/explore?category=${cat}`);
-      _log(`Browsed Reels category: ${cat}.`, true);
+      _log(`Browsed Reels category: ${cat} [topic: ${_getActiveTopic()}].`, true);
       return `reelsCategoryBrowse:${cat}`;
     }
   },
@@ -596,11 +718,10 @@ const ACTIONS = [
     type: "searchFacebook", baseWeight: 5, onlineOnly: false, riskyWhenSuspension: true,
     guard: () => _cfg.search,
     fn: async (api) => {
-      const pool = (_cfg.searchTerms && _cfg.searchTerms.length > 0)
-        ? _cfg.searchTerms : SEARCH_TERMS;
+      const pool = _topicSearchPool();
       const term = pool[Math.floor(Math.random() * pool.length)];
       await _httpGet(api, `https://www.facebook.com/search/top?q=${encodeURIComponent(term)}`);
-      _log(`Searched Facebook for: "${term}".`, true);
+      _log(`Searched Facebook for: "${term}" [topic: ${_getActiveTopic()}].`, true);
       return `searchFacebook:${term}`;
     }
   },
@@ -654,9 +775,9 @@ const ACTIONS = [
     type: "browseMarketplaceSearch", baseWeight: 2, onlineOnly: true,
     guard: () => _cfg.marketplace,
     fn: async (api) => {
-      const term = MARKETPLACE_SEARCH_TERMS[Math.floor(Math.random() * MARKETPLACE_SEARCH_TERMS.length)];
+      const term = _topicMarketplaceTerm();
       await _httpGet(api, `https://www.facebook.com/marketplace/search?query=${encodeURIComponent(term)}`);
-      _log(`Searched Marketplace for: "${term}".`, true);
+      _log(`Searched Marketplace for: "${term}" [topic: ${_getActiveTopic()}].`, true);
       return `browseMarketplaceSearch:${term}`;
     }
   },
@@ -782,13 +903,15 @@ function _pickActions(n, isBurst, onlineNow) {
   if (!eligible.length) return [];
 
   const weighted = eligible.map(a => ({
-    ...a,
+    ..._applyMoodDrift({ ...a }),
     weight: _todWeight(a.type, a.baseWeight)
   }));
 
   const totalWeight = weighted.reduce((s, a) => s + a.weight, 0);
   const picked      = [];
-  const usedTypes   = new Set(_lastActionTypes);  // avoid last-5 types
+  // Relax variety enforcement when the eligible pool is small to avoid empty picks
+  const relaxVariety = eligible.length < 8 || (_activityPressure > 0.75 && !isBurst);
+  const usedTypes    = relaxVariety ? new Set() : new Set(_lastActionTypes);
 
   for (let attempt = 0; attempt < n * 16 && picked.length < n; attempt++) {
     let r = Math.random() * totalWeight;
@@ -817,7 +940,31 @@ async function _runCycle(isBurst) {
     return;
   }
 
+  // Error backoff: if too many consecutive failures occurred, pause all cycles
+  if (!isBurst && _errorBackoffUntil > Date.now()) {
+    const remMin = Math.round((_errorBackoffUntil - Date.now()) / 60000);
+    _log(`Error backoff active — ${remMin} min remaining. Skipping cycle.`);
+    return;
+  }
+
   const onlineNow = _isOnline();
+  const dayPatternKey = _todayPatternKey();
+  if (_lastDayPatternKey !== dayPatternKey) {
+    _lastDayPatternKey = dayPatternKey;
+    _sessionPatternLog.unshift({
+      ts: new Date().toISOString(),
+      key: dayPatternKey,
+      threadCount: _getThreadStats().count
+    });
+    if (_sessionPatternLog.length > 12) _sessionPatternLog.pop();
+  }
+
+  const { threadStats } = _getThreadStats();
+  _activityPressure = Math.max(0, Math.min(1, (
+    (threadStats.count > 30 ? 0.35 : threadStats.count > 12 ? 0.2 : 0.05) +
+    (_consecutiveErrors > 0 ? Math.min(0.4, _consecutiveErrors * 0.1) : 0) +
+    (_burstPending ? 0.15 : 0)
+  )));
 
   const gap = Date.now() - _lastRealMsgTs;
   if (!isBurst && _lastRealMsgTs > 0 && gap < _min(_cfg.realActivityGapMin)) {
@@ -851,16 +998,21 @@ async function _runCycle(isBurst) {
   const modeTag = isBurst ? "BURST" : (onlineNow ? "online" : "offline-sync");
   _log(`Cycle ${_cycleCount} [${modeTag}${_isWeekend() ? "/weekend" : ""}] — ${selected.length} action(s): [${selected.map(a => a.type).join(", ")}]`);
 
-  const pauseMin = isBurst ? _cfg.burstInterActionMin : _cfg.interActionMinSec;
-  const pauseMax = isBurst ? _cfg.burstInterActionMax : _cfg.interActionMaxSec;
+  // Scale inter-action pause by time of day — slower at night/late to look natural
+  const tod        = _timeOfDay();
+  const pauseScale = (tod === "late" || tod === "night") ? 2.0 : (tod === "morning" ? 1.3 : 1.0);
+  const pauseMin   = (isBurst ? _cfg.burstInterActionMin : _cfg.interActionMinSec) * pauseScale;
+  const pauseMax   = (isBurst ? _cfg.burstInterActionMax : _cfg.interActionMaxSec) * pauseScale;
+  const threadBoost = threadStats.count > 40 ? 1.45 : threadStats.count > 20 ? 1.2 : 1.0;
 
   for (let i = 0; i < selected.length; i++) {
     const action = selected[i];
     try {
       const result = await action.fn(api);
       if (result !== false) {
+        _consecutiveErrors = 0; // reset streak on any success
         _actionsTotal++;
-        // Track last 5 action types to enforce variety (was 3)
+        // Track last 5 action types to enforce variety
         _lastActionTypes.add(action.type);
         if (_lastActionTypes.size > 5) {
           const iter = _lastActionTypes.values();
@@ -870,15 +1022,25 @@ async function _runCycle(isBurst) {
         if (!isBurst) {
           _recordActionCooldown(action.type);
         }
+        _lastRealThreadHint = threadStats.recent[0] || _lastRealThreadHint;
         _recordAction(action.type, typeof result === "string" ? result : "", true);
+      } else if (_shouldSlowForPressure(action.type)) {
+        await _sleep(_ms(_rndF(45, 120)));
       }
     } catch (err) {
+      _consecutiveErrors++;
       _recordAction(action.type, String(err.message || err), false);
       _log(`Action ${action.type} errored: ${err.message || err}`, true);
+      // Enter backoff if 3+ consecutive errors — FB may be blocking requests
+      if (_consecutiveErrors >= 3 && _errorBackoffUntil <= Date.now()) {
+        const backoffMs = _min(_rnd(30, 60));
+        _errorBackoffUntil = Date.now() + backoffMs;
+        _log(`${_consecutiveErrors} consecutive action errors — entering backoff for ${Math.round(backoffMs / 60000)} min.`);
+      }
     }
 
     if (i < selected.length - 1) {
-      await _sleep(_ms(_rndF(pauseMin, pauseMax)));
+      await _sleep(_ms(_rndF(pauseMin, pauseMax) * threadBoost));
     }
   }
 }
@@ -943,7 +1105,17 @@ function start() {
 
 /** Called by OnlinePresenceEngine when a new online session begins */
 function triggerBurst() {
+  // Guard: prevent bursting more than once per 10 minutes to avoid traffic spikes
+  const BURST_COOLDOWN_MIN = 10;
+  if (_lastBurstTs > 0 && Date.now() - _lastBurstTs < _min(BURST_COOLDOWN_MIN)) {
+    const agoMin = Math.round((Date.now() - _lastBurstTs) / 60000);
+    _log(`Burst guard — last burst was ${agoMin} min ago (cooldown ${BURST_COOLDOWN_MIN} min). Skipping.`, true);
+    return;
+  }
+  _lastBurstTs = Date.now();
+
   _burstPending = true;
+  _activityPressure = Math.min(1, _activityPressure + 0.1);
   _log("Burst mode triggered by OnlinePresenceEngine — firing on next tick.");
 
   if (_timer) { clearTimeout(_timer); _timer = null; }
@@ -961,6 +1133,7 @@ function triggerBurst() {
 /** Called by OnlinePresenceEngine when bot goes offline */
 function onPresenceOffline() {
   _offlineSince = Date.now();
+  _activityPressure = Math.max(0, _activityPressure - 0.15);
   _log("Presence went offline — switching to background-sync mode.");
   if (_timer) { clearTimeout(_timer); _timer = null; }
   _scheduleNext();
@@ -968,28 +1141,35 @@ function onPresenceOffline() {
 
 function recordRealActivity() {
   _lastRealMsgTs = Date.now();
+  _activityPressure = Math.min(1, _activityPressure + 0.08);
 }
 
 function getStatus() {
   const online = _isOnline();
+  const topic  = _getActiveTopic();
   return {
-    active:       _started && _cfg.enable,
-    online:       online,
-    isWeekend:    _isWeekend(),
-    cycleCount:   _cycleCount,
-    actionsTotal: _actionsTotal,
-    lastCycleTs:  _lastCycleTs,
-    lastRealMsgTs: _lastRealMsgTs ? new Date(_lastRealMsgTs).toISOString() : null,
+    active:            _started && _cfg.enable,
+    online:            online,
+    isWeekend:         _isWeekend(),
+    cycleCount:        _cycleCount,
+    actionsTotal:      _actionsTotal,
+    lastCycleTs:       _lastCycleTs,
+    lastRealMsgTs:     _lastRealMsgTs ? new Date(_lastRealMsgTs).toISOString() : null,
+    activeTopic:       topic,
+    topicSearchPool:   TOPICS[topic] ? TOPICS[topic].search : [],
+    activityPressure:  parseFloat(_activityPressure.toFixed(2)),
+    consecutiveErrors: _consecutiveErrors,
+    errorBackoffUntil: _errorBackoffUntil > Date.now() ? new Date(_errorBackoffUntil).toISOString() : null,
     config: {
-      cycleInterval:    `${_cfg.cycleMinMin}-${_cfg.cycleMaxMin} min`,
-      offlineInterval:  `${_cfg.offlineCycleMin}-${_cfg.offlineCycleMax} min`,
-      maxPerCycle:      _cfg.maxActionsPerCycle,
-      burstActions:     `${_cfg.burstActionsMin}-${_cfg.burstActionsMax}`,
-      nightMode:        _cfg.nightMode,
-      totalActions:     ACTIONS.length
+      cycleInterval:   `${_cfg.cycleMinMin}-${_cfg.cycleMaxMin} min`,
+      offlineInterval: `${_cfg.offlineCycleMin}-${_cfg.offlineCycleMax} min`,
+      maxPerCycle:     _cfg.maxActionsPerCycle,
+      burstActions:    `${_cfg.burstActionsMin}-${_cfg.burstActionsMax}`,
+      nightMode:       _cfg.nightMode,
+      totalActions:    ACTIONS.length
     },
     recentActions: _actionLog.slice(0, 15)
   };
 }
 
-module.exports = { start, triggerBurst, onPresenceOffline, recordRealActivity, getStatus };
+module.exports = { start, triggerBurst, onPresenceOffline, recordRealActivity, getStatus, getActiveTopic: _getActiveTopic };

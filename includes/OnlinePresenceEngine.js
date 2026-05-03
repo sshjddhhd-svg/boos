@@ -66,6 +66,8 @@ let _statusLog      = [];
 let _pendingSeenQ   = [];
 let _coolingUntil   = 0;   // timestamp — don't go online before this
 let _midnightRebuildTimer = null;
+let _dayPatternKey   = "";
+let _dayPatternHistory = [];
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -91,10 +93,14 @@ function _sec(s)         { return s * 1000; }
 
 function _loadSettings() {
   try {
-    const raw = require("fs").readFileSync("ZAO-SETTINGS.json", "utf8");
-    const cfg = JSON.parse(raw);
-    if (cfg && cfg.onlinePresence) _cfg = Object.assign({}, DEFAULTS, cfg.onlinePresence);
+    const raw = require('fs').readFileSync('ZAO-SETTINGS.json', 'utf-8');
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.onlinePresence) {
+      _cfg = Object.assign({}, DEFAULTS, parsed.onlinePresence);
+      return parsed.onlinePresence;
+    }
   } catch (_) {}
+  return {};
 }
 
 function _api() {
@@ -114,14 +120,6 @@ function _isWeekend() {
 
 // ── Session schedule generation ───────────────────────────────────────────────
 
-function _loadSettings() {
-  try {
-    const raw = require('fs').readFileSync('ZAO-SETTINGS.json', 'utf-8');
-    const cfg = JSON.parse(raw);
-    if (cfg && cfg.onlinePresence) return cfg.onlinePresence;
-  } catch (_) { return {}; }
-}
-
 function _buildDaySchedule() {
   _loadSettings();
 
@@ -129,6 +127,12 @@ function _buildDaySchedule() {
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const weekend  = _isWeekend();
   const sessions = [];
+  const threadCount = (() => {
+    const td = global.data && global.data.threadInfo;
+    return td && typeof td.size === "number" ? td.size : 0;
+  })();
+  const patternKind = now.getHours() < 6 ? "late" : now.getHours() < 10 ? "morning" : now.getHours() < 17 ? "day" : now.getHours() < 22 ? "evening" : "night";
+  const patternKey = `${now.getDay()}:${patternKind}:${weekend ? "w" : "d"}`;
 
   // Weekday windows (minute offsets from midnight):
   const WEEKDAY_WINDOWS = [
@@ -153,6 +157,12 @@ function _buildDaySchedule() {
   const WINDOWS = weekend ? WEEKEND_WINDOWS : WEEKDAY_WINDOWS;
 
   let [minSess, maxSess] = _cfg.sessionsPerDay;
+  if (patternKind === "night") {
+    minSess = Math.max(1, minSess - 1);
+    maxSess = Math.max(minSess, maxSess - 1);
+  }
+  if (threadCount > 25) maxSess += 1;
+  if (threadCount > 50) maxSess += 1;
   if (weekend) {
     const bonus = _cfg.weekendSessionBonus || 2;
     minSess += Math.floor(bonus / 2);
@@ -167,30 +177,27 @@ function _buildDaySchedule() {
     if (picked.length >= targetCount) break;
     if (w.label === "evening") continue;
     if (!_cfg.nightSessions && w.label === "night-check" && _rndF(0, 1) > 0.4) continue;
-    // Apply micro-online/idle-online modifiers to regular sessions
-    const session = {
-      label: w.label,
-      startMs: 0,
-      durationMs: 0,
-      isLong: false,
-      isMicro: false,
-      isIdle: false
-    };
-    picked.push(session);
+    picked.push(w);
   }
 
   const longChance = weekend
     ? (_cfg.weekendLongChance || 0.50)
     : _cfg.longSessionChance;
+  const patternLongBoost = patternKind === "evening" ? 0.12 : patternKind === "night" ? -0.08 : patternKind === "morning" ? -0.05 : 0;
 
   for (const s of picked) {
     const startMin = _rnd(s.earliest, s.latest);
-    const isLong   = !s.forceShort && Math.random() < longChance;
-    const isMicro = !isLong && Math.random() < (_cfg.microOnlineChance || 0.15);
-    const isIdle  = !isLong && !isMicro && Math.random() < (_cfg.idleOnlineChance || 0.20);
+    const isLong   = !s.forceShort && Math.random() < Math.max(0.05, Math.min(0.9, longChance + patternLongBoost));
+    const isMicro  = !isLong && Math.random() < (_cfg.microOnlineChance || 0.15) * (patternKind === "night" ? 1.35 : 1.0);
+    const isIdle   = !isLong && !isMicro && Math.random() < (_cfg.idleOnlineChance || 0.20) * (threadCount > 20 ? 1.1 : 1.0);
+    // Seen-only: brief online just to mark messages seen — no actions, no bursts
+    const seenOnlyChance = _cfg.seenOnlyChance || 0.12;
+    const isSeen   = !isLong && !isMicro && !isIdle && Math.random() < seenOnlyChance;
 
     let durMin;
-    if (isMicro) {
+    if (isSeen) {
+      durMin = _rnd(1, 3);  // 1-3 minutes — just enough to mark seen and leave
+    } else if (isMicro) {
       durMin = _rnd((_cfg.microOnlineDuration && _cfg.microOnlineDuration[0]) || 1,
                     (_cfg.microOnlineDuration && _cfg.microOnlineDuration[1]) || 3);
     } else if (isIdle) {
@@ -212,18 +219,22 @@ function _buildDaySchedule() {
         durationMs,
         isLong,
         isMicro,
-        isIdle
+        isIdle,
+        isSeen
       });
     }
   }
 
   sessions.sort((a, b) => a.startMs - b.startMs);
   _todaySessions = sessions;
+  _dayPatternKey = patternKey;
+  _dayPatternHistory.unshift({ ts: new Date().toISOString(), key: patternKey, sessions: sessions.length, threadCount });
+  if (_dayPatternHistory.length > 14) _dayPatternHistory.pop();
 
   _log(`Daily schedule built (${weekend ? "WEEKEND" : "weekday"}) — ${sessions.length} session(s): ${
     sessions.map(s => {
       const d = new Date(s.startMs);
-      const tag = s.isMicro ? "[MICRO]" : (s.isIdle ? "[IDLE]" : (s.isLong ? "[LONG]" : ""));
+      const tag = s.isSeen ? "[SEEN]" : (s.isMicro ? "[MICRO]" : (s.isIdle ? "[IDLE]" : (s.isLong ? "[LONG]" : "")));
       return `${d.getHours().toString().padStart(2,"0")}:${d.getMinutes().toString().padStart(2,"0")}(${Math.round(s.durationMs/60000)}m)${tag}`;
     }).join(", ")
   }`);
@@ -318,6 +329,31 @@ function _calcCoolingMs(durationMs) {
   return Math.round(actual * 60 * 1000);
 }
 
+// ── Going offline ─────────────────────────────────────────────────────────────
+
+function _goOffline(sessionDurationMs) {
+  if (!_online) return;
+  _online           = false;
+  global._botOnline = false;
+
+  if (_currentTimer) { clearTimeout(_currentTimer); _currentTimer = null; }
+
+  const durationMin = Math.round((sessionDurationMs || 0) / 60000);
+  _log(`Going OFFLINE — session ended (${durationMin} min).`);
+  _recordStatus("offline", "session_end");
+
+  const coolingMs  = _calcCoolingMs(sessionDurationMs || 0);
+  _coolingUntil    = Date.now() + coolingMs;
+  _log(`Post-session cooling: ${Math.round(coolingMs / 60000)} min before next session.`);
+
+  try {
+    const sim = require("./HumanActivitySimulator");
+    if (typeof sim.onPresenceOffline === "function") sim.onPresenceOffline();
+  } catch (_) {}
+
+  _scheduleNextSession();
+}
+
 // ── Going online ──────────────────────────────────────────────────────────────
 
 async function _goOnline(session) {
@@ -346,10 +382,20 @@ async function _goOnline(session) {
   global._botOnline     = true;
   _sessionCount++;
 
-  const tag = session.isMicro ? " [MICRO]" : (session.isIdle ? " [IDLE]" : (session.isLong ? " [LONG]" : ""));
-  const modeTag = session.isMicro ? ' [MICRO]' : (session.isIdle ? ' [IDLE]' : (session.isLong ? ' [LONG]' : ''));
+  const modeTag = session.isSeen ? " [SEEN]" : (session.isMicro ? " [MICRO]" : (session.isIdle ? " [IDLE]" : (session.isLong ? " [LONG]" : "")));
   _log(`Going ONLINE — session "${session.label}" (${Math.round(session.durationMs / 60000)} min)${modeTag}`);
   _recordStatus("online", session.label);
+
+  // ── Seen-only session: mark everything read then leave — no bursts, no typing ──
+  if (session.isSeen) {
+    await _markQueuedSeen();
+    _log(`Seen-only session "${session.label}" — marked seen, going offline shortly.`, true);
+    _currentTimer = setTimeout(() => {
+      _goOffline(session.durationMs);
+    }, session.durationMs);
+    if (typeof _currentTimer.unref === "function") _currentTimer.unref();
+    return;
+  }
 
   // First burst — simulate "just opened the app" activity (skip for idle-online)
   if (!session.isIdle) {
@@ -398,6 +444,17 @@ async function _goOnline(session) {
     _simulateIdleTyping().catch(() => {});
   }, typingDelay2);
 
+  if (session.isIdle) {
+    const idlePulseMs = Math.round(session.durationMs * _rndF(0.45, 0.75));
+    setTimeout(() => {
+      if (!_online) return;
+      try {
+        const sim = require("./HumanActivitySimulator");
+        if (typeof sim.recordRealActivity === "function" && Math.random() < 0.3) sim.recordRealActivity();
+      } catch (_) {}
+    }, idlePulseMs);
+  }
+
   // Schedule going offline at end of session
   _currentTimer = setTimeout(() => {
     _goOffline(session.durationMs);
@@ -415,20 +472,23 @@ function _scheduleNextSession() {
   _todaySessions = _todaySessions.filter(s => s.startMs > now);
 
   if (_todaySessions.length === 0) {
-    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const msUntilMidnight = midnight - now;
-    const maintenanceMode = cfg.maintenanceMode || false;
+    const d = new Date();
+    const tomorrowMidnight = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime();
+    const msUntilMidnight  = Math.max(60 * 1000, tomorrowMidnight - Date.now());
+    const maintenanceMode  = cfg.maintenanceMode || false;
     if (maintenanceMode) {
       _log(`Maintenance mode active — suppressing new sessions until reset.`);
-      setTimeout(() => _scheduleNextSession(), 24 * 60 * 1000);
+      const t = setTimeout(() => _scheduleNextSession(), 24 * 60 * 1000);
+      if (typeof t.unref === "function") t.unref();
       return;
     }
 
     _log(`All sessions done for today. Next schedule in ${Math.round(msUntilMidnight / 60000)} min.`);
-    setTimeout(() => {
+    const t = setTimeout(() => {
       _buildDaySchedule();
       _scheduleNextSession();
     }, msUntilMidnight);
+    if (typeof t.unref === "function") t.unref();
     return;
   }
 
@@ -495,13 +555,14 @@ function getStatus() {
     pendingQueue:   _pendingSeenQ.length,
     todayRemaining: _todaySessions.length,
     isWeekend:      _isWeekend(),
+    dayPatternKey:  _dayPatternKey,
     coolingUntil:   _coolingUntil > Date.now() ? new Date(_coolingUntil).toISOString() : null,
     nextSession:    _todaySessions[0]
       ? new Date(_todaySessions[0].startMs).toISOString()
       : null,
-    recentChanges:  _statusLog.slice(0, 5)
+    recentChanges:  _statusLog.slice(0, 5),
+    dayPatternHistory: _dayPatternHistory.slice(0, 5)
   };
 }
 
 module.exports = { start, isOnline, queueForSeen, getStatus, enableMaintenanceMode: (flag) => { _loadSettings().maintenanceMode = flag; } };
-}

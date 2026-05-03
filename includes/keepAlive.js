@@ -352,7 +352,8 @@ function _loadSettings() {
     const raw = require('fs').readFileSync('ZAO-SETTINGS.json', 'utf-8');
     const cfg = JSON.parse(raw);
     if (cfg && cfg.keepAlive) return cfg.keepAlive;
-  } catch (_) { return {}; }
+  } catch (_) {}
+  return {};
 }
 
 function schedulePing() {
@@ -459,7 +460,7 @@ function startKeepAlive() {
   log('info', `priming ping in ${Math.round(primingMs / 1000)}s.`);
 
   schedulePing();
-  scheduleNotificationVisit();
+  _scheduleNotificationVisit();
   _scheduleSave();
   _scheduleDtsg();
 }

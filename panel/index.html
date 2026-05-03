@@ -232,13 +232,92 @@ select option{background:var(--bg3)}
 .show-pw{cursor:pointer;font-size:11px;color:var(--sub);float:right;margin-top:-1px}
 .show-pw:hover{color:var(--c)}
 .cookies-note{font-size:11px;color:var(--sub);margin-top:6px;line-height:1.6;padding:10px 12px;background:rgba(255,193,7,.04);border:1px solid rgba(255,193,7,.15);border-radius:8px}
+
+/* ── Hamburger ── */
+.hamburger{display:none;flex-direction:column;justify-content:center;gap:5px;width:36px;height:36px;padding:6px;cursor:pointer;background:var(--bg3);border:1px solid var(--bdr2);border-radius:8px;flex-shrink:0}
+.hamburger span{display:block;height:2px;background:var(--text);border-radius:2px;transition:all .25s}
+
+/* ── Sidebar overlay ── */
+.sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99}
+.sidebar-overlay.open{display:block}
+
+/* ── Mobile responsive ── */
+@media(max-width:768px){
+  html,body{overflow:auto}
+  .layout{flex-direction:column;height:auto;min-height:100vh}
+  .sidebar{
+    position:fixed;top:0;left:0;bottom:0;z-index:100;
+    transform:translateX(-100%);transition:transform .28s cubic-bezier(.4,0,.2,1);
+    width:260px;min-width:260px;overflow-y:auto
+  }
+  .sidebar.open{transform:translateX(0)}
+  .main{height:100vh;display:flex;flex-direction:column}
+  .hamburger{display:flex}
+  .topbar{padding:0 12px;gap:8px;backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(13,16,32,.97)}
+  .topbar-right{gap:6px}
+  .uptime-chip{display:none}
+  .btn.btn-warn.btn-sm span.btn-label{display:none}
+  .stats-strip{overflow-x:auto;flex-wrap:nowrap}
+  .stats-strip .stat-item{min-width:90px;padding:6px 10px}
+  .stat-label{font-size:9px}
+  .stat-value{font-size:12px}
+  .tab-panel{padding:14px}
+  #log-terminal{height:calc(100vh - 260px)}
+  .row2{grid-template-columns:1fr}
+  .row3{grid-template-columns:1fr}
+  .tier-grid{grid-template-columns:1fr}
+  .section-grid{grid-template-columns:1fr}
+  .health-grid{grid-template-columns:repeat(2,1fr)}
+  .cmd-grid{grid-template-columns:1fr}
+  .page-title{font-size:13px}
+  .restart-btn{padding:5px 10px;font-size:11px}
+  #config-editor{min-height:300px}
+}
+@media(max-width:480px){
+  .health-grid{grid-template-columns:1fr}
+  .stats-strip .stat-item{min-width:70px;padding:5px 8px}
+  .topbar-right .btn{padding:5px 8px;font-size:11px}
+}
+
+/* ── Dev Center ── */
+.dc-2col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:860px){.dc-2col{grid-template-columns:1fr}}
+.dc-key-row{display:flex;gap:8px;align-items:center}
+.dc-key-row input{flex:1;min-width:0}
+.dc-key-badge{font-size:10.5px;padding:2px 9px;border-radius:6px;white-space:nowrap;flex-shrink:0;font-weight:700}
+.dc-key-set{background:rgba(0,255,159,.08);color:var(--g);border:1px solid rgba(0,255,159,.2)}
+.dc-key-unset{background:rgba(255,59,110,.08);color:var(--r);border:1px solid rgba(255,59,110,.2)}
+.dc-note{font-size:11px;color:var(--sub);line-height:1.65;padding:9px 12px;background:rgba(255,193,7,.04);border:1px solid rgba(255,193,7,.15);border-radius:8px;margin-top:6px}
+.dc-diff-file{border:1px solid var(--bdr2);border-radius:10px;overflow:hidden;margin-bottom:12px;background:#060810}
+.dc-diff-header{display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--bg3);border-bottom:1px solid var(--bdr);flex-wrap:wrap;gap:6px}
+.dc-diff-fname{font-family:monospace;font-size:12px;color:var(--c);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dc-diff-stats{display:flex;gap:6px;font-size:11.5px;font-weight:700;flex-shrink:0}
+.dc-stat-add{color:var(--g)}.dc-stat-rm{color:var(--r)}
+.dc-diff-body{font-family:'Cascadia Code','Courier New',monospace;font-size:11.5px;overflow-x:auto;max-height:400px;overflow-y:auto}
+.dc-line{display:flex;border-left:3px solid transparent;line-height:1.6}
+.dc-line-add{background:rgba(0,255,159,.07);border-left-color:var(--g)}
+.dc-line-rm{background:rgba(255,59,110,.07);border-left-color:var(--r)}
+.dc-line-ctx{}
+.dc-lnum{width:42px;text-align:right;padding:0 8px 0 4px;color:var(--sub);font-size:10.5px;flex-shrink:0;user-select:none;opacity:.7}
+.dc-lsym{width:16px;text-align:center;flex-shrink:0;color:inherit}
+.dc-ltxt{padding:0 10px 0 4px;white-space:pre;color:var(--text);min-width:0;overflow:hidden}
+.dc-line-add .dc-lsym{color:var(--g)}.dc-line-rm .dc-lsym{color:var(--r)}
+.dc-skip{padding:2px 14px;background:rgba(0,212,255,.04);color:var(--sub);font-size:10.5px;font-style:italic;border-left:3px solid var(--bdr2)}
+.dc-noop{padding:10px 14px;color:var(--sub);font-size:12px;font-style:italic}
+.dc-expl{padding:12px 14px;background:rgba(0,212,255,.04);border-radius:8px;font-size:12.5px;line-height:1.7;color:var(--text);margin-bottom:14px;border:1px solid rgba(0,212,255,.1);white-space:pre-wrap}
+.dc-git-box{font-family:monospace;font-size:11.5px;background:#060810;border:1px solid var(--bdr);border-radius:9px;padding:12px 14px;white-space:pre-wrap;max-height:180px;overflow-y:auto;line-height:1.7}
+.dc-deploy-msg{margin-top:10px;padding:9px 14px;border-radius:9px;font-size:12px;font-weight:600;display:none}
+.dc-deploy-msg.pending{background:rgba(255,193,7,.06);border:1px solid rgba(255,193,7,.2);color:var(--y)}
+.dc-deploy-msg.ok{background:rgba(0,255,159,.06);border:1px solid rgba(0,255,159,.2);color:var(--g)}
+.dc-deploy-msg.err{background:rgba(255,59,110,.06);border:1px solid rgba(255,59,110,.2);color:var(--r)}
 </style>
 </head>
 <body>
+<div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
 <div class="layout">
 
   <!-- ── Sidebar ── -->
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar">
     <div class="brand">
       <div class="brand-logo">
         <div class="brand-icon">⚡</div>
@@ -270,6 +349,8 @@ select option{background:var(--bg3)}
       <div class="nav-item" data-tab="checkpoint"><span class="nav-icon">🚧</span> Checkpoint <span class="nav-badge" id="cp-nav-badge" style="display:none;background:rgba(255,59,110,.15);border-color:rgba(255,59,110,.3);color:var(--r)">!</span></div>
       <div class="nav-item" data-tab="guards"><span class="nav-icon">🛡</span> Guards <span class="nav-badge" id="guards-score-badge" style="display:none"></span></div>
       <div class="nav-item" data-tab="crashes"><span class="nav-icon">🔬</span> Crashes <span class="nav-badge" id="crash-fp-badge" style="display:none;background:rgba(255,59,110,.15);border-color:rgba(255,59,110,.3);color:var(--r)"></span></div>
+      <div class="sidebar-section" style="margin-top:8px;border-top:1px solid var(--bdr);padding-top:12px">Developer</div>
+      <div class="nav-item" data-tab="devcenter"><span class="nav-icon">🛠</span> Dev Center</div>
     </nav>
 
     <div class="sidebar-footer" id="version-line">ZAO Bot · v2</div>
@@ -280,6 +361,9 @@ select option{background:var(--bg3)}
 
     <!-- Topbar -->
     <div class="topbar">
+      <button class="hamburger" onclick="toggleSidebar()" aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
       <div class="page-title" id="page-title">📡 Listener</div>
       <div class="topbar-right">
         <span class="uptime-chip" id="uptime-display"></span>
@@ -663,6 +747,120 @@ select option{background:var(--bg3)}
         </div>
       </div>
 
+      <!-- ── DEV CENTER ── -->
+      <div class="tab-panel" id="tab-devcenter">
+
+        <!-- Configuration -->
+        <div class="card">
+          <div class="card-title"><span class="ti">⚙️</span> Configuration
+            <button class="btn btn-primary btn-xs ml-auto" onclick="dcSaveConfig()">💾 Save Config</button>
+          </div>
+          <div class="dc-2col">
+            <div>
+              <div class="field">
+                <label>OpenRouter API Key</label>
+                <div class="dc-key-row">
+                  <input type="password" id="dc-or-key" placeholder="sk-or-…"/>
+                  <span class="dc-key-badge dc-key-unset" id="dc-or-status">Not set</span>
+                </div>
+              </div>
+              <div class="field">
+                <label>AI Model</label>
+                <select id="dc-model">
+                  <option value="anthropic/claude-3.5-sonnet">Claude 3.5 Sonnet (recommended)</option>
+                  <option value="anthropic/claude-3-haiku">Claude 3 Haiku (fast)</option>
+                  <option value="openai/gpt-4o">GPT-4o</option>
+                  <option value="openai/gpt-4o-mini">GPT-4o Mini</option>
+                  <option value="google/gemini-pro-1.5">Gemini Pro 1.5</option>
+                  <option value="meta-llama/llama-3.1-70b-instruct">Llama 3.1 70B (free)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>GitHub Token</label>
+                <div class="dc-key-row">
+                  <input type="password" id="dc-gh-token" placeholder="ghp_…"/>
+                  <span class="dc-key-badge dc-key-unset" id="dc-gh-status">Not set</span>
+                </div>
+              </div>
+              <div class="row2">
+                <div class="field">
+                  <label>Repository</label>
+                  <input type="text" id="dc-gh-repo" placeholder="username/repo"/>
+                </div>
+                <div class="field">
+                  <label>Branch</label>
+                  <input type="text" id="dc-gh-branch" placeholder="main"/>
+                </div>
+              </div>
+            </div>
+            <div>
+              <div class="field">
+                <label>Railway Token</label>
+                <div class="dc-key-row">
+                  <input type="password" id="dc-rw-token" placeholder="Railway API token…"/>
+                  <span class="dc-key-badge dc-key-unset" id="dc-rw-status">Not set</span>
+                </div>
+              </div>
+              <div class="field">
+                <label>Railway Project ID</label>
+                <input type="text" id="dc-rw-project" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/>
+              </div>
+              <div class="field">
+                <label>Railway Service ID</label>
+                <input type="text" id="dc-rw-service" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/>
+              </div>
+              <div class="dc-note">🔒 Secrets (tokens &amp; API keys) are stored server-side only and are never sent to the browser.</div>
+            </div>
+          </div>
+          <div id="dc-config-msg" class="fmsg" style="margin-top:10px"></div>
+        </div>
+
+        <!-- AI Prompt -->
+        <div class="card">
+          <div class="card-title"><span class="ti">🤖</span> AI Code Generator</div>
+          <div class="field">
+            <label>Describe the change you want</label>
+            <textarea id="dc-prompt" rows="5" placeholder="e.g. Add a new !ping command that replies with the bot's uptime and current ping latency. Include rate limiting of 1 use per 10 seconds per user.&#10;&#10;The AI will automatically read the relevant codebase files as context."></textarea>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <button class="btn btn-primary" onclick="dcGenerate()" id="dc-gen-btn">🚀 Generate Changes</button>
+            <span id="dc-gen-status" style="font-size:12px;color:var(--sub)"></span>
+          </div>
+        </div>
+
+        <!-- AI Response + Diff Preview -->
+        <div class="card" id="dc-response-card" style="display:none">
+          <div class="card-title"><span class="ti">💡</span> AI Response &amp; Diff Preview
+            <div class="ml-auto" style="display:flex;gap:8px">
+              <button class="btn btn-ghost btn-sm" onclick="dcDiscard()">✕ Discard</button>
+              <button class="btn btn-success btn-sm" onclick="dcApply()" id="dc-apply-btn">✓ Apply All Changes</button>
+            </div>
+          </div>
+          <div id="dc-explanation" class="dc-expl" style="display:none"></div>
+          <div id="dc-diffs-container"></div>
+          <div id="dc-apply-result" class="fmsg" style="margin-top:10px"></div>
+        </div>
+
+        <!-- Git & Deploy -->
+        <div class="card">
+          <div class="card-title"><span class="ti">🔀</span> Git &amp; Deploy
+            <button class="btn btn-ghost btn-xs ml-auto" onclick="dcLoadGitStatus()">↺ Refresh</button>
+          </div>
+          <div id="dc-git-status-box" class="dc-git-box" style="margin-bottom:14px;color:var(--sub)">Click Refresh to load git status…</div>
+          <div class="field">
+            <label>Commit Message</label>
+            <input type="text" id="dc-commit-msg" placeholder="feat: AI-generated changes via Dev Center"/>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-success" onclick="dcCommit()">📤 Commit &amp; Push to GitHub</button>
+            <button class="btn btn-purple" onclick="dcDeploy()">🚀 Deploy to Railway</button>
+            <button class="btn btn-danger btn-sm" onclick="dcRevert()">⏪ Revert Last Commit</button>
+          </div>
+          <div id="dc-deploy-msg" class="dc-deploy-msg"></div>
+        </div>
+
+      </div>
+
     </div>
   </div>
 </div>
@@ -688,6 +886,18 @@ function toast(msg, type) {
   t._t = setTimeout(() => t.className = '', 3200);
 }
 
+// ─── Sidebar toggle (mobile) ────────────────────────────────
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  const ov = document.getElementById('sidebar-overlay');
+  const open = sb.classList.toggle('open');
+  ov.classList.toggle('open', open);
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebar-overlay').classList.remove('open');
+}
+
 // ─── Tab navigation ─────────────────────────────────────────
 const tabTitles = {
   listener:   '📡 Listener',
@@ -700,7 +910,8 @@ const tabTitles = {
   groups:     '👥 Groups',
   checkpoint: '🚧 Checkpoint & Prevention',
   guards:     '🛡 Guards Dashboard',
-  crashes:    '🔬 Crash Fingerprinter'
+  crashes:    '🔬 Crash Fingerprinter',
+  devcenter:  '🛠 Dev Center'
 };
 
 document.querySelectorAll('.nav-item').forEach(el => {
@@ -720,6 +931,8 @@ document.querySelectorAll('.nav-item').forEach(el => {
     if (tab === 'checkpoint')  { loadCheckpoint(); }
     if (tab === 'guards')      { loadGuards(); }
     if (tab === 'crashes')     { loadCrashes(); }
+    if (tab === 'devcenter')   { dcLoadConfig(); dcLoadGitStatus(); }
+    closeSidebar();
   });
 });
 
@@ -1358,17 +1571,25 @@ async function loadHealth() {
 }
 
 // ─── Restart ─────────────────────────────────────────────────
-function restartBot() {
+async function restartBot() {
   if (!confirm('Restart the ZAO bot? It will reconnect automatically.')) return;
-  fetch('/api/bot/restart', { method: 'POST' }).catch(() => {});
-  toast('Restart signal sent…', 'warn');
+  try {
+    const r = await fetch('/api/restart', { method: 'POST' });
+    const d = await r.json();
+    if (d.ok) toast('Restart signal sent ✓', 'warn');
+    else toast('Restart failed: ' + (d.error || 'unknown'), 'err');
+  } catch (_) { toast('Could not reach server', 'err'); }
 }
 
 // ─── Shutdown ────────────────────────────────────────────────
-function shutdownBot() {
+async function shutdownBot() {
   if (!confirm('Shutdown ZAO completely? Main.js watchdog will be stopped. You must restart the workflow manually.')) return;
-  fetch('/api/bot/shutdown', { method: 'POST' }).catch(() => {});
-  toast('Shutdown signal sent…', 'err');
+  try {
+    const r = await fetch('/api/shutdown', { method: 'POST' });
+    const d = await r.json();
+    if (d.ok) toast('Shutdown signal sent ✓', 'err');
+    else toast('Shutdown failed: ' + (d.error || 'unknown'), 'err');
+  } catch (_) { toast('Shutdown sent (connection closed)', 'err'); }
 }
 
 // ─── Stats Tab ───────────────────────────────────────────────
@@ -1988,6 +2209,292 @@ function groupSendMsgModal(tid, name) {
     if (d.ok) toast('✓ Message sent!', 'ok');
     else toast('✗ ' + (d.error || 'Failed'), 'err');
   }).catch(() => toast('Bot not connected', 'err'));
+}
+
+// ═══════════════════════════════════════════════════════════
+// ─── DEV CENTER ─────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════
+
+let _dcChanges = null;
+
+// ── Config ──────────────────────────────────────────────────
+async function dcLoadConfig() {
+  try {
+    const s = await fetch('/api/devcenter/config').then(r => r.json());
+    _dcApplyStatus(s);
+  } catch (_) {}
+}
+
+function _dcApplyStatus(s) {
+  _dcSetBadge('dc-or-status', s.openrouterApiKeySet);
+  _dcSetBadge('dc-gh-status', s.githubTokenSet);
+  _dcSetBadge('dc-rw-status', s.railwayTokenSet);
+  const mdl = document.getElementById('dc-model');
+  if (mdl && s.openrouterModel) mdl.value = s.openrouterModel;
+  _dcVal('dc-gh-repo',    s.githubRepo    || '');
+  _dcVal('dc-gh-branch',  s.githubBranch  || 'main');
+  _dcVal('dc-rw-project', s.railwayProjectId || '');
+  _dcVal('dc-rw-service', s.railwayServiceId || '');
+}
+
+function _dcSetBadge(id, isSet) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = isSet ? '✓ Configured' : 'Not set';
+  el.className = 'dc-key-badge ' + (isSet ? 'dc-key-set' : 'dc-key-unset');
+}
+
+function _dcVal(id, v) {
+  const el = document.getElementById(id);
+  if (el) el.value = v;
+}
+
+async function dcSaveConfig() {
+  const msg = document.getElementById('dc-config-msg');
+  const payload = {
+    openrouterModel  : document.getElementById('dc-model').value,
+    openrouterApiKey : document.getElementById('dc-or-key').value,
+    githubToken      : document.getElementById('dc-gh-token').value,
+    githubRepo       : document.getElementById('dc-gh-repo').value.trim(),
+    githubBranch     : document.getElementById('dc-gh-branch').value.trim() || 'main',
+    railwayToken     : document.getElementById('dc-rw-token').value,
+    railwayProjectId : document.getElementById('dc-rw-project').value.trim(),
+    railwayServiceId : document.getElementById('dc-rw-service').value.trim()
+  };
+  try {
+    const r = await fetch('/api/devcenter/config', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    }).then(r => r.json());
+    if (r.ok) {
+      _dcApplyStatus(r.status);
+      // Clear password fields after save
+      ['dc-or-key','dc-gh-token','dc-rw-token'].forEach(id => _dcVal(id, ''));
+      msg.className = 'fmsg ok'; msg.textContent = '✓ Config saved!'; msg.style.display = 'block';
+      toast('Config saved', 'ok');
+    } else {
+      msg.className = 'fmsg err'; msg.textContent = '✗ ' + (r.error || 'Save failed'); msg.style.display = 'block';
+    }
+  } catch (e) { msg.className = 'fmsg err'; msg.textContent = '✗ ' + e.message; msg.style.display = 'block'; }
+  clearTimeout(msg._t); msg._t = setTimeout(() => msg.style.display = 'none', 4000);
+}
+
+// ── Generate ─────────────────────────────────────────────────
+async function dcGenerate() {
+  const prompt = document.getElementById('dc-prompt').value.trim();
+  if (!prompt) { toast('Enter a prompt first', 'warn'); return; }
+  const btn = document.getElementById('dc-gen-btn');
+  const status = document.getElementById('dc-gen-status');
+  btn.disabled = true;
+  status.innerHTML = '<span class="spin"></span> Sending to AI… (may take up to 60s)';
+  document.getElementById('dc-response-card').style.display = 'none';
+  _dcChanges = null;
+  try {
+    const r = await fetch('/api/devcenter/generate', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ prompt })
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || 'Generation failed');
+    _dcChanges = d.result.changes;
+    _dcShowResponse(d.result);
+    status.textContent = `✓ Done — ${d.result.changes.length} file(s) to change`;
+  } catch (e) {
+    status.textContent = '✗ ' + e.message;
+    toast('AI generation failed', 'err');
+  } finally { btn.disabled = false; }
+}
+
+function _dcShowResponse(result) {
+  const card = document.getElementById('dc-response-card');
+  const expl = document.getElementById('dc-explanation');
+  const cont = document.getElementById('dc-diffs-container');
+  card.style.display = '';
+  if (result.explanation) {
+    expl.textContent = result.explanation;
+    expl.style.display = '';
+  } else { expl.style.display = 'none'; }
+  cont.innerHTML = '';
+  if (!result.changes || result.changes.length === 0) {
+    cont.innerHTML = '<div class="dc-noop" style="font-size:13px">The AI made no file changes.</div>';
+    return;
+  }
+  result.changes.forEach(c => { cont.appendChild(_dcRenderDiff(c)); });
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function _dcRenderDiff(change) {
+  const wrap = document.createElement('div');
+  wrap.className = 'dc-diff-file';
+  const { file, action, diff } = change;
+  const added   = diff ? diff.added   : 0;
+  const removed = diff ? diff.removed : 0;
+  const lines   = diff ? diff.lines   : [];
+  const isNew   = action === 'create';
+  const isDel   = action === 'delete';
+
+  wrap.innerHTML = `
+    <div class="dc-diff-header">
+      <span class="dc-diff-fname">${escHtml(file)}</span>
+      ${isNew ? '<span class="badge badge-live" style="font-size:10px">NEW</span>' : ''}
+      ${isDel ? '<span class="badge badge-off" style="font-size:10px">DELETE</span>' : ''}
+      <span class="dc-diff-stats">
+        ${added   > 0 ? `<span class="dc-stat-add">+${added}</span>` : ''}
+        ${removed > 0 ? `<span class="dc-stat-rm">-${removed}</span>` : ''}
+      </span>
+      <button class="btn btn-ghost btn-xs" style="margin-left:auto" onclick="dcToggleFullDiff(this)">Show full</button>
+    </div>
+    <div class="dc-diff-body">${isDel ? '<div class="dc-noop">This file will be deleted.</div>' : _dcBuildDiffHTML(lines, false)}</div>`;
+  return wrap;
+}
+
+function _dcBuildDiffHTML(lines, showFull) {
+  if (!lines || lines.length === 0) return '<div class="dc-noop">No diff data.</div>';
+  const CTX = 3;
+  const changed = new Set();
+  lines.forEach((l, i) => { if (l.t !== '=') for (let k = Math.max(0,i-CTX); k <= Math.min(lines.length-1,i+CTX); k++) changed.add(k); });
+
+  let html = '', skipCount = 0;
+
+  function flushSkip() {
+    if (skipCount > 0) { html += `<div class="dc-skip">⋯ ${skipCount} unchanged line${skipCount>1?'s':''} ⋯</div>`; skipCount = 0; }
+  }
+
+  if (showFull || changed.size === lines.length) {
+    lines.forEach(l => { html += _dcLineHTML(l); });
+  } else {
+    lines.forEach((l, i) => {
+      if (changed.has(i)) { flushSkip(); html += _dcLineHTML(l); }
+      else skipCount++;
+    });
+    flushSkip();
+  }
+  return html || '<div class="dc-noop">No changes detected.</div>';
+}
+
+function _dcLineHTML(l) {
+  const cls = l.t === '+' ? 'dc-line dc-line-add' : l.t === '-' ? 'dc-line dc-line-rm' : 'dc-line dc-line-ctx';
+  const sym = l.t === '+' ? '+' : l.t === '-' ? '-' : ' ';
+  const num = l.an || l.bn || l.n || '';
+  return `<div class="${cls}"><span class="dc-lnum">${num}</span><span class="dc-lsym">${sym}</span><span class="dc-ltxt">${escHtml((l.text === undefined ? '' : String(l.text)))}</span></div>`;
+}
+
+function dcToggleFullDiff(btn) {
+  const body = btn.closest('.dc-diff-file').querySelector('.dc-diff-body');
+  const change = _dcChanges && _dcChanges.find(c => btn.closest('.dc-diff-file').querySelector('.dc-diff-fname').textContent === c.file);
+  const isShowingFull = btn.textContent === 'Collapse';
+  if (isShowingFull) {
+    if (change) body.innerHTML = _dcBuildDiffHTML(change.diff && change.diff.lines, false);
+    btn.textContent = 'Show full';
+  } else {
+    if (change) body.innerHTML = _dcBuildDiffHTML(change.diff && change.diff.lines, true);
+    btn.textContent = 'Collapse';
+  }
+}
+
+function dcDiscard() {
+  _dcChanges = null;
+  document.getElementById('dc-response-card').style.display = 'none';
+  document.getElementById('dc-gen-status').textContent = '';
+  document.getElementById('dc-apply-result').style.display = 'none';
+}
+
+// ── Apply ────────────────────────────────────────────────────
+async function dcApply() {
+  if (!_dcChanges || _dcChanges.length === 0) { toast('No changes to apply', 'warn'); return; }
+  const fileList = _dcChanges.map(c => c.file).join(', ');
+  if (!confirm(`Apply ${_dcChanges.length} file change(s)?\n\n${fileList}\n\nThis will overwrite existing files. Continue?`)) return;
+  const btn = document.getElementById('dc-apply-btn');
+  const res = document.getElementById('dc-apply-result');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/devcenter/apply', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ changes: _dcChanges.map(c => ({ file: c.file, action: c.action, content: c.content })) })
+    }).then(r => r.json());
+    if (r.ok) {
+      const ok  = r.results.filter(x => x.ok).length;
+      const bad = r.results.filter(x => !x.ok);
+      res.className = bad.length ? 'fmsg warn' : 'fmsg ok';
+      res.textContent = bad.length
+        ? `⚠ ${ok} applied, ${bad.length} failed: ${bad.map(x => x.file + ': ' + x.error).join('; ')}`
+        : `✓ ${ok} file(s) applied successfully. Remember to commit & push.`;
+      res.style.display = 'block';
+      toast(ok + ' change(s) applied', 'ok');
+      dcLoadGitStatus();
+    } else throw new Error(r.error || 'Apply failed');
+  } catch (e) {
+    res.className = 'fmsg err'; res.textContent = '✗ ' + e.message; res.style.display = 'block';
+    toast('Apply failed', 'err');
+  } finally { btn.disabled = false; }
+}
+
+// ── Git status ───────────────────────────────────────────────
+async function dcLoadGitStatus() {
+  const box = document.getElementById('dc-git-status-box');
+  box.textContent = 'Loading…';
+  try {
+    const d = await fetch('/api/devcenter/git-status').then(r => r.json());
+    if (!d.ok) { box.textContent = '✗ ' + (d.error || 'Failed'); return; }
+    let text = `Branch: ${d.branch || '—'}\n`;
+    text += d.status ? `\nChanged files:\n${d.status}` : '\nWorking tree clean';
+    if (d.recentCommits) text += `\n\nRecent commits:\n${d.recentCommits}`;
+    box.textContent = text;
+  } catch (_) { box.textContent = '✗ Could not reach server'; }
+}
+
+// ── Commit & push ────────────────────────────────────────────
+async function dcCommit() {
+  const msg = document.getElementById('dc-commit-msg').value.trim();
+  if (!msg) { toast('Enter a commit message', 'warn'); return; }
+  const deploy = document.getElementById('dc-deploy-msg');
+  _dcDeployStatus(deploy, 'pending', '⏳ Committing & pushing…');
+  try {
+    const r = await fetch('/api/devcenter/commit', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ message: msg })
+    }).then(r => r.json());
+    if (r.ok) {
+      _dcDeployStatus(deploy, 'ok', r.noop ? '✓ Nothing to commit — working tree clean' : `✓ Pushed! ${r.commit || ''}`);
+      toast('Pushed to GitHub ✓', 'ok');
+      dcLoadGitStatus();
+    } else throw new Error(r.error || 'Commit failed');
+  } catch (e) { _dcDeployStatus(deploy, 'err', '✗ ' + e.message); toast('Push failed', 'err'); }
+}
+
+// ── Deploy ───────────────────────────────────────────────────
+async function dcDeploy() {
+  const deploy = document.getElementById('dc-deploy-msg');
+  if (!confirm('Deploy to Railway?\n\nThis will trigger a new deployment using the latest pushed commit.')) return;
+  _dcDeployStatus(deploy, 'pending', '⏳ Triggering Railway deployment…');
+  try {
+    const r = await fetch('/api/devcenter/deploy', { method: 'POST' }).then(r => r.json());
+    if (r.ok) {
+      _dcDeployStatus(deploy, 'ok', `✓ Deployment triggered! ID: ${r.deploymentId || '—'} · Status: ${r.status || 'queued'}`);
+      toast('Deployment triggered ✓', 'ok');
+    } else throw new Error(r.error || 'Deploy failed');
+  } catch (e) { _dcDeployStatus(deploy, 'err', '✗ ' + e.message); toast('Deploy failed', 'err'); }
+}
+
+// ── Revert ───────────────────────────────────────────────────
+async function dcRevert() {
+  if (!confirm('Revert the last commit?\n\nThis creates a new "revert" commit undoing the previous one. The push will still need to be done manually or via Commit & Push.')) return;
+  const deploy = document.getElementById('dc-deploy-msg');
+  _dcDeployStatus(deploy, 'pending', '⏳ Reverting…');
+  try {
+    const r = await fetch('/api/devcenter/revert', { method: 'POST' }).then(r => r.json());
+    if (r.ok) {
+      _dcDeployStatus(deploy, 'ok', `✓ Reverted. New HEAD: ${r.lastCommit || '—'}`);
+      toast('Reverted ✓', 'ok');
+      dcLoadGitStatus();
+    } else throw new Error(r.error || 'Revert failed');
+  } catch (e) { _dcDeployStatus(deploy, 'err', '✗ ' + e.message); toast('Revert failed', 'err'); }
+}
+
+function _dcDeployStatus(el, type, text) {
+  el.className = 'dc-deploy-msg ' + type;
+  el.textContent = text;
+  el.style.display = 'block';
 }
 
 async function groupLeaveFromList(tid, name) {
