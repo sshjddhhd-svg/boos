@@ -6,15 +6,18 @@ ZAO is a Facebook Messenger chatbot built on Node.js. It connects to Facebook us
 
 Key capabilities:
 - Facebook Messenger bot with command and event system (~53 active commands)
-- Web panel served via HTTP (port 5000) with SSE-based live logging
+- **ZAO V3 Panel** (port 5000) — Inter font, deep dark glass morphism UI with ZAO V3 badge, cyberpunk accent colors, SSE live logs, stats strip, all tabs intact
 - Anti-suspension and stealth measures to avoid Facebook bot detection
 - Session state persistence with cookie snapshots and atomic writes
 - Auto-restart watchdog with configurable retry limits and burst guard
 - MQTT health monitoring with backoff-based reconnection
-- Human typing simulation to mimic real user behavior
+- Human typing simulation to mimic real user behavior (`includes/humanStealth.js` — 6-layer proactive stealth, wired as engine 2c in ZAO.js line 796)
 - Motor/scheduler commands that send periodic messages to groups
 - SQLite + MongoDB dual database setup (Sequelize for SQLite, Mongoose for MongoDB)
 - **CrashFingerprinter** (`includes/crashFingerprinter.js`): tracks, deduplicates, and persists crash signatures from bot subprocess stderr/stdout. Exposed via `GET /api/crash-fingerprints` and `DELETE /api/crash-fingerprints`. Panel "Crashes" tab shows deduplicated error signatures with counts, exit codes, timestamps, and snippet context.
+- **Dev Center** (`includes/devCenter.js`): AI code generator with two modes — Single Agent (OpenRouter, requires API key) and Multi-Agent Pipeline (Pollinations AI, completely free, no key). Pipeline: Analyst → Implementer → Reviewer, each calling Pollinations AI. Smart versioning saves generation history to `data/dc-versions.json`. Routes: `POST /api/devcenter/pipeline`, `GET /api/devcenter/versions`.
+- **Guards Dashboard**: 9-guard live health scoring (Error Budget, Command Sandbox, MQTT Health, Event-Loop Guard, Auto-Lock, Anti-Suspension, Network Probe, Disk Guard, Keep-Alive/Session)
+- **E2EE Labyrinth** (`includes/labyrinth/index.js`): Signal-protocol-inspired E2EE with OPK replenishment and PIN warning
 
 ---
 

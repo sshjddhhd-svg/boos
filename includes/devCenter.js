@@ -4,13 +4,15 @@ const fs   = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 
-const ROOT        = path.join(__dirname, '..');
-const CONFIG_PATH = path.join(ROOT, 'devcenter.config.json');
+const ROOT         = path.join(__dirname, '..');
+const CONFIG_PATH  = path.join(ROOT, 'devcenter.config.json');
+const VERSIONS_PATH = path.join(ROOT, 'data', 'dc-versions.json');
 
 const DEFAULT_CONFIG = {
   openrouterModel : 'anthropic/claude-3.5-sonnet',
   githubRepo      : '',
-  githubBranch    : 'main'
+  githubBranch    : 'main',
+  pipelineMode    : false
 };
 
 // ─── Config ──────────────────────────────────────────────────
@@ -34,7 +36,8 @@ function configStatus(cfg) {
     openrouterApiKeySet: !!(process.env.OPENROUTER_API_KEY || cfg.openrouterApiKey),
     githubRepo        : cfg.githubRepo   || '',
     githubBranch      : cfg.githubBranch || 'main',
-    githubTokenSet    : !!(process.env.GITHUB_TOKEN  || cfg.githubToken)
+    githubTokenSet    : !!(process.env.GITHUB_TOKEN  || cfg.githubToken),
+    pipelineMode      : cfg.pipelineMode || false
   };
 }
 
@@ -42,7 +45,7 @@ function configStatus(cfg) {
 
 const IGNORE_DIRS = new Set([
   'node_modules', '.git', 'backups', 'nkxfca_database',
-  'Fca_Database', 'cache', '.cache', 'attached_assets', '.local'
+  'Fca_Database', 'cache', '.cache', 'attached_assets', '.local', 'white'
 ]);
 
 function getFileTree(dir, prefix, depth) {
@@ -129,13 +132,15 @@ function loadContextFiles(prompt) {
 
   if (kw('stealth','human','simulation','delay','typing')) {
     addFile('includes/stealthEngine.js');
-    addFile('includes/humanTyping.js');
+    addFile('includes/humanStealth.js');
   }
 
   if (kw('database','db','sqlite','mongo','sequelize')) addFile('DB/index.js');
   if (kw('health','mqtt health','reconnect'))            addFile('includes/mqttHealthCheck.js');
   if (kw('listen','message handler','dispatch'))         addFile('includes/listen.js');
-  if (kw('devcenter','dev center','github','railway'))   addFile('includes/devCenter.js');
+  if (kw('devcenter','dev center','github'))             addFile('includes/devCenter.js');
+  if (kw('e2ee','labyrinth','encrypt','signal'))         addFile('includes/labyrinth/index.js');
+  if (kw('human sim','activity sim'))                    addFile('includes/HumanActivitySimulator.js');
 
   const fileMatches = prompt.match(/[\w./\\-]+\.(js|json|md|txt|lang)/g) || [];
   fileMatches.forEach(f => addFile(f.replace(/\\/g, '/')));
@@ -150,7 +155,6 @@ function computeLineDiff(original, modified) {
   const b = (modified  || '').split('\n');
   let added = 0, removed = 0;
 
-  // Sequential fallback for large files
   if (a.length > 400 || b.length > 400) {
     const lines = [];
     const max = Math.max(a.length, b.length);
@@ -165,7 +169,6 @@ function computeLineDiff(original, modified) {
     return { lines, added, removed };
   }
 
-  // LCS-based diff for smaller files
   const m = a.length, n = b.length;
   const dp = Array.from({ length: m+1 }, () => new Int32Array(n+1));
   for (let i = 1; i <= m; i++)
@@ -185,6 +188,155 @@ function computeLineDiff(original, modified) {
   }
   trace.reverse();
   return { lines: trace, added, removed };
+}
+
+// ─── Pollinations AI (free, no key needed) ───────────────────
+
+async function callPollinations(messages) {
+  const endpoints = [
+    'https://text.pollinations.ai/openai',
+  ];
+  for (const url of endpoints) {
+    try {
+      const { default: fetch } = await (async () => {
+        try { return { default: require('node-fetch') }; } catch (_) {}
+        const http = require('https');
+        return {
+          default: (u, opts) => new Promise((res, rej) => {
+            const body = opts.body;
+            const parsed = new URL(u);
+            const req = http.request({
+              hostname: parsed.hostname, path: parsed.pathname,
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }
+            }, (r) => {
+              let d = '';
+              r.on('data', c => d += c);
+              r.on('end', () => res({ ok: r.statusCode < 400, json: () => JSON.parse(d) }));
+            });
+            req.on('error', rej);
+            req.write(body);
+            req.end();
+          })
+        };
+      })();
+
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'openai',
+          messages,
+          stream: false,
+          seed: Math.floor(Math.random() * 99999)
+        })
+      });
+      if (!resp.ok) continue;
+      const data = await resp.json();
+      const reply = data?.choices?.[0]?.message?.content;
+      if (reply) return reply;
+    } catch (_) {}
+  }
+  throw new Error('Pollinations AI unavailable — check internet connection.');
+}
+
+// ─── Multi-Agent Pipeline ────────────────────────────────────
+
+const PIPELINE_AGENTS = {
+  analyst: {
+    name: 'Analyst',
+    icon: '🔍',
+    systemPrompt: `You are an expert Node.js code analyst specialising in Facebook Messenger bots. Your job is to analyse the request and codebase, identify what needs to change and why, and produce a clear, concise analysis plan. Be precise and technical.`
+  },
+  implementer: {
+    name: 'Implementer',
+    icon: '💻',
+    systemPrompt: `You are an expert Node.js developer for Facebook Messenger bots. Based on the analyst's plan, write the actual code changes. Return ONLY valid JSON in this exact format (no markdown fences):
+{"explanation":"what changed","changes":[{"file":"path/to/file.js","action":"modify","content":"full new file content"}]}
+Valid actions: modify, create, delete. Return complete file content for every modified file.`
+  },
+  reviewer: {
+    name: 'Reviewer',
+    icon: '✅',
+    systemPrompt: `You are a senior code reviewer for Facebook Messenger bots. Review the implementer's changes for correctness, safety, and completeness. If the JSON is valid and safe, respond with: APPROVED\n\nIf there are issues, respond with: ISSUES FOUND\n<list issues>`
+  }
+};
+
+async function runMultiAgentPipeline(prompt, contextFiles, cfg) {
+  const steps = [];
+  const tree = getFileTree(ROOT);
+  let ctxText = `## Project Structure\n\`\`\`\n${tree}\`\`\`\n\n`;
+  for (const f of contextFiles.slice(0, 6)) {
+    ctxText += `## ${f.path}\n\`\`\`js\n${f.content}\n\`\`\`\n\n`;
+  }
+
+  // Step 1: Analyst
+  const analystMsgs = [
+    { role: 'system', content: PIPELINE_AGENTS.analyst.systemPrompt },
+    { role: 'user', content: `${ctxText}\n## Developer Request\n${prompt}\n\nAnalyse what changes are needed.` }
+  ];
+  const analystReply = await callPollinations(analystMsgs);
+  steps.push({ agent: 'analyst', name: PIPELINE_AGENTS.analyst.name, icon: PIPELINE_AGENTS.analyst.icon, reply: analystReply });
+
+  // Step 2: Implementer
+  const SYSTEM_PROMPT_IMPL = `You are an expert Node.js developer embedded in ZAO Bot's Dev Center. ZAO Bot is a Facebook Messenger bot with stealth/anti-detection, E2EE, multi-account session management, command/event system, and an HTTP control panel.\n\nRESPOND WITH ONLY VALID JSON — no markdown fences:\n{"explanation":"Clear description","changes":[{"file":"path/relative/to/root.js","action":"modify","content":"complete new file content"}]}\nValid actions: modify, create, delete. Rules: match existing code style, minimise changes, never remove stealth/E2EE features.`;
+
+  const implMsgs = [
+    { role: 'system', content: SYSTEM_PROMPT_IMPL },
+    { role: 'user', content: `${ctxText}\n## Developer Request\n${prompt}\n\n## Analyst's Analysis\n${analystReply}\n\nNow implement the changes. Return only valid JSON.` }
+  ];
+  const implReply = await callPollinations(implMsgs);
+  steps.push({ agent: 'implementer', name: PIPELINE_AGENTS.implementer.name, icon: PIPELINE_AGENTS.implementer.icon, reply: implReply });
+
+  // Parse implementer output
+  let parsed = { explanation: '', changes: [] };
+  try {
+    const fence = implReply.match(/```(?:json)?\s*([\s\S]*?)```/);
+    const jsonStr = fence ? fence[1].trim() : implReply;
+    const braceMatch = jsonStr.match(/\{[\s\S]*\}/);
+    parsed = JSON.parse(braceMatch ? braceMatch[0] : jsonStr);
+    if (!Array.isArray(parsed.changes)) parsed.changes = [];
+  } catch (_) {
+    parsed.explanation = implReply;
+  }
+
+  // Step 3: Reviewer
+  const reviewMsgs = [
+    { role: 'system', content: PIPELINE_AGENTS.reviewer.systemPrompt },
+    { role: 'user', content: `Original request: ${prompt}\n\nAnalyst's plan:\n${analystReply}\n\nImplementer's JSON output:\n${implReply}\n\nIs the implementation correct and safe?` }
+  ];
+  const reviewReply = await callPollinations(reviewMsgs);
+  steps.push({ agent: 'reviewer', name: PIPELINE_AGENTS.reviewer.name, icon: PIPELINE_AGENTS.reviewer.icon, reply: reviewReply });
+
+  return { steps, result: parsed };
+}
+
+// ─── Versioning ───────────────────────────────────────────────
+
+function loadVersions() {
+  try {
+    if (fs.existsSync(VERSIONS_PATH))
+      return JSON.parse(fs.readFileSync(VERSIONS_PATH, 'utf-8'));
+  } catch (_) {}
+  return [];
+}
+
+function saveVersion(prompt, result) {
+  try {
+    if (!fs.existsSync(path.dirname(VERSIONS_PATH)))
+      fs.mkdirSync(path.dirname(VERSIONS_PATH), { recursive: true });
+    const versions = loadVersions();
+    versions.push({
+      id: Date.now(),
+      ts: new Date().toISOString(),
+      prompt: (prompt || '').substring(0, 200),
+      files: (result.changes || []).map(c => c.file),
+      explanation: (result.explanation || '').substring(0, 300)
+    });
+    // Keep last 20 versions
+    if (versions.length > 20) versions.splice(0, versions.length - 20);
+    fs.writeFileSync(VERSIONS_PATH, JSON.stringify(versions, null, 2), 'utf-8');
+  } catch (_) {}
 }
 
 // ─── OpenRouter ──────────────────────────────────────────────
@@ -215,7 +367,7 @@ Rules:
 async function callOpenRouter(prompt, contextFiles, cfg) {
   const axios  = require('axios');
   const apiKey = process.env.OPENROUTER_API_KEY || cfg.openrouterApiKey || '';
-  if (!apiKey) throw new Error('OpenRouter API key not configured. Add it in Dev Center → Configuration.');
+  if (!apiKey) throw new Error('OpenRouter API key not configured. Add it in Dev Center → Configuration, or use Pipeline mode (free).');
 
   const tree = getFileTree(ROOT);
   let context = `## Project Structure\n\`\`\`\n${tree}\`\`\`\n\n`;
@@ -351,5 +503,6 @@ module.exports = {
   readConfig, saveConfig, configStatus,
   loadContextFiles, callOpenRouter,
   prepareChangesWithDiff, applyChanges,
-  gitStatus, gitCommitAndPush, gitRevert
+  gitStatus, gitCommitAndPush, gitRevert,
+  runMultiAgentPipeline, loadVersions, saveVersion
 };

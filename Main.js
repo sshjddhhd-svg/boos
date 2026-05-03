@@ -430,6 +430,25 @@ const server = http.createServer(async (req, res) => {
         return jsonRes(res, result);
       }
 
+      if (sub === 'pipeline' && method === 'POST') {
+        const body = await readBody(req);
+        const { prompt } = body;
+        if (!prompt) return jsonRes(res, { ok: false, error: 'prompt required' }, 400);
+        const cfg = dc.readConfig();
+        const contextFiles = dc.loadContextFiles(prompt);
+        try {
+          const pipelineResult = await dc.runMultiAgentPipeline(prompt, contextFiles, cfg);
+          const withDiff = dc.prepareChangesWithDiff(pipelineResult.result);
+          return jsonRes(res, { ok: true, steps: pipelineResult.steps, result: withDiff });
+        } catch (e) {
+          return jsonRes(res, { ok: false, error: e.message }, 500);
+        }
+      }
+
+      if (sub === 'versions' && method === 'GET') {
+        return jsonRes(res, { ok: true, versions: dc.loadVersions() });
+      }
+
       return jsonRes(res, { error: 'Unknown Dev Center endpoint' }, 404);
     }
 
