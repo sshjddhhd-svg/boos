@@ -22,33 +22,6 @@
   },
   "OPKs": [
     {
-      "id": 1777731547761,
-      "kp": {
-        "pub": "MCowBQYDK2VuAyEAmMTsvWJAYp/kRzEiTyGyiCTvx4kYdHMhKIlK1C/OjTo=",
-        "priv": {
-          "plain": "MC4CAQAwBQYDK2VuBCIEIADAgSlI6GplaB53ernenP2JCSM19f4dyVnBOaQ4b0ha"
-        }
-      }
-    },
-    {
-      "id": 1777731547762,
-      "kp": {
-        "pub": "MCowBQYDK2VuAyEAtD9xCiWvUdjAAlY47aTuL7OfNTaGOtzIDk5oHGyUTwg=",
-        "priv": {
-          "plain": "MC4CAQAwBQYDK2VuBCIEIEANNwdr5glJWsEwpumW0WnhQEm18oGS6T9KvNHDlspN"
-        }
-      }
-    },
-    {
-      "id": 1777731547763,
-      "kp": {
-        "pub": "MCowBQYDK2VuAyEAWbS/gUIThgTHDkuZIbbZ1zwZMqd8wm//LTEBhkGb7TM=",
-        "priv": {
-          "plain": "MC4CAQAwBQYDK2VuBCIEIJh4pJD9Omx6QIY1GIRI4Xh7jglwi+NktDJf+wlYeT9J"
-        }
-      }
-    },
-    {
       "id": 1777731547765,
       "kp": {
         "pub": "MCowBQYDK2VuAyEAzPJlU+VkxNZjvcbPM/R3YZmJJemkYQ6V6O1nWh4zkGc=",
