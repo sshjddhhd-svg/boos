@@ -216,6 +216,18 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
+  // ── Public healthcheck endpoint (no auth required) ──────────────────────
+  if (pathname === '/api/status' && method === 'GET') {
+    return jsonRes(res, {
+      status: 'running',
+      bot: 'ZAO',
+      restarts,
+      uptime: Math.floor(process.uptime()),
+      botAlive: botChild !== null,
+      time: new Date().toISOString()
+    });
+  }
+
   // ── Auth gate ────────────────────────────────────────────────────────────
   if (!isAuthed(req)) {
     if (pathname.startsWith('/api/')) {
@@ -236,17 +248,6 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(503);
         return res.end('<h2>Panel not found. Build may be incomplete.</h2>');
       }
-    }
-
-    if (pathname === '/api/status' && method === 'GET') {
-      return jsonRes(res, {
-        status: 'running',
-        bot: 'ZAO',
-        restarts,
-        uptime: Math.floor(process.uptime()),
-        botAlive: botChild !== null,
-        time: new Date().toISOString()
-      });
     }
 
     // [ADDED Djamel] — Public health endpoint for external uptime monitors
