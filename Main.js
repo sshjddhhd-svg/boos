@@ -367,6 +367,78 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // ─── Dev Center ──────────────────────────────────────────────
+    if (pathname.startsWith('/api/devcenter/')) {
+      const dc = (() => { try { return require('./includes/devCenter'); } catch (e) { return null; } })();
+      if (!dc) return jsonRes(res, { error: 'Dev Center module failed to load' }, 503);
+      const sub = pathname.slice('/api/devcenter/'.length);
+
+      if (sub === 'config' && method === 'GET') {
+        return jsonRes(res, dc.configStatus(dc.readConfig()));
+      }
+
+      if (sub === 'config' && method === 'POST') {
+        const body = JSON.parse(await readBody(req));
+        const SECRET_FIELDS = ['openrouterApiKey', 'githubToken', 'railwayToken'];
+        const current = dc.readConfig();
+        const next = { ...current };
+        Object.entries(body).forEach(([k, v]) => {
+          if (SECRET_FIELDS.includes(k)) {
+            if (v && v.trim() && v !== '••••••••') next[k] = v.trim();
+          } else if (v !== undefined) {
+            next[k] = v;
+          }
+        });
+        dc.saveConfig(next);
+        return jsonRes(res, { ok: true, status: dc.configStatus(next) });
+      }
+
+      if (sub === 'generate' && method === 'POST') {
+        const { prompt } = JSON.parse(await readBody(req));
+        if (!prompt || !prompt.trim()) return jsonRes(res, { error: 'prompt is required' }, 400);
+        const cfg = dc.readConfig();
+        const contextFiles = dc.loadContextFiles(prompt);
+        const aiResult = await dc.callOpenRouter(prompt, contextFiles, cfg);
+        const enriched = dc.prepareChangesWithDiff(aiResult);
+        return jsonRes(res, { ok: true, result: enriched });
+      }
+
+      if (sub === 'apply' && method === 'POST') {
+        const { changes } = JSON.parse(await readBody(req));
+        if (!Array.isArray(changes)) return jsonRes(res, { error: 'changes array required' }, 400);
+        const results = dc.applyChanges(changes);
+        log('DEVCENTER', `Applied ${results.length} file change(s)`);
+        return jsonRes(res, { ok: true, results });
+      }
+
+      if (sub === 'git-status' && method === 'GET') {
+        return jsonRes(res, dc.gitStatus());
+      }
+
+      if (sub === 'commit' && method === 'POST') {
+        const { message } = JSON.parse(await readBody(req));
+        if (!message || !message.trim()) return jsonRes(res, { error: 'commit message required' }, 400);
+        const cfg = dc.readConfig();
+        const result = dc.gitCommitAndPush(message.trim(), cfg);
+        log('DEVCENTER', `Git: ${result.commit || result.message}`);
+        return jsonRes(res, { ok: true, ...result });
+      }
+
+      if (sub === 'revert' && method === 'POST') {
+        const result = dc.gitRevert();
+        if (result.ok) log('DEVCENTER', `Reverted to: ${result.lastCommit}`);
+        return jsonRes(res, result);
+      }
+
+      if (sub === 'deploy' && method === 'POST') {
+        const cfg = dc.readConfig();
+        const result = await dc.triggerRailwayDeploy(cfg);
+        return jsonRes(res, result);
+      }
+
+      return jsonRes(res, { error: 'Unknown Dev Center endpoint' }, 404);
+    }
+
     if (pathname === '/api/restart' && method === 'POST') {
       log('PANEL', 'Restart requested via panel');
       appendLog('[PANEL] Restart requested via panel UI');
