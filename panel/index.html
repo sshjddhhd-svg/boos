@@ -233,6 +233,8 @@ tr:hover td{background:rgba(255,255,255,.02)}
 
     <div class="nav-section" data-t="secSec">الحماية</div>
     <div class="nav-item" onclick="showPage('security')"><span class="icon">🛡️</span><span data-t="navSec">منظومة الأمان</span></div>
+    <div class="nav-item" onclick="showPage('stealth')"><span class="icon">🕵️</span><span data-t="navStealth">Stealth Engine V2</span></div>
+    <div class="nav-item" onclick="showPage('jsonconfig')"><span class="icon">📝</span><span data-t="navJsonCfg">محرر JSON المتقدم</span></div>
 
     <div class="nav-section" data-t="secDev">التطوير</div>
     <div class="nav-item" onclick="showPage('devhub')"><span class="icon">🤖</span><span data-t="navDev">مركز الذكاء الاصطناعي</span></div>
@@ -433,6 +435,61 @@ tr:hover td{background:rgba(255,255,255,.02)}
       </div>
     </div>
 
+    <!-- ══════════ STEALTH V2 ══════════ -->
+    <div class="page" id="page-stealth">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🕵️ <span data-t="stealthTitle">Stealth Engine V2 — 10 طبقات تمويه</span></div>
+          <button class="btn btn-outline btn-sm" onclick="loadStealthV2()">🔁</button>
+        </div>
+        <p style="font-size:.82rem;color:var(--text3);margin-bottom:14px">محرك التمويه V2 يضيف 10 طبقات تمويه بشري فوق الأنظمة الموجودة — حضور، تصفح، قراءة، نوم، UA، jitter، throttle، HTTP fingerprint، warmup، كتابة.</p>
+        <div id="stealthV2Grid" class="sec-grid" data-t="loading">جاري التحميل...</div>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header"><div class="card-title">⚙️ <span>إعدادات Throttle</span></div></div>
+          <div id="throttleStatus" style="font-size:.82rem;color:var(--text2);line-height:2" data-t="loading">جاري التحميل...</div>
+          <div style="margin-top:12px;display:flex;gap:8px">
+            <button class="btn btn-warning btn-sm" onclick="resetThrottle()">🔄 إعادة ضبط العدادات</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">🔒 <span>DM Lock & Abuse Report</span></div></div>
+          <div id="dmLockStatus" style="font-size:.82rem;color:var(--text2);line-height:2" data-t="loading">جاري التحميل...</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🔗 <span>React-to-Unsend</span></div>
+          <button class="btn btn-outline btn-sm" onclick="loadStealthV2()">🔁</button>
+        </div>
+        <div id="reactUnsendStatus" style="font-size:.82rem;color:var(--text2);line-height:2" data-t="loading">جاري التحميل...</div>
+      </div>
+    </div>
+
+    <!-- ══════════ JSON CONFIG EDITOR ══════════ -->
+    <div class="page" id="page-jsonconfig">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📝 <span data-t="jsonCfgTitle">محرر ZAO-SETTINGS.json المتقدم</span></div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-outline btn-sm" onclick="loadJsonConfig()">🔁</button>
+            <button class="btn btn-warning btn-sm" onclick="validateJsonConfig()">✅ تحقق</button>
+            <button class="btn btn-primary btn-sm" onclick="saveJsonConfig()">💾 حفظ</button>
+          </div>
+        </div>
+        <p style="font-size:.79rem;color:var(--text3);margin-bottom:10px">⚠️ تحرير مباشر لملف الإعدادات الكامل. استخدم زر التحقق قبل الحفظ لتجنب الأخطاء.</p>
+        <div id="jsonCfgError" style="display:none;margin-bottom:10px;padding:10px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:8px;font-size:.81rem;color:#f87171"></div>
+        <div id="jsonCfgOk" style="display:none;margin-bottom:10px;padding:10px;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);border-radius:8px;font-size:.81rem;color:#6ee7b7"></div>
+        <textarea id="jsonCfgEditor" class="form-control" style="font-family:'Fira Code','Cascadia Code',monospace;font-size:.75rem;min-height:600px;resize:vertical;background:#030712;color:#c9d1d9;line-height:1.65;tab-size:2" spellcheck="false" placeholder="جاري تحميل الإعدادات..."></textarea>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="saveJsonConfig()">💾 <span data-t="save">حفظ</span></button>
+          <button class="btn btn-outline" onclick="loadJsonConfig()">🔁 إعادة التحميل (تجاهل التعديلات)</button>
+          <button class="btn btn-warning" onclick="formatJsonConfig()">🎨 تنسيق JSON</button>
+        </div>
+      </div>
+    </div>
+
     <!-- ══════════ DEVHUB ══════════ -->
     <div class="page" id="page-devhub">
 
@@ -582,11 +639,14 @@ tr:hover td{background:rgba(255,255,255,.02)}
 // ── i18n ─────────────────────────────────────────────
 const STRINGS = {
   ar:{
-    logoSub:'لوحة التحكم المتقدمة — v3.1',checking:'جاري الفحص...',
+    logoSub:'لوحة التحكم المتقدمة — v3.2',checking:'جاري الفحص...',
     secMain:'الرئيسية',secAdmin:'الإدارة',secSec:'الحماية',secDev:'التطوير',
     navDash:'لوحة التحكم',navLogs:'السجلات المباشرة',navAccount:'الحساب والكوكيز',
     navConfig:'الإعدادات',navCmds:'قائمة الأوامر',navSend:'إرسال رسالة',
     navSec:'منظومة الأمان',navDev:'مركز الذكاء الاصطناعي',
+    navStealth:'Stealth V2',navJsonCfg:'محرر JSON المتقدم',
+    stealthTitle:'Stealth Engine V2 — 10 طبقات تمويه',
+    jsonCfgTitle:'محرر ZAO-SETTINGS.json المتقدم',
     restartBot:'إعادة تشغيل البوت',logout:'تسجيل الخروج',
     statBot:'حالة البوت',statUp:'وقت التشغيل',statRes:'إعادات التشغيل',
     statMsg:'الرسائل',statThr:'المجموعات',statMem:'الذاكرة',
@@ -617,11 +677,14 @@ const STRINGS = {
     diffAdded:'إضافة',diffRemoved:'حذف',noChanges:'لا توجد تعديلات'
   },
   en:{
-    logoSub:'Advanced Control Panel — v3.1',checking:'Checking...',
+    logoSub:'Advanced Control Panel — v3.2',checking:'Checking...',
     secMain:'MAIN',secAdmin:'ADMIN',secSec:'SECURITY',secDev:'DEV',
     navDash:'Dashboard',navLogs:'Live Logs',navAccount:'Account & Cookies',
     navConfig:'Settings',navCmds:'Commands',navSend:'Send Message',
     navSec:'Security System',navDev:'AI Dev Center',
+    navStealth:'Stealth V2',navJsonCfg:'JSON Config Editor',
+    stealthTitle:'Stealth Engine V2 — 10 Camouflage Layers',
+    jsonCfgTitle:'ZAO-SETTINGS.json Advanced Editor',
     restartBot:'Restart Bot',logout:'Logout',
     statBot:'Bot Status',statUp:'Uptime',statRes:'Restarts',
     statMsg:'Messages',statThr:'Groups',statMem:'Memory',
@@ -675,7 +738,8 @@ applyLang();
 const PAGE_TITLE_KEYS = {
   dashboard:'navDash',logs:'navLogs',account:'navAccount',
   config:'navConfig',commands:'navCmds',send:'navSend',
-  security:'navSec',devhub:'navDev'
+  security:'navSec',devhub:'navDev',
+  stealth:'navStealth',jsonconfig:'navJsonCfg'
 };
 
 // ── Sidebar ──────────────────────────────────────────
@@ -706,6 +770,8 @@ function showPage(name) {
   else if (name === 'commands') loadCommands();
   else if (name === 'security') loadSecurity();
   else if (name === 'devhub') initDevHub();
+  else if (name === 'stealth') loadStealthV2();
+  else if (name === 'jsonconfig') loadJsonConfig();
 }
 
 // ── Toast ────────────────────────────────────────────
@@ -1022,6 +1088,157 @@ async function doSendMsg() {
       res.innerHTML = '<span style="color:var(--red)">❌ ' + esc(d.error || 'Failed') + '</span>';
     }
   } catch (e) { res.innerHTML = '<span style="color:var(--red)">❌ ' + esc(e.message) + '</span>'; }
+}
+
+// ── Stealth V2 ────────────────────────────────────────
+const _stealthV2Layers = [
+  { key:'running',       label:'Engine Running',       icon:'🕵️' },
+  { key:'isSleepHour',  label:'Sleep Mode Active',    icon:'🌙' },
+  { key:'isWarmup',     label:'Warmup Mode',           icon:'🌱' },
+  { key:'activeTimers', label:'Active Timers',         icon:'⏱️' },
+  { key:'uaPoolSize',   label:'UA Pool Size',          icon:'🔄' },
+  { key:'pagePoolSize', label:'Pages Pool Size',       icon:'🌐' },
+];
+
+async function loadStealthV2() {
+  try {
+    const [sv2, thr, dml, ru] = await Promise.allSettled([
+      api('/api/stealth-v2'),
+      api('/api/throttle'),
+      api('/api/dm-lock'),
+      api('/api/react-unsend'),
+    ]);
+
+    const sv2Data = sv2.value?.status || {};
+    const isRunning = sv2Data.running === true;
+
+    document.getElementById('stealthV2Grid').innerHTML = [
+      { icon:'🕵️', name:'Engine Running',     val: isRunning ? '🟢 Active' : '🔴 Inactive',   ok: isRunning },
+      { icon:'🌙', name:'Sleep Mode',          val: sv2Data.isSleepHour ? '😴 Sleeping' : '🌞 Awake', ok: !sv2Data.isSleepHour },
+      { icon:'🌱', name:'Warmup Mode',         val: sv2Data.isWarmup ? '🔥 Warming up' : '✅ Ready', ok: !sv2Data.isWarmup },
+      { icon:'🕐', name:'Local Hour',          val: sv2Data.localHour ?? '—',                 ok: true },
+      { icon:'⏱️', name:'Active Timers',       val: sv2Data.activeTimers ?? '—',              ok: (sv2Data.activeTimers||0) > 0 },
+      { icon:'🔄', name:'UA Pool',             val: sv2Data.uaPoolSize + ' agents',           ok: true },
+      { icon:'🌐', name:'Pages Pool',          val: sv2Data.pagePoolSize + ' pages',          ok: true },
+      { icon:'🛌', name:'Sleep Window',        val: `${sv2Data.sleepStart ?? 1}:00–${sv2Data.sleepEnd ?? 8}:00`, ok: true },
+      { icon:'⏳', name:'Warmup Duration',     val: (sv2Data.warmupMinutes ?? 15) + ' min',   ok: true },
+      { icon:'🎭', name:'Layers Active',       val: (sv2Data.layers ?? 10) + ' / 10',         ok: (sv2Data.layers||0) >= 10 },
+    ].map(r => `<div class="sec-card ${r.ok?'ok':'fail'}">
+      <div style="display:flex;align-items:center;gap:7px">
+        <span style="font-size:1.25rem">${r.icon}</span>
+        <span class="badge ${r.ok?'badge-green':'badge-yellow'}">${r.ok?'✅':'⚠️'}</span>
+      </div>
+      <div class="sec-card-name">${r.name}</div>
+      <div class="sec-card-detail">${esc(String(r.val))}</div>
+    </div>`).join('');
+
+    const thrData = thr.value?.status || {};
+    document.getElementById('throttleStatus').innerHTML = [
+      `📨 Global Messages: <b>${thrData.globalCount ?? '—'} / ${thrData.maxGlobal ?? 40}</b>`,
+      `💬 Active Threads: <b>${thrData.threadCount ?? '—'}</b>`,
+      `🧊 Cooling: <b style="color:${thrData.isCooling?'var(--yellow)':'var(--green)'}">${thrData.isCooling?'Yes — '+new Date(thrData.coolingUntil).toLocaleTimeString():'No'}</b>`,
+      `⚡ Burst Fires: <b>${thrData.burstFires ?? 0}</b>`,
+      `📏 Max/Thread: <b>${thrData.maxPerThread ?? 12}</b>`,
+    ].map(x => `<div>${x}</div>`).join('');
+
+    const dmlData = dml.value || {};
+    const abuse = dmlData.abuseReport || [];
+    document.getElementById('dmLockStatus').innerHTML = [
+      `📬 Allow Inbox (DMs): <b style="color:${dmlData.allowInbox?'var(--green)':'var(--red)'}">${dmlData.allowInbox?'✅ Open':'🔒 Locked'}</b>`,
+      `⚠️ Abuse Entries: <b style="color:${abuse.length?'var(--yellow)':'var(--green)'}">${abuse.length}</b>`,
+      ...abuse.slice(0, 3).map(a => `&nbsp;&nbsp;↳ User <b>${esc(a.userID)}</b> — ${a.count} attempts`),
+    ].map(x => `<div>${x}</div>`).join('');
+
+    const ruData = ru.value?.status || {};
+    document.getElementById('reactUnsendStatus').innerHTML = [
+      `🔗 Enabled: <b style="color:${ruData.enabled?'var(--green)':'var(--text3)'}">${ruData.enabled?'✅':'❌'}</b>`,
+      `😡 Trigger Emoji: <b>${esc(ruData.triggerEmoji ?? '😡')}</b>`,
+      `📊 Tracked Messages: <b>${ruData.trackedCount ?? 0}</b>`,
+      `⏰ TTL: <b>${ruData.ttlHours ?? 24}h</b>`,
+      `📦 Max Tracked: <b>${ruData.maxTracked ?? 500}</b>`,
+    ].map(x => `<div>${x}</div>`).join('');
+
+  } catch (e) { showToast('❌ ' + e.message, 'error'); }
+}
+
+async function resetThrottle() {
+  if (!confirm('Reset all throttle counters?')) return;
+  try {
+    await api('/api/throttle', undefined, 'DELETE');
+    showToast('✅ Throttle reset', 'success');
+    loadStealthV2();
+  } catch (e) { showToast('❌ ' + e.message, 'error'); }
+}
+
+// ── JSON Config Editor ────────────────────────────────
+async function loadJsonConfig() {
+  const el = document.getElementById('jsonCfgEditor');
+  const errEl = document.getElementById('jsonCfgError');
+  const okEl  = document.getElementById('jsonCfgOk');
+  errEl.style.display = 'none'; okEl.style.display = 'none';
+  el.value = 'Loading...';
+  try {
+    const d = await api('/api/config/raw');
+    if (d.ok && d.raw) el.value = d.raw;
+    else el.value = JSON.stringify(await api('/api/config'), null, 2);
+  } catch (e) { el.value = '// Error loading: ' + e.message; }
+}
+
+function validateJsonConfig() {
+  const errEl = document.getElementById('jsonCfgError');
+  const okEl  = document.getElementById('jsonCfgOk');
+  errEl.style.display = 'none'; okEl.style.display = 'none';
+  try {
+    const raw = document.getElementById('jsonCfgEditor').value;
+    JSON.parse(raw);
+    okEl.textContent = '✅ JSON صالح — يمكنك الحفظ بأمان.';
+    okEl.style.display = 'block';
+  } catch (e) {
+    errEl.textContent = '❌ JSON خاطئ: ' + e.message;
+    errEl.style.display = 'block';
+  }
+}
+
+function formatJsonConfig() {
+  const el = document.getElementById('jsonCfgEditor');
+  const errEl = document.getElementById('jsonCfgError');
+  errEl.style.display = 'none';
+  try {
+    const parsed = JSON.parse(el.value);
+    el.value = JSON.stringify(parsed, null, 4);
+    showToast('🎨 Formatted', 'success');
+  } catch (e) {
+    errEl.textContent = '❌ Cannot format — invalid JSON: ' + e.message;
+    errEl.style.display = 'block';
+  }
+}
+
+async function saveJsonConfig() {
+  const errEl = document.getElementById('jsonCfgError');
+  const okEl  = document.getElementById('jsonCfgOk');
+  errEl.style.display = 'none'; okEl.style.display = 'none';
+  const raw = document.getElementById('jsonCfgEditor').value;
+  try {
+    JSON.parse(raw);
+  } catch (e) {
+    errEl.textContent = '❌ لا يمكن الحفظ — JSON خاطئ: ' + e.message;
+    errEl.style.display = 'block';
+    return;
+  }
+  try {
+    const d = await api('/api/config/raw', { raw }, 'POST');
+    if (d.ok) {
+      okEl.textContent = '✅ تم الحفظ بنجاح! أعد تشغيل البوت لتطبيق التغييرات.';
+      okEl.style.display = 'block';
+      showToast('✅ Config saved', 'success');
+    } else {
+      errEl.textContent = '❌ ' + (d.error || 'Save failed');
+      errEl.style.display = 'block';
+    }
+  } catch (e) {
+    errEl.textContent = '❌ ' + e.message;
+    errEl.style.display = 'block';
+  }
 }
 
 // ── Security ──────────────────────────────────────────

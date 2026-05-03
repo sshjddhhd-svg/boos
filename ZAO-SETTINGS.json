@@ -389,6 +389,35 @@
         "_note": "Absolute minimum interval (ms) between motor messages per thread. Raise if you get spam flags, lower for faster motors. Default: 5000 (5s)."
     },
 
+    "stealth": {
+        "enable": true,
+        "sleepHourStart": 1,
+        "sleepHourEnd": 8,
+        "warmupMinutes": 15,
+        "_note": "Stealth Engine V2 — 10-layer human camouflage (presence cycling, page browsing, mark-read simulation, sleep mode, UA rotation, action jitter, outgoing throttle, HTTP fingerprinting, warmup mode, typing simulation). sleepHour* uses config.timeZone. warmupMinutes = minimal activity period after restart.",
+        "outgoingThrottle": {
+            "maxPerThread": 12,
+            "threadWindowMinutes": 5,
+            "maxGlobal": 40,
+            "globalWindowMinutes": 10,
+            "coolingMinSeconds": 15,
+            "coolingMaxSeconds": 80,
+            "_note": "Layer 7 — per-thread and global message rate limits. Bot will pause and retry when limits are approached."
+        },
+        "burstCooling": {
+            "enable": true,
+            "triggerCount": 3,
+            "triggerWindowMinutes": 25,
+            "coolingMinMinutes": 2,
+            "coolingMaxMinutes": 6,
+            "_note": "Forced silence when global limit fires 3+ times in 25 min — prevents detection from sustained high-volume activity."
+        }
+    },
+
+    "dmLock": {
+        "_note": "DM Lock is controlled by the root allowInbox flag. Set allowInbox=false to block all non-admin private messages. dmLock.js tracks abuse attempts automatically."
+    },
+
     "aiUsers": {
         "file": "data/ai-users.json",
         "_note": "قاعدة بيانات شخصيات المستخدمين — تعديلها مباشرة في data/ai-users.json بدون إعادة تشغيل البوت."

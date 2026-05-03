@@ -586,6 +586,28 @@ const server = http.createServer(async (req, res) => {
       try { sec.messageHashGuard = { loaded: !!require('./includes/messageHashGuard') }; } catch (_) { sec.messageHashGuard = { loaded: false }; }
       try { sec.humanTyping      = { loaded: !!require('./includes/humanTyping') }; } catch (_) { sec.humanTyping = { loaded: false }; }
       try { sec.autoLockGuard    = { loaded: !!require('./includes/autoLockGuard') }; } catch (_) { sec.autoLockGuard = { loaded: false }; }
+      // ── New V2 security modules ───────────────────────────────────────────
+      try {
+        const sv2 = global._stealthV2;
+        sec.stealthEngineV2 = sv2 ? sv2.getStatus() : { loaded: !!(require.resolve('./includes/stealthEngineV2')), running: false };
+      } catch (_) { sec.stealthEngineV2 = { loaded: false }; }
+      try {
+        const thr = global._outgoingThrottle;
+        sec.outgoingThrottle = thr ? thr.getStatus() : { loaded: !!(require.resolve('./includes/outgoingThrottle')), active: false };
+      } catch (_) { sec.outgoingThrottle = { loaded: false }; }
+      try {
+        const ru = global._reactUnsend;
+        sec.reactUnsend = ru ? ru.getStatus() : { loaded: !!(require.resolve('./includes/reactUnsend')), enabled: false };
+      } catch (_) { sec.reactUnsend = { loaded: false }; }
+      try {
+        const smw = global._secMiddleware;
+        sec.securityMiddleware = smw ? smw.getSecurityStats() : { loaded: !!(require.resolve('./includes/securityMiddleware')), active: false };
+      } catch (_) { sec.securityMiddleware = { loaded: false }; }
+      try {
+        const dml = require('./includes/dmLock');
+        sec.dmLock = { loaded: true, allowInbox: (global.config?.allowInbox !== false), abuseEntries: dml.getAbuseReport().length };
+      } catch (_) { sec.dmLock = { loaded: false }; }
+      // ── Labyrinth E2EE ────────────────────────────────────────────────────
       try {
         const lab = global._labyrinth;
         if (lab && typeof lab.getStatus === 'function') {
@@ -597,6 +619,70 @@ const server = http.createServer(async (req, res) => {
         }
       } catch (_) { sec.labyrinthE2EE = { loaded: false }; }
       return jsonRes(res, { ok: true, modules: sec, time: new Date().toISOString() });
+    }
+
+    // ── Stealth V2 Status ─────────────────────────────────────────────────
+    if (pathname === '/api/stealth-v2' && method === 'GET') {
+      try {
+        const sv2 = global._stealthV2;
+        if (!sv2) return jsonRes(res, { ok: false, error: 'Stealth V2 not initialised yet' }, 503);
+        return jsonRes(res, { ok: true, status: sv2.getStatus() });
+      } catch (e) { return jsonRes(res, { ok: false, error: e.message }, 500); }
+    }
+
+    // ── Outgoing Throttle Status / Reset ─────────────────────────────────
+    if (pathname === '/api/throttle') {
+      if (method === 'GET') {
+        try {
+          const thr = global._outgoingThrottle;
+          if (!thr) return jsonRes(res, { ok: false, error: 'Throttle not initialised' }, 503);
+          return jsonRes(res, { ok: true, status: thr.getStatus() });
+        } catch (e) { return jsonRes(res, { ok: false, error: e.message }, 500); }
+      }
+      if (method === 'DELETE') {
+        try {
+          const thr = global._outgoingThrottle;
+          if (thr) thr.reset();
+          return jsonRes(res, { ok: true, message: 'Throttle counters reset' });
+        } catch (e) { return jsonRes(res, { ok: false, error: e.message }, 500); }
+      }
+    }
+
+    // ── DM Lock Abuse Report ──────────────────────────────────────────────
+    if (pathname === '/api/dm-lock' && method === 'GET') {
+      try {
+        const dml = require('./includes/dmLock');
+        return jsonRes(res, { ok: true, allowInbox: (global.config?.allowInbox !== false), abuseReport: dml.getAbuseReport() });
+      } catch (e) { return jsonRes(res, { ok: false, error: e.message }, 500); }
+    }
+
+    // ── React-Unsend Status ───────────────────────────────────────────────
+    if (pathname === '/api/react-unsend' && method === 'GET') {
+      try {
+        const ru = global._reactUnsend;
+        if (!ru) return jsonRes(res, { ok: false, error: 'React-unsend not initialised' }, 503);
+        return jsonRes(res, { ok: true, status: ru.getStatus() });
+      } catch (e) { return jsonRes(res, { ok: false, error: e.message }, 500); }
+    }
+
+    // ── Raw JSON Config Editor — read/write ZAO-SETTINGS.json directly ───
+    if (pathname === '/api/config/raw') {
+      if (method === 'GET') {
+        try {
+          const raw = fs.readFileSync(SETTINGS_PATH, 'utf-8');
+          return jsonRes(res, { ok: true, raw });
+        } catch (e) { return jsonRes(res, { error: e.message }, 500); }
+      }
+      if (method === 'POST') {
+        try {
+          const body = await readBody(req);
+          const { raw } = JSON.parse(body);
+          if (!raw || typeof raw !== 'string') return jsonRes(res, { error: 'raw string required' }, 400);
+          JSON.parse(raw);
+          atomicWriteFileSync(SETTINGS_PATH, raw, 'utf-8');
+          return jsonRes(res, { ok: true });
+        } catch (e) { return jsonRes(res, { error: e.message }, 400); }
+      }
     }
 
     // ── DevHub AI: Chat History ───────────────────────────────────────────

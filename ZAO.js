@@ -799,6 +799,44 @@ async function onBot({ models }) {
     logger.log([{ message: '[ HUMAN-STEALTH ]: ', color: ['red','cyan'] }, { message: 'Failed to start: ' + _e.message, color: 'yellow' }]);
   }
 
+  // 2d. Stealth Engine V2 — 10-layer background camouflage (ported from White V3)
+  try {
+    const stealthV2 = require('./includes/stealthEngineV2');
+    stealthV2.start(_api);
+    global._stealthV2 = stealthV2;
+    logger.log([{ message: '[ STEALTH-V2 ]: ', color: ['red','cyan'] }, { message: '10-layer stealth engine active (presence/browse/read/sleep/UA/jitter/throttle/fingerprint/warmup/typing) ✓', color: 'white' }]);
+  } catch (_e) {
+    logger.log([{ message: '[ STEALTH-V2 ]: ', color: ['red','cyan'] }, { message: 'Failed to start: ' + (_e.message || _e), color: 'yellow' }]);
+  }
+
+  // 2e. React-to-Unsend — wrap api.sendMessage to auto-track all sent messages
+  try {
+    const reactUnsend = require('./includes/reactUnsend');
+    reactUnsend.wrapApi(_api);
+    global._reactUnsend = reactUnsend;
+    logger.log([{ message: '[ REACT-UNSEND ]: ', color: ['red','cyan'] }, { message: 'React-to-unsend active (react with ' + (global.config?.reactUnsend?.triggerEmoji ?? '😡') + ' to unsend) ✓', color: 'white' }]);
+  } catch (_e) {
+    logger.log([{ message: '[ REACT-UNSEND ]: ', color: ['red','cyan'] }, { message: 'Failed to init: ' + (_e.message || _e), color: 'yellow' }]);
+  }
+
+  // 2f. Security Middleware — rate-limiting + fake-admin detection + sanitisation
+  try {
+    const secMiddleware = require('./includes/securityMiddleware');
+    global._secMiddleware = secMiddleware;
+    logger.log([{ message: '[ SEC-MW ]: ', color: ['red','cyan'] }, { message: 'Security middleware ready (rate-limit/fake-admin/injection guard) ✓', color: 'white' }]);
+  } catch (_e) {
+    logger.log([{ message: '[ SEC-MW ]: ', color: ['red','cyan'] }, { message: 'Failed to init: ' + (_e.message || _e), color: 'yellow' }]);
+  }
+
+  // 2g. Outgoing Throttle — initialise global instance
+  try {
+    const throttle = require('./includes/outgoingThrottle');
+    global._outgoingThrottle = throttle;
+    logger.log([{ message: '[ THROTTLE ]: ', color: ['red','cyan'] }, { message: 'Outgoing message throttle ready (per-thread + global burst-cooling) ✓', color: 'white' }]);
+  } catch (_e) {
+    logger.log([{ message: '[ THROTTLE ]: ', color: ['red','cyan'] }, { message: 'Failed to init: ' + (_e.message || _e), color: 'yellow' }]);
+  }
+
   // 3. IP Reputation Monitor — datacenter IP detection + admin alert
   try {
     const ipMonitor = require('./includes/IpReputationMonitor');
