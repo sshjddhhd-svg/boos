@@ -13,6 +13,9 @@
  * PBKDF2 → AES-256-GCM so the key file is safe at rest.
  *
  * If no PIN is set (empty string) keys are stored plaintext.
+ *
+ * FIX (v2): OPK IDs now use crypto.randomBytes(4).toString('hex') instead of
+ * Date.now() + i to prevent ID collisions across restarts in the same millisecond.
  */
 
 const crypto   = require("crypto");
@@ -40,6 +43,14 @@ function _log(msg, level) {
 
 function b64(buf)  { return Buffer.from(buf).toString("base64"); }
 function db64(str) { return Buffer.from(str, "base64"); }
+
+/**
+ * Generate a unique OPK ID — 8 hex chars (4 random bytes).
+ * Vastly more collision-resistant than Date.now() + i.
+ */
+function _newOpkId() {
+  return crypto.randomBytes(4).toString("hex");
+}
 
 // ── PIN-based encryption helpers ─────────────────────────────────────────
 
@@ -102,7 +113,7 @@ class KeyStore {
   constructor(filePath, pin) {
     this._file = filePath || path.join(process.cwd(), "data", "labyrinth-keys.json");
     this._pin  = pin || "";
-    this._data = null;   // raw JSON-serialisable state
+    this._data = null;
     this.IK        = null;
     this.signingIK = null;
     this.SPK       = null;
@@ -125,7 +136,7 @@ class KeyStore {
           createdAt: raw.SPK.createdAt
         };
         this.OPKs = (raw.OPKs || []).map(o => ({
-          id:  o.id,
+          id:  o.id,   // keep original type (hex string or legacy number)
           kp:  _deserializeKP(o.kp, this._pin)
         }));
         _log(`Keys loaded — ${this.OPKs.length} OPK(s) available.`);
@@ -160,7 +171,8 @@ class KeyStore {
   _newOPKs(count) {
     const out = [];
     for (let i = 0; i < count; i++) {
-      out.push({ id: Date.now() + i, kp: X3DH.generateKeyPair() });
+      // FIX: use cryptographically random 8-hex-char IDs instead of Date.now()+i
+      out.push({ id: _newOpkId(), kp: X3DH.generateKeyPair() });
     }
     return out;
   }
@@ -183,9 +195,14 @@ class KeyStore {
     }
   }
 
-  // Consume (remove) a one-time prekey after use
+  /**
+   * Consume (remove) a one-time prekey after use.
+   * NOTE: Labyrinth._handleHandshakeInit already does the in-memory filter
+   * synchronously for replay protection. This method is for async flush + replenish.
+   */
   async consumeOPK(id) {
-    this.OPKs = this.OPKs.filter(o => o.id !== id);
+    // String-compare to handle both legacy numeric and new hex string IDs
+    this.OPKs = this.OPKs.filter(o => String(o.id) !== String(id));
     await this._replenishOPKs();
     await this._flush();
   }
@@ -206,7 +223,11 @@ class KeyStore {
         kp: _serializeKP(o.kp, this._pin)
       }))
     };
-    await fs.writeJSON(this._file, out, { spaces: 2 });
+    try {
+      await fs.writeJSON(this._file, out, { spaces: 2 });
+    } catch (e) {
+      _log("Key file write error: " + (e.message || e), "warn");
+    }
   }
 
   // Update PIN (re-encrypt all keys with the new PIN)

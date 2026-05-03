@@ -17,13 +17,11 @@
  *     handler can attempt re-fetching the actual encrypted payload
  *     via the HTTP getMessage API.
  *
- * The &&;) guard mentioned by the user:
- *   Some versions of fca-unofficial / nkxfca have a check in their
- *   MQTT binary parser:
- *       if (body === "&&;)") return "000000";
- *   We intercept the formatted message object AFTER that stage so
- *   by the time we see "000000" we know the original was E2EE-tagged.
- *   We flag it and the listen pipeline handles the fallback fetch.
+ * BUG FIXES (v2):
+ *  - Handshake notification now fires correctly in ALL cases:
+ *    • When firstMsg is present:   body was replaced → _notifyHandshake + originalCb called
+ *    • When firstMsg is absent:    result.plaintext is null → still notifies + calls originalCb
+ *  - Removed the `return` after _notifyHandshake so originalCb is always reached.
  */
 
 const path = require("path");
@@ -48,12 +46,41 @@ function _log(msg, level) {
   console.log("[MQTT-E2EE-PATCH]", msg);
 }
 
+// ── Handshake notification ────────────────────────────────────────────────
+
+function _notifyHandshake(event, result) {
+  try {
+    if (typeof global._labyrinthHandshakeCb === "function") {
+      const syntheticEvent = Object.assign({}, event, {
+        body:                "🔐 E2EE session established with ZAO bot.",
+        _e2eeHandshakeDone:  true,
+        _e2eeFirstPlaintext: result ? result.plaintext : null
+      });
+      global._labyrinthHandshakeCb(syntheticEvent);
+    }
+  } catch (_) {}
+}
+
 // ── Wrap globalCallback ───────────────────────────────────────────────────
 
 /**
  * Wraps the MQTT callback passed to parseDelta.
- * Any message matching our wire format is decrypted inline;
- * any "000000" body is flagged for higher-level handling.
+ *
+ * FIXED logic:
+ *   1. If body starts with OUR_PREFIX and labyrinth is active → decrypt
+ *      a) result is a handshake_init (any plaintext, incl. null):
+ *         - _notifyHandshake fires the confirmation callback
+ *         - event.body set to firstPlaintext or "" so listen.js doesn't see raw wire
+ *         - event._e2eeHandshakeDone = true
+ *         - originalCb IS called (was previously missing for null-plaintext handshakes)
+ *      b) result is a normal msg with plaintext:
+ *         - event.body replaced with plaintext
+ *         - event._e2eeDecrypted = true
+ *         - originalCb called
+ *      c) result is null (decrypt failed):
+ *         - event._e2eeFailedDecrypt = true
+ *         - originalCb called (bot can respond with error)
+ *   2. If body is "000000" / FB E2EE sentinel → flag for re-fetch, originalCb called
  */
 function wrapGlobalCallback(originalCb) {
   return function patchedCb(err, event) {
@@ -66,53 +93,48 @@ function wrapGlobalCallback(originalCb) {
       // ── Case 1: Our custom E2EE message ──────────────────────────────
       if (body.startsWith(OUR_PREFIX) && _labyrinth) {
         const result = _labyrinth.decrypt(event.threadID, body);
-        if (result && result.plaintext !== null && result.plaintext !== undefined) {
-          event.body          = result.plaintext;
-          event._e2eeDecrypted = true;
-          event._e2eeType      = result.msgType;
 
-          // If this was a handshake, swallow the raw event — listen.js
-          // will emit a synthetic "handshake_complete" notification.
-          if (result.msgType === "handshake_init") {
+        if (result) {
+          if (result.msgType === "handshake_init" || result.msgType === "handshake_ack") {
+            // ── FIX: notify handshake in ALL cases (plaintext null or not) ──
             _notifyHandshake(event, result);
-            return;
+            event.body              = result.plaintext || "";
+            event._e2eeDecrypted    = true;
+            event._e2eeHandshakeDone = true;
+            event._e2eeType         = result.msgType;
+            // fall through to originalCb — do NOT return early
+          } else if (result.plaintext !== null && result.plaintext !== undefined) {
+            // Normal decrypted message
+            event.body           = result.plaintext;
+            event._e2eeDecrypted = true;
+            event._e2eeType      = result.msgType;
+            // fall through to originalCb
+          } else {
+            // Result exists but plaintext is null (e.g., handshake_ack without msg)
+            event._e2eeDecrypted = true;
+            event._e2eeType      = result.msgType;
           }
-        } else if (result === null) {
-          // Could not decrypt — pass through as-is with marker
+        } else {
+          // Decrypt returned null — unknown session or malformed payload
           event._e2eeFailedDecrypt = true;
+          _log(`Decrypt failed for thread ${event.threadID} — unknown session or malformed payload.`, "warn");
         }
       }
 
       // ── Case 2: Suspected Facebook Labyrinth E2EE (000000 / &&;)) ───
       if (body === ENCRYPTED_SENTINEL || FB_E2EE_MARKERS.includes(body)) {
         event._fbE2eeEncrypted = true;
-        event.body             = "";   // clear junk
-        _log(`FB Labyrinth E2EE message detected in thread ${event.threadID} — body was "${body}". Flagging for re-fetch.`);
+        event.body             = "";   // clear junk body
+        _log(`FB Labyrinth E2EE detected in thread ${event.threadID} — body was "${body}". Flagging for re-fetch.`);
       }
 
     } catch (patchErr) {
       _log("Patch callback error: " + (patchErr.message || patchErr), "warn");
     }
 
+    // Always reach originalCb so listen.js gets every event
     return originalCb(null, event);
   };
-}
-
-// ── Handshake notification ────────────────────────────────────────────────
-
-function _notifyHandshake(event, result) {
-  // Synthesise a system message so listen.js can send the user a confirmation
-  const syntheticEvent = Object.assign({}, event, {
-    body:             "🔐 E2EE session established with ZAO bot.",
-    _e2eeHandshakeDone: true,
-    _e2eeFirstPlaintext: result.plaintext
-  });
-  // Fire through the listen pipeline via global callback if available
-  try {
-    if (typeof global._labyrinthHandshakeCb === "function") {
-      global._labyrinthHandshakeCb(syntheticEvent);
-    }
-  } catch (_) {}
 }
 
 // ── Patch parseDelta ──────────────────────────────────────────────────────
@@ -139,12 +161,12 @@ function patchMqttDelta() {
     for (const id of candidates) {
       try {
         mqttDeltaPath = require.resolve(id);
-        mqttDeltaMod = require(mqttDeltaPath);
+        mqttDeltaMod  = require(mqttDeltaPath);
         if (mqttDeltaMod && typeof mqttDeltaMod.parseDelta === "function") break;
       } catch (e) {
         lastErr = e;
         mqttDeltaPath = null;
-        mqttDeltaMod = null;
+        mqttDeltaMod  = null;
       }
     }
 
@@ -152,7 +174,7 @@ function patchMqttDelta() {
       throw (lastErr || new Error("parseDelta module not found"));
     }
 
-    // Avoid double wrapping if install() is called multiple times.
+    // Avoid double wrapping
     if (mqttDeltaMod.parseDelta && mqttDeltaMod.parseDelta.__labyrinthPatched) {
       _patched = true;
       _log("parseDelta already patched — skipping.");
@@ -163,8 +185,8 @@ function patchMqttDelta() {
     function patchedParseDelta(defaultFuncs, api, ctx, globalCallback, v) {
       return originalParse(defaultFuncs, api, ctx, wrapGlobalCallback(globalCallback), v);
     }
-    patchedParseDelta.__labyrinthPatched = true;
-    patchedParseDelta.__labyrinthOriginal = originalParse;
+    patchedParseDelta.__labyrinthPatched   = true;
+    patchedParseDelta.__labyrinthOriginal  = originalParse;
     mqttDeltaMod.parseDelta = patchedParseDelta;
 
     _patched = true;
@@ -185,7 +207,7 @@ function _installListenMqttFallback(apiInstance) {
     function patchedListenMqtt(handler) {
       return orig(wrapGlobalCallback(handler));
     }
-    patchedListenMqtt.__labyrinthPatched = true;
+    patchedListenMqtt.__labyrinthPatched  = true;
     patchedListenMqtt.__labyrinthOriginal = orig;
     apiInstance.listenMqtt = patchedListenMqtt;
     _log("listenMqtt wrapped (fallback) — E2EE intercept active.");
@@ -231,8 +253,7 @@ function install(labyrinthInstance, apiInstance) {
   _api       = apiInstance;
   patchMqttDelta();
   if (!_patched) {
-    // If we couldn't patch the library internals (path mismatch), we can still
-    // intercept by wrapping the API's listenMqtt.
+    // If we couldn't patch library internals (path mismatch), wrap listenMqtt.
     _installListenMqttFallback(apiInstance);
   }
   _log("MQTT E2EE patch installed.");

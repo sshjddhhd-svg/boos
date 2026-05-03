@@ -586,6 +586,16 @@ const server = http.createServer(async (req, res) => {
       try { sec.messageHashGuard = { loaded: !!require('./includes/messageHashGuard') }; } catch (_) { sec.messageHashGuard = { loaded: false }; }
       try { sec.humanTyping      = { loaded: !!require('./includes/humanTyping') }; } catch (_) { sec.humanTyping = { loaded: false }; }
       try { sec.autoLockGuard    = { loaded: !!require('./includes/autoLockGuard') }; } catch (_) { sec.autoLockGuard = { loaded: false }; }
+      try {
+        const lab = global._labyrinth;
+        if (lab && typeof lab.getStatus === 'function') {
+          sec.labyrinthE2EE = lab.getStatus();
+        } else {
+          const labryFiles = ['./includes/labyrinth/Labyrinth', './includes/labyrinth/X3DH', './includes/labyrinth/DoubleRatchet'];
+          const allPresent = labryFiles.every(f => { try { require.resolve(f); return true; } catch { return false; } });
+          sec.labyrinthE2EE = { loaded: allPresent, active: false, note: 'bot not logged in yet' };
+        }
+      } catch (_) { sec.labyrinthE2EE = { loaded: false }; }
       return jsonRes(res, { ok: true, modules: sec, time: new Date().toISOString() });
     }
 

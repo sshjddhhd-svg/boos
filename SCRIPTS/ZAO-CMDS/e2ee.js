@@ -1,6 +1,6 @@
 module.exports.config = {
   name: "e2ee",
-  version: "2.1.0",
+  version: "2.2.0",
   hasPermssion: 0,
   credits: "SAIM / ZAO Labyrinth",
   description: "Signal Protocol E2EE — X3DH handshake + Double Ratchet encrypted messaging",
@@ -16,6 +16,24 @@ function _parseWire(raw) {
     const b64 = raw.startsWith(MSG_PREFIX) ? raw.slice(MSG_PREFIX.length) : raw;
     return JSON.parse(Buffer.from(b64, "base64").toString("utf8"));
   } catch (_) { return null; }
+}
+
+// ── Admin check helper ───────────────────────────────────────────────────────
+// FIX: check both camelCase and UPPERCASE variants used across ZAO config
+function _isAdmin(senderID) {
+  try {
+    const cfg = global.config || {};
+    const admins = [
+      ...(cfg.adminBot      || []),
+      ...(cfg.ADMINBOT      || []),
+      ...(cfg.admin         || []),
+      ...(cfg.superAdmin    || []),
+      ...(cfg.superAdminBot || [])
+    ].map(String);
+    return admins.includes(String(senderID));
+  } catch (_) {
+    return false;
+  }
 }
 
 module.exports.run = async function ({ api, event, args }) {
@@ -34,17 +52,23 @@ module.exports.run = async function ({ api, event, args }) {
     } else {
       const hasSession = lab.hasSession(threadID);
       const cfg = (global.config && global.config.labyrinth) || {};
+      const st  = lab.getStatus ? lab.getStatus() : {};
       lines.push(`• Engine:     ✅ Active`);
+      lines.push(`• Protocol:   ${st.protocol || "Signal Protocol (X3DH + Double Ratchet)"}`);
+      lines.push(`• Cipher:     ${st.cipher    || "AES-256-GCM"}`);
       lines.push(`• Session:    ${hasSession ? "🔒 Established" : "🔓 None"}`);
       lines.push(`• PIN:        ${cfg.pin ? "🔑 Set" : "⚠️ Not set (keys unencrypted)"}`);
+      lines.push(`• OPKs left:  ${st.opksAvailable ?? (lab.keyStore ? lab.keyStore.OPKs.length : "?")}`);
+      lines.push(`• Handshakes: ${st.handshakes ?? "?"}`);
+      lines.push(`• Msgs sent:  ${st.msgSent ?? "?"}`);
+      lines.push(`• Msgs recv:  ${st.msgRecv ?? "?"}`);
       lines.push("");
       lines.push("Commands:");
       lines.push("  .e2ee bundle          — get bot's prekey bundle");
-      lines.push("  .e2ee handshake <msg> — give the bot a peer's bundle (bot initiates)");
-      lines.push("                          OR give the bot a peer's handshake_init (bot completes)");
+      lines.push("  .e2ee handshake <msg> — complete handshake (both directions)");
       lines.push("  .e2ee send <message>  — send encrypted message");
-      lines.push("  .e2ee selftest        — full round-trip test in this thread");
-      lines.push("  .e2ee drop            — destroy session");
+      lines.push("  .e2ee selftest        — full round-trip test");
+      lines.push("  .e2ee drop            — destroy this thread's session");
       lines.push("  .e2ee list            — list sessions (admin)");
     }
     return api.sendMessage(lines.join("\n"), threadID, messageID);
@@ -61,8 +85,7 @@ module.exports.run = async function ({ api, event, args }) {
     return api.sendMessage(
       "🔑 Send a bundle or handshake payload.\n" +
       "Use `.e2ee bundle` first, then share the output with the peer.",
-      threadID,
-      messageID
+      threadID, messageID
     );
   }
 
@@ -90,9 +113,7 @@ module.exports.run = async function ({ api, event, args }) {
   //                      establishes receiver session, confirms
   if (action === "handshake") {
     const raw = args.slice(1).join("").trim();
-    if (!raw) {
-      return sendBundlePrompt();
-    }
+    if (!raw) return sendBundlePrompt();
 
     const wireRaw = raw.startsWith(MSG_PREFIX) ? raw : (MSG_PREFIX + raw);
     const payload = _parseWire(wireRaw);
@@ -104,16 +125,14 @@ module.exports.run = async function ({ api, event, args }) {
       );
     }
 
-    // ── Case 1: we received a prekey_bundle — bot acts as Alice (sender) ───
+    // ── Case 1: received a prekey_bundle — bot acts as Alice (sender) ───
     if (payload.type === "prekey_bundle") {
       try {
         const bundle = payload.bundle;
         if (!bundle || !bundle.ikPub || !bundle.spkPub) {
           throw new Error("Malformed bundle — missing required fields");
         }
-        // Bot performs senderX3DH, creates sender DR session, returns handshake_init wire
         const initWire = lab.initHandshake(threadID, bundle);
-        // Send the handshake_init to the thread so the peer can complete their side
         await api.sendMessage(
           "🔐 E2EE Initiated (X3DH sender role)\n\n" +
           "Session established on bot side ✓\n" +
@@ -130,7 +149,7 @@ module.exports.run = async function ({ api, event, args }) {
       }
     }
 
-    // ── Case 2: we received a handshake_init — bot acts as Bob (receiver) ──
+    // ── Case 2: received a handshake_init — bot acts as Bob (receiver) ──
     if (payload.type === "handshake_init") {
       try {
         const result = lab.decrypt(threadID, wireRaw);
@@ -144,7 +163,7 @@ module.exports.run = async function ({ api, event, args }) {
         const lines = [
           "✅ E2EE Session Established! (receiver role)",
           "",
-          "🔒 This thread is protected by Signal Protocol.",
+          "🔒 This thread is now protected by Signal Protocol.",
           "  • Key Exchange:    X3DH (Extended Triple Diffie-Hellman)",
           "  • Cipher:          AES-256-GCM",
           "  • Forward secrecy: Double Ratchet ✓",
@@ -179,22 +198,20 @@ module.exports.run = async function ({ api, event, args }) {
       const aliceSt  = DR.initSender(senderR.SK, Buffer.from(bobBundle.spkPub, "base64"));
 
       // Step 3: Alice encrypts a test message
-      const testMsg      = "🔐 ZAO E2EE self-test message";
-      const aliceEnc     = DR.encrypt(aliceSt, testMsg);
+      const testMsg  = "🔐 ZAO E2EE self-test message";
+      const aliceEnc = DR.encrypt(aliceSt, testMsg);
 
-      // Step 4: build handshake_init (with bundled first message)
-      const initPayload  = {
+      // Step 4: build handshake_init with bundled first message
+      const initPayload = {
         v: 1, type: "handshake_init",
-        ikAPub: Buffer.from(aliceIK.pub).toString("base64"),
-        ekAPub: senderR.EKpub,
-        opkId:  senderR.opkId,
+        ikAPub:   Buffer.from(aliceIK.pub).toString("base64"),
+        ekAPub:   senderR.EKpub,
+        opkId:    senderR.opkId,
         firstMsg: aliceEnc
       };
       const initWire = MSG_PREFIX + Buffer.from(JSON.stringify(initPayload)).toString("base64");
 
-      // Step 5: bot (Bob) receives handshake_init + firstMsg → decrypt
-      // Use an isolated scratch thread ID so the selftest NEVER evicts a real
-      // live session for this user. The real threadID is untouched.
+      // Step 5: bot (Bob) receives handshake_init — use isolated scratch threadID
       const _testTID = "_selftest_" + threadID;
       lab.dropSession(_testTID);
       const result = lab.decrypt(_testTID, initWire);
@@ -205,12 +222,12 @@ module.exports.run = async function ({ api, event, args }) {
 
       // Step 7: bot (Bob) sends a reply → Alice decrypts
       if (!lab.hasSession(_testTID)) throw new Error("Session not established after handshake");
-      const bobEnc    = lab.encrypt(_testTID, "✅ Reply from Bob (bot)");
-      const bobPayl   = _parseWire(bobEnc);
+      const bobEnc   = lab.encrypt(_testTID, "✅ Reply from Bob (bot)");
+      const bobPayl  = _parseWire(bobEnc);
       const aliceReply = DR.decrypt(aliceSt, bobPayl);
-      const replyOk   = aliceReply === "✅ Reply from Bob (bot)";
+      const replyOk  = aliceReply === "✅ Reply from Bob (bot)";
 
-      // Cleanup — only the scratch session; real session is preserved
+      // Cleanup — only the scratch session; real session preserved
       lab.dropSession(_testTID);
 
       const lines = [
@@ -267,8 +284,8 @@ module.exports.run = async function ({ api, event, args }) {
 
   // ── list — show all sessions (admin only) ─────────────────────────────────
   if (action === "list") {
-    const isAdmin = (global.config.ADMINBOT || []).map(String).includes(String(senderID));
-    if (!isAdmin) {
+    // FIX: check all admin config variants (was only checking ADMINBOT uppercase)
+    if (!_isAdmin(senderID)) {
       return api.sendMessage("⛔ Admin only.", threadID, messageID);
     }
     try {
@@ -279,7 +296,13 @@ module.exports.run = async function ({ api, event, args }) {
         return api.sendMessage("📋 No active E2EE sessions.", threadID, messageID);
       }
       let msg = `🔒 Active E2EE sessions (${sessions.length}):\n`;
-      sessions.forEach((tid, i) => { msg += `${i + 1}. Thread: ${tid}\n`; });
+      sessions.forEach((tid, i) => {
+        const info = lab.getSessionInfo ? lab.getSessionInfo(tid) : null;
+        const detail = info
+          ? ` [↑${info.msgSent} ↓${info.msgRecv}]`
+          : "";
+        msg += `${i + 1}. Thread: ${tid}${detail}\n`;
+      });
       return api.sendMessage(msg.trim(), threadID, messageID);
     } catch (e) {
       return api.sendMessage("❌ Error: " + (e.message || e), threadID, messageID);
