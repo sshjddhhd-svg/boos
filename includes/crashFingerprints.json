@@ -5,10 +5,10 @@
       "errorType": "UnknownError",
       "errorMsg": "",
       "topFrame": "unknown",
-      "count": 45,
+      "count": 48,
       "exitCode": 1,
       "firstSeen": 1777747723152,
-      "lastSeen": 1777827081320,
+      "lastSeen": 1777828279228,
       "snippet": [
         "[ CHECKPOINT ]: Fetching checkpoint page (mbasic) to classify and resolve...",
         "[ Login ]: Tier 2 — checkpoint on main state file. Skipping alt + credentials for this tier.",

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-lang="ar">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
@@ -7,12 +7,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
 <style>
 :root{
-  --bg:#070d1a;--bg2:#0d1526;--bg3:#111827;--bg4:#1e2d45;
-  --border:rgba(255,255,255,.08);--border2:rgba(139,92,246,.25);
-  --purple:#8b5cf6;--blue:#3b82f6;--green:#10b981;--red:#ef4444;
-  --yellow:#f59e0b;--cyan:#06b6d4;
-  --text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;
-  --sidebar:224px;--radius:12px;
+  --bg:#08101e;--bg2:#0e1826;--bg3:#131f30;--bg4:#1a2840;
+  --border:rgba(255,255,255,.07);--border2:rgba(247,37,133,.28);
+  --pink:#f72585;--pink2:#c9184a;--blue:#3b82f6;--gblu:#2a3c55;
+  --green:#10b981;--red:#ef4444;--yellow:#f59e0b;--cyan:#06b6d4;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#4e6280;
+  --sidebar:228px;--radius:12px;
 }
 *{margin:0;padding:0;box-sizing:border-box;-webkit-font-smoothing:antialiased}
 body{background:var(--bg);color:var(--text);font-family:'Cairo',sans-serif;min-height:100vh;display:flex;overflow:hidden}
@@ -22,9 +22,9 @@ a{color:inherit;text-decoration:none}
 ::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:99px}
 
 /* ── Sidebar ── */
-#sidebar{width:var(--sidebar);min-width:var(--sidebar);background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;height:100vh;overflow-y:auto;position:relative;z-index:10;flex-shrink:0}
+#sidebar{width:var(--sidebar);min-width:var(--sidebar);background:var(--bg2);border-left:1px solid rgba(42,60,85,.8);display:flex;flex-direction:column;height:100vh;overflow-y:auto;position:relative;z-index:100;flex-shrink:0;transition:.28s}
 .sidebar-logo{padding:22px 20px 14px;border-bottom:1px solid var(--border);text-align:center}
-.sidebar-logo h1{font-size:1.3rem;font-weight:900;background:linear-gradient(135deg,#8b5cf6,#3b82f6);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.sidebar-logo h1{font-size:1.3rem;font-weight:900;background:linear-gradient(135deg,var(--pink),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
 .sidebar-logo p{font-size:.7rem;color:var(--text3);margin-top:2px}
 .sidebar-status{margin:12px 14px;padding:9px 12px;background:rgba(16,185,129,.07);border:1px solid rgba(16,185,129,.2);border-radius:10px;font-size:.77rem;display:flex;align-items:center;gap:8px}
 .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
@@ -36,17 +36,25 @@ nav{padding:10px 0;flex:1}
 .nav-section{padding:6px 16px 3px;font-size:.67rem;font-weight:700;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin-top:6px}
 .nav-item{display:flex;align-items:center;gap:10px;padding:10px 18px;font-size:.87rem;font-weight:600;cursor:pointer;transition:.15s;border-right:3px solid transparent;color:var(--text2)}
 .nav-item:hover{background:rgba(255,255,255,.04);color:var(--text)}
-.nav-item.active{background:rgba(139,92,246,.1);color:var(--purple);border-right-color:var(--purple)}
+.nav-item.active{background:rgba(247,37,133,.1);color:var(--pink);border-right-color:var(--pink)}
 .nav-item .icon{font-size:1rem;flex-shrink:0;width:20px;text-align:center}
 .sidebar-footer{padding:14px;border-top:1px solid var(--border)}
 .sidebar-footer button,.sidebar-footer a{display:flex;align-items:center;gap:8px;font-size:.82rem;color:var(--text3);padding:8px 10px;border-radius:8px;cursor:pointer;background:none;border:none;font-family:'Cairo',sans-serif;width:100%;transition:.15s;text-decoration:none}
 .sidebar-footer button:hover,.sidebar-footer a:hover{background:rgba(255,255,255,.05);color:var(--text)}
 
+/* ── Backdrop ── */
+#sidebarBackdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:90;backdrop-filter:blur(2px)}
+#sidebarBackdrop.visible{display:block}
+
 /* ── Main area ── */
 #main{flex:1;overflow-y:auto;display:flex;flex-direction:column;height:100vh}
-.topbar{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 24px;height:54px;display:flex;align-items:center;gap:14px;flex-shrink:0;position:sticky;top:0;z-index:5}
+.topbar{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 18px;height:54px;display:flex;align-items:center;gap:10px;flex-shrink:0;position:sticky;top:0;z-index:50}
 .topbar h2{font-size:.97rem;font-weight:700}
-.topbar-right{margin-right:auto;display:flex;align-items:center;gap:10px}
+.topbar-right{margin-right:auto;display:flex;align-items:center;gap:8px}
+#menuBtn{display:none;background:none;border:1px solid var(--border2);border-radius:8px;color:var(--pink);padding:6px 9px;font-size:1.1rem;cursor:pointer;flex-shrink:0;transition:.15s}
+#menuBtn:hover{background:rgba(247,37,133,.08)}
+.lang-btn{background:none;border:1px solid var(--border);border-radius:8px;color:var(--text2);padding:5px 10px;font-size:.77rem;font-weight:700;cursor:pointer;font-family:'Cairo',sans-serif;transition:.15s;flex-shrink:0}
+.lang-btn:hover{border-color:var(--pink);color:var(--pink)}
 .content{padding:22px 24px;flex:1}
 .page{display:none}.page.active{display:block;animation:fade-in .2s ease}
 @keyframes fade-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
@@ -60,9 +68,9 @@ nav{padding:10px 0;flex:1}
 .stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px;margin-bottom:20px}
 .stat-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:15px;position:relative;overflow:hidden}
 .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
-.stat-card.pu::before{background:linear-gradient(90deg,var(--purple),var(--blue))}
+.stat-card.pk::before{background:linear-gradient(90deg,var(--pink),var(--blue))}
 .stat-card.gr::before{background:linear-gradient(90deg,var(--green),var(--cyan))}
-.stat-card.bl::before{background:linear-gradient(90deg,var(--blue),var(--purple))}
+.stat-card.bl::before{background:linear-gradient(90deg,var(--blue),var(--pink))}
 .stat-card.re::before{background:linear-gradient(90deg,var(--red),var(--yellow))}
 .stat-card.ye::before{background:linear-gradient(90deg,var(--yellow),var(--red))}
 .stat-card.cy::before{background:linear-gradient(90deg,var(--cyan),var(--green))}
@@ -74,20 +82,22 @@ nav{padding:10px 0;flex:1}
 .btn{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:8px;font-family:'Cairo',sans-serif;font-size:.84rem;font-weight:700;cursor:pointer;border:none;transition:.18s;white-space:nowrap}
 .btn:hover{opacity:.87;transform:translateY(-1px)}
 .btn:active{transform:none}
-.btn-primary{background:linear-gradient(135deg,var(--purple),var(--blue));color:#fff}
+.btn-primary{background:linear-gradient(135deg,var(--pink),var(--pink2));color:#fff}
+.btn-primary:hover{box-shadow:0 4px 18px rgba(247,37,133,.38)}
 .btn-success{background:linear-gradient(135deg,var(--green),var(--cyan));color:#fff}
 .btn-danger{background:linear-gradient(135deg,var(--red),#f97316);color:#fff}
 .btn-warning{background:linear-gradient(135deg,var(--yellow),#f97316);color:#fff}
+.btn-blue{background:linear-gradient(135deg,var(--blue),var(--cyan));color:#fff}
 .btn-outline{background:transparent;border:1px solid var(--border2);color:var(--text2)}
-.btn-outline:hover{color:var(--text);border-color:var(--purple)}
+.btn-outline:hover{color:var(--text);border-color:var(--pink)}
 .btn-sm{padding:6px 11px;font-size:.77rem}
 .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 
 /* ── Forms ── */
 .form-group{margin-bottom:13px}
 .form-label{display:block;font-size:.81rem;color:var(--text2);margin-bottom:4px;font-weight:600}
-.form-control{width:100%;background:var(--bg4);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:9px 13px;color:var(--text);font-family:'Cairo',sans-serif;font-size:.87rem;outline:none;transition:.18s}
-.form-control:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(139,92,246,.14)}
+.form-control{width:100%;background:var(--bg4);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:9px 13px;color:var(--text);font-family:'Cairo',sans-serif;font-size:.87rem;outline:none;transition:.18s}
+.form-control:focus{border-color:var(--pink);box-shadow:0 0 0 3px rgba(247,37,133,.12)}
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
 textarea.form-control{resize:vertical;min-height:88px}
 .form-hint{font-size:.72rem;color:var(--text3);margin-top:3px}
@@ -100,7 +110,7 @@ textarea.form-control{resize:vertical;min-height:88px}
 .toggle{position:relative;width:42px;height:24px;flex-shrink:0}
 .toggle input{opacity:0;width:0;height:0;position:absolute}
 .toggle-slider{position:absolute;inset:0;background:var(--bg4);border-radius:99px;cursor:pointer;transition:.28s;border:1px solid rgba(255,255,255,.08)}
-.toggle input:checked+.toggle-slider{background:var(--purple)}
+.toggle input:checked+.toggle-slider{background:var(--pink)}
 .toggle-slider::after{content:'';position:absolute;left:3px;top:50%;transform:translateY(-50%);width:16px;height:16px;background:#fff;border-radius:50%;transition:.28s;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .toggle input:checked+.toggle-slider::after{left:calc(100% - 19px)}
 
@@ -117,25 +127,36 @@ tr:hover td{background:rgba(255,255,255,.02)}
 .badge-red{background:rgba(239,68,68,.14);color:#fca5a5;border:1px solid rgba(239,68,68,.28)}
 .badge-yellow{background:rgba(245,158,11,.14);color:#fcd34d;border:1px solid rgba(245,158,11,.28)}
 .badge-blue{background:rgba(59,130,246,.14);color:#93c5fd;border:1px solid rgba(59,130,246,.28)}
-.badge-purple{background:rgba(139,92,246,.14);color:#c4b5fd;border:1px solid rgba(139,92,246,.28)}
+.badge-pink{background:rgba(247,37,133,.14);color:#fb7eb8;border:1px solid rgba(247,37,133,.28)}
 
 /* ── Log viewer ── */
 #logBox{background:#030712;border:1px solid var(--border);border-radius:10px;padding:14px;font-family:'Fira Code','Cascadia Code',monospace;font-size:.74rem;line-height:1.7;min-height:420px;max-height:62vh;overflow-y:auto;white-space:pre-wrap;word-break:break-word}
-.log-err{color:#f87171}.log-warn{color:#fcd34d}.log-ok{color:#6ee7b7}.log-info{color:#93c5fd}.log-watchdog{color:#c4b5fd}.log-normal{color:#94a3b8}
+.log-err{color:#f87171}.log-warn{color:#fcd34d}.log-ok{color:#6ee7b7}.log-info{color:#93c5fd}.log-watchdog{color:#fb7eb8}.log-normal{color:#94a3b8}
 
 /* ── Chat ── */
-.chat-box{background:#030712;border:1px solid var(--border);border-radius:10px;padding:14px;min-height:300px;max-height:460px;overflow-y:auto;margin-bottom:12px;font-size:.84rem;line-height:1.7}
+.chat-box{background:#030712;border:1px solid var(--border);border-radius:10px;padding:14px;min-height:280px;max-height:440px;overflow-y:auto;margin-bottom:12px;font-size:.84rem;line-height:1.7}
 .chat-msg{margin-bottom:12px;padding:11px 13px;border-radius:10px;background:var(--bg4);border:1px solid var(--border)}
 .chat-msg-who{font-size:.77rem;font-weight:700;margin-bottom:5px}
 .chat-msg pre{background:#010409;border:1px solid #1e2d45;border-radius:7px;padding:10px;font-size:.72rem;overflow-x:auto;white-space:pre-wrap;color:#c9d1d9;margin:6px 0}
 .chat-input-area{display:flex;gap:10px}
 .chat-input-area textarea{flex:1}
 
+/* ── Diff viewer ── */
+.diff-viewer{background:#030712;border:1px solid var(--border);border-radius:10px;font-family:'Fira Code','Cascadia Code',monospace;font-size:.73rem;line-height:1.6;max-height:480px;overflow-y:auto}
+.diff-file-header{background:var(--bg4);padding:8px 13px;font-size:.77rem;font-weight:700;color:var(--text2);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.diff-line{padding:1px 13px;white-space:pre-wrap;word-break:break-word;display:flex;gap:10px}
+.diff-line.add{background:rgba(16,185,129,.08);color:#6ee7b7;border-left:2px solid var(--green)}
+.diff-line.rem{background:rgba(239,68,68,.08);color:#fca5a5;border-left:2px solid var(--red)}
+.diff-line.eq{color:var(--text3)}
+.diff-line .lnum{color:var(--text3);flex-shrink:0;min-width:30px;font-size:.68rem;margin-top:1px}
+.diff-line .lsign{flex-shrink:0;min-width:14px;font-weight:700}
+.diff-stats{font-size:.75rem;display:flex;gap:12px;align-items:center}
+.diff-stat-add{color:var(--green)}.diff-stat-rem{color:var(--red)}
+
 /* ── Security grid ── */
 .sec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:11px;margin-bottom:4px}
 .sec-card{background:var(--bg4);border:1px solid var(--border);border-radius:10px;padding:13px;transition:.18s}
-.sec-card.ok{border-color:rgba(16,185,129,.28)}
-.sec-card.fail{border-color:rgba(239,68,68,.28)}
+.sec-card.ok{border-color:rgba(16,185,129,.28)}.sec-card.fail{border-color:rgba(239,68,68,.28)}
 .sec-card-name{font-size:.84rem;font-weight:700;margin:5px 0 4px}
 .sec-card-detail{font-size:.72rem;color:var(--text3);line-height:1.45}
 
@@ -146,9 +167,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
 /* ── Agent grid ── */
 .agent-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
 .agent-box{background:var(--bg4);border:1px solid var(--border);border-radius:10px;padding:11px;text-align:center}
-.agent-icon{font-size:1.45rem}
-.agent-name{font-size:.79rem;font-weight:700;margin-top:4px}
-.agent-model{font-size:.69rem;color:var(--text3)}
+.agent-icon{font-size:1.45rem}.agent-name{font-size:.79rem;font-weight:700;margin-top:4px}.agent-model{font-size:.69rem;color:var(--text3)}
 
 /* ── Tier cards ── */
 .tier-card{background:var(--bg4);border:1px solid var(--border);border-radius:10px;padding:13px;margin-bottom:11px}
@@ -158,69 +177,81 @@ tr:hover td{background:rgba(255,255,255,.02)}
 .toast{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:11px 16px;font-size:.83rem;font-weight:600;display:flex;align-items:center;gap:7px;box-shadow:0 8px 24px rgba(0,0,0,.5);animation:slide-in .22s ease;max-width:320px;pointer-events:all}
 .toast.success{border-color:rgba(16,185,129,.38);color:#6ee7b7}
 .toast.error{border-color:rgba(239,68,68,.38);color:#f87171}
-.toast.info{border-color:rgba(59,130,246,.38);color:#93c5fd}
+.toast.info{border-color:rgba(247,37,133,.38);color:#fb7eb8}
 @keyframes slide-in{from{transform:translateX(-110%);opacity:0}to{transform:translateX(0);opacity:1}}
 
 /* ── Spinner ── */
-.spinner{display:inline-block;width:15px;height:15px;border:2px solid rgba(255,255,255,.18);border-top-color:var(--purple);border-radius:50%;animation:spin .55s linear infinite;vertical-align:middle}
+.spinner{display:inline-block;width:15px;height:15px;border:2px solid rgba(255,255,255,.18);border-top-color:var(--pink);border-radius:50%;animation:spin .55s linear infinite;vertical-align:middle}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* ── Two-col ── */
 .two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+
+/* ── Git status box ── */
+.git-status-box{background:#030712;border:1px solid var(--border);border-radius:8px;padding:12px;font-family:'Fira Code',monospace;font-size:.73rem;color:var(--text2);white-space:pre-wrap;max-height:160px;overflow-y:auto;margin-bottom:10px}
+
+/* ── Mobile ── */
 @media(max-width:720px){
+  #menuBtn{display:flex!important}
+  #sidebar{position:fixed;right:0;top:0;bottom:0;transform:translateX(100%);transition:.28s cubic-bezier(.4,0,.2,1)}
+  [html[dir="ltr"]] #sidebar{left:0;right:auto;transform:translateX(-100%)}
+  #sidebar.open{transform:translateX(0)}
   .two-col{grid-template-columns:1fr}
   .agent-grid{grid-template-columns:1fr 1fr}
   .stats-grid{grid-template-columns:1fr 1fr}
   .form-grid{grid-template-columns:1fr}
-  #sidebar{position:fixed;left:0;top:0;bottom:0;transform:translateX(100%);transition:.28s;z-index:100}
-  #sidebar.open{transform:translateX(0)}
   .content{padding:14px}
+  .topbar{padding:0 12px}
 }
 </style>
 </head>
 <body>
 
+<!-- Backdrop -->
+<div id="sidebarBackdrop" onclick="closeSidebar()"></div>
+
 <!-- ════════ SIDEBAR ════════ -->
 <aside id="sidebar">
   <div class="sidebar-logo">
     <h1>🤖 ZAO Bot</h1>
-    <p>لوحة التحكم المتقدمة — v3.0</p>
+    <p data-t="logoSub">لوحة التحكم المتقدمة — v3.1</p>
   </div>
   <div class="sidebar-status">
     <span class="dot green" id="dot-main"></span>
-    <span id="statusLabel" style="font-size:.77rem;color:var(--text2)">جاري الفحص...</span>
+    <span id="statusLabel" style="font-size:.77rem;color:var(--text2)" data-t="checking">جاري الفحص...</span>
   </div>
   <nav>
-    <div class="nav-section">الرئيسية</div>
-    <div class="nav-item active" onclick="showPage('dashboard')"><span class="icon">📊</span>لوحة التحكم</div>
-    <div class="nav-item" onclick="showPage('logs')"><span class="icon">📋</span>السجلات المباشرة</div>
+    <div class="nav-section" data-t="secMain">الرئيسية</div>
+    <div class="nav-item active" onclick="showPage('dashboard')"><span class="icon">📊</span><span data-t="navDash">لوحة التحكم</span></div>
+    <div class="nav-item" onclick="showPage('logs')"><span class="icon">📋</span><span data-t="navLogs">السجلات المباشرة</span></div>
 
-    <div class="nav-section">الإدارة</div>
-    <div class="nav-item" onclick="showPage('account')"><span class="icon">🔐</span>الحساب والكوكيز</div>
-    <div class="nav-item" onclick="showPage('config')"><span class="icon">⚙️</span>الإعدادات</div>
-    <div class="nav-item" onclick="showPage('commands')"><span class="icon">🧩</span>قائمة الأوامر</div>
-    <div class="nav-item" onclick="showPage('send')"><span class="icon">📨</span>إرسال رسالة</div>
+    <div class="nav-section" data-t="secAdmin">الإدارة</div>
+    <div class="nav-item" onclick="showPage('account')"><span class="icon">🔐</span><span data-t="navAccount">الحساب والكوكيز</span></div>
+    <div class="nav-item" onclick="showPage('config')"><span class="icon">⚙️</span><span data-t="navConfig">الإعدادات</span></div>
+    <div class="nav-item" onclick="showPage('commands')"><span class="icon">🧩</span><span data-t="navCmds">قائمة الأوامر</span></div>
+    <div class="nav-item" onclick="showPage('send')"><span class="icon">📨</span><span data-t="navSend">إرسال رسالة</span></div>
 
-    <div class="nav-section">الحماية</div>
-    <div class="nav-item" onclick="showPage('security')"><span class="icon">🛡️</span>منظومة الأمان</div>
+    <div class="nav-section" data-t="secSec">الحماية</div>
+    <div class="nav-item" onclick="showPage('security')"><span class="icon">🛡️</span><span data-t="navSec">منظومة الأمان</span></div>
 
-    <div class="nav-section">التطوير</div>
-    <div class="nav-item" onclick="showPage('devhub')"><span class="icon">🤖</span>مركز الذكاء الاصطناعي</div>
+    <div class="nav-section" data-t="secDev">التطوير</div>
+    <div class="nav-item" onclick="showPage('devhub')"><span class="icon">🤖</span><span data-t="navDev">مركز الذكاء الاصطناعي</span></div>
   </nav>
   <div class="sidebar-footer">
-    <button onclick="restartBot()">🔄 إعادة تشغيل البوت</button>
-    <a href="/logout">🚪 تسجيل الخروج</a>
+    <button onclick="restartBot()">🔄 <span data-t="restartBot">إعادة تشغيل البوت</span></button>
+    <a href="/logout">🚪 <span data-t="logout">تسجيل الخروج</span></a>
   </div>
 </aside>
 
 <!-- ════════ MAIN ════════ -->
 <div id="main">
   <div class="topbar">
-    <button class="btn btn-outline btn-sm" id="menuBtn" style="display:none" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
-    <h2 id="pageTitle">لوحة التحكم</h2>
+    <button id="menuBtn" onclick="openSidebar()">☰</button>
+    <h2 id="pageTitle" data-t="navDash">لوحة التحكم</h2>
     <div class="topbar-right">
       <span id="uptimeLabel" style="font-size:.77rem;color:var(--text3)"></span>
-      <span class="badge badge-purple" id="restartsBadge" style="display:none"></span>
+      <span class="badge badge-pink" id="restartsBadge" style="display:none"></span>
+      <button class="lang-btn" id="langBtn" onclick="toggleLang()">EN</button>
     </div>
   </div>
 
@@ -229,35 +260,35 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <!-- ══════════ DASHBOARD ══════════ -->
     <div class="page active" id="page-dashboard">
       <div class="stats-grid">
-        <div class="stat-card pu"><div class="stat-icon">🤖</div><div class="stat-val" id="s-alive">—</div><div class="stat-label">حالة البوت</div></div>
-        <div class="stat-card gr"><div class="stat-icon">⏱️</div><div class="stat-val" id="s-uptime">—</div><div class="stat-label">وقت التشغيل</div></div>
-        <div class="stat-card bl"><div class="stat-icon">🔄</div><div class="stat-val" id="s-restarts">0</div><div class="stat-label">إعادات التشغيل</div></div>
-        <div class="stat-card re"><div class="stat-icon">💬</div><div class="stat-val" id="s-msgs">—</div><div class="stat-label">الرسائل</div></div>
-        <div class="stat-card ye"><div class="stat-icon">👥</div><div class="stat-val" id="s-threads">—</div><div class="stat-label">المجموعات</div></div>
-        <div class="stat-card cy"><div class="stat-icon">💾</div><div class="stat-val" id="s-mem">—</div><div class="stat-label">الذاكرة</div></div>
+        <div class="stat-card pk"><div class="stat-icon">🤖</div><div class="stat-val" id="s-alive">—</div><div class="stat-label" data-t="statBot">حالة البوت</div></div>
+        <div class="stat-card gr"><div class="stat-icon">⏱️</div><div class="stat-val" id="s-uptime">—</div><div class="stat-label" data-t="statUp">وقت التشغيل</div></div>
+        <div class="stat-card bl"><div class="stat-icon">🔄</div><div class="stat-val" id="s-restarts">0</div><div class="stat-label" data-t="statRes">إعادات التشغيل</div></div>
+        <div class="stat-card re"><div class="stat-icon">💬</div><div class="stat-val" id="s-msgs">—</div><div class="stat-label" data-t="statMsg">الرسائل</div></div>
+        <div class="stat-card ye"><div class="stat-icon">👥</div><div class="stat-val" id="s-threads">—</div><div class="stat-label" data-t="statThr">المجموعات</div></div>
+        <div class="stat-card cy"><div class="stat-icon">💾</div><div class="stat-val" id="s-mem">—</div><div class="stat-label" data-t="statMem">الذاكرة</div></div>
       </div>
 
       <div class="two-col">
         <div class="card">
-          <div class="card-header"><div class="card-title">🎮 التحكم في البوت</div></div>
+          <div class="card-header"><div class="card-title">🎮 <span data-t="ctrlTitle">التحكم في البوت</span></div></div>
           <div style="display:flex;flex-direction:column;gap:10px">
-            <button class="btn btn-primary" style="justify-content:center;font-size:.95rem;padding:14px" onclick="restartBot()">🔄 إعادة تشغيل البوت</button>
-            <button class="btn btn-warning" style="justify-content:center" onclick="confirmShutdown()">⏹️ إيقاف البوت</button>
-            <button class="btn btn-outline" style="justify-content:center" onclick="loadDashboard()">🔁 تحديث البيانات</button>
+            <button class="btn btn-primary" style="justify-content:center;font-size:.95rem;padding:14px" onclick="restartBot()">🔄 <span data-t="restartBot">إعادة تشغيل البوت</span></button>
+            <button class="btn btn-warning" style="justify-content:center" onclick="confirmShutdown()">⏹️ <span data-t="stopBot">إيقاف البوت</span></button>
+            <button class="btn btn-outline" style="justify-content:center" onclick="loadDashboard()">🔁 <span data-t="refresh">تحديث البيانات</span></button>
           </div>
         </div>
         <div class="card">
-          <div class="card-header"><div class="card-title">📈 صحة النظام</div></div>
-          <div id="healthDetails" style="font-size:.83rem;color:var(--text2);line-height:2.1">جاري التحميل...</div>
+          <div class="card-header"><div class="card-title">📈 <span data-t="healthTitle">صحة النظام</span></div></div>
+          <div id="healthDetails" style="font-size:.83rem;color:var(--text2);line-height:2.1" data-t="loading">جاري التحميل...</div>
         </div>
       </div>
 
       <div class="card">
         <div class="card-header">
-          <div class="card-title">🔍 بصمات الأعطال</div>
-          <button class="btn btn-outline btn-sm" onclick="clearCrashFP()">🗑️ مسح</button>
+          <div class="card-title">🔍 <span data-t="crashTitle">بصمات الأعطال</span></div>
+          <button class="btn btn-outline btn-sm" onclick="clearCrashFP()">🗑️ <span data-t="clear">مسح</span></button>
         </div>
-        <div id="crashFpBox" style="font-size:.82rem;color:var(--text2)">جاري التحميل...</div>
+        <div id="crashFpBox" style="font-size:.82rem;color:var(--text2)" data-t="loading">جاري التحميل...</div>
       </div>
     </div>
 
@@ -266,16 +297,16 @@ tr:hover td{background:rgba(255,255,255,.02)}
       <div class="card" style="padding:0;overflow:hidden">
         <div class="card-header" style="padding:14px 18px;border-bottom:1px solid var(--border);margin-bottom:0">
           <div style="display:flex;align-items:center;gap:10px">
-            <div class="card-title">📋 السجلات المباشرة (SSE)</div>
+            <div class="card-title">📋 <span data-t="logTitle">السجلات المباشرة (SSE)</span></div>
             <span class="dot yellow" id="sseStatusDot"></span>
           </div>
           <div style="display:flex;gap:8px;align-items:center">
-            <input type="text" id="logFilter" class="form-control btn-sm" placeholder="🔍 فلتر..." style="width:170px" oninput="filterLogs()"/>
+            <input type="text" id="logFilter" class="form-control btn-sm" placeholder="🔍" style="width:140px" oninput="filterLogs()"/>
             <button class="btn btn-outline btn-sm" onclick="clearLogs()">🗑️</button>
-            <button class="btn btn-outline btn-sm" id="pauseBtn" onclick="togglePause()">⏸️ توقف</button>
+            <button class="btn btn-outline btn-sm" id="pauseBtn" onclick="togglePause()">⏸️ <span data-t="pause">توقف</span></button>
           </div>
         </div>
-        <div id="logBox" style="border-radius:0;border:none;margin:0">جاري الاتصال بالسجلات...</div>
+        <div id="logBox" style="border-radius:0;border:none;margin:0" data-t="connecting">جاري الاتصال بالسجلات...</div>
       </div>
     </div>
 
@@ -283,28 +314,28 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <div class="page" id="page-account">
       <div class="card">
         <div class="card-header">
-          <div class="card-title">🔐 إدارة طبقات الحساب والكوكيز</div>
-          <button class="btn btn-outline btn-sm" onclick="loadAccount()">🔁 تحديث</button>
+          <div class="card-title">🔐 <span data-t="accountTitle">إدارة طبقات الحساب والكوكيز</span></div>
+          <button class="btn btn-outline btn-sm" onclick="loadAccount()">🔁</button>
         </div>
-        <div id="tiersBox">جاري التحميل...</div>
+        <div id="tiersBox" data-t="loading">جاري التحميل...</div>
       </div>
       <div class="card">
-        <div class="card-header"><div class="card-title">📤 رفع AppState جديد</div></div>
+        <div class="card-header"><div class="card-title">📤 <span data-t="uploadTitle">رفع AppState جديد</span></div></div>
         <div class="form-grid">
           <div class="form-group">
-            <label class="form-label">الطبقة المستهدفة</label>
+            <label class="form-label" data-t="tierTarget">الطبقة المستهدفة</label>
             <select id="tierTarget" class="form-control">
-              <option value="1">الطبقة 1 — ZAO-STATE.json</option>
-              <option value="2">الطبقة 2 — ZAO-STATEX.json</option>
-              <option value="3">الطبقة 3 — ZAO-STATEV.json</option>
+              <option value="1">Tier 1 — ZAO-STATE.json</option>
+              <option value="2">Tier 2 — ZAO-STATEX.json</option>
+              <option value="3">Tier 3 — ZAO-STATEV.json</option>
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label">ملف AppState (.json)</label>
+            <label class="form-label">AppState (.json)</label>
             <input type="file" id="appstateFile" class="form-control" accept=".json"/>
           </div>
         </div>
-        <button class="btn btn-primary" onclick="uploadAppState()">📤 رفع AppState</button>
+        <button class="btn btn-primary" onclick="uploadAppState()">📤 <span data-t="uploadBtn">رفع AppState</span></button>
         <div id="uploadResult" style="margin-top:10px;font-size:.83rem"></div>
       </div>
     </div>
@@ -313,21 +344,21 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <div class="page" id="page-config">
       <div class="card">
         <div class="card-header">
-          <div class="card-title">⚙️ الإعدادات العامة</div>
+          <div class="card-title">⚙️ <span data-t="cfgTitle">الإعدادات العامة</span></div>
           <div style="display:flex;gap:8px">
-            <button class="btn btn-outline btn-sm" onclick="loadConfig()">🔁 تحديث</button>
-            <button class="btn btn-primary btn-sm" onclick="saveConfig()">💾 حفظ الإعدادات</button>
+            <button class="btn btn-outline btn-sm" onclick="loadConfig()">🔁</button>
+            <button class="btn btn-primary btn-sm" onclick="saveConfig()">💾 <span data-t="save">حفظ</span></button>
           </div>
         </div>
-        <div id="configForm">جاري التحميل...</div>
+        <div id="configForm" data-t="loading">جاري التحميل...</div>
       </div>
       <div class="card">
-        <div class="card-header"><div class="card-title">⌨️ الكتابة البشرية (humanTyping)</div></div>
-        <div id="humanTypingForm">جاري التحميل...</div>
+        <div class="card-header"><div class="card-title">⌨️ <span data-t="htTitle">الكتابة البشرية (humanTyping)</span></div></div>
+        <div id="humanTypingForm" data-t="loading">جاري التحميل...</div>
       </div>
       <div class="card">
-        <div class="card-header"><div class="card-title">🧠 محاكاة السلوك البشري (humanSim)</div></div>
-        <div id="humanSimForm">جاري التحميل...</div>
+        <div class="card-header"><div class="card-title">🧠 <span data-t="hsTitle">محاكاة السلوك البشري (humanSim)</span></div></div>
+        <div id="humanSimForm" data-t="loading">جاري التحميل...</div>
       </div>
     </div>
 
@@ -335,30 +366,29 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <div class="page" id="page-commands">
       <div class="card">
         <div class="card-header">
-          <div class="card-title">🧩 الأوامر المحملة</div>
+          <div class="card-title">🧩 <span data-t="cmdsTitle">الأوامر المحملة</span></div>
           <div style="display:flex;gap:8px;align-items:center">
-            <input type="text" id="cmdSearch" class="form-control btn-sm" placeholder="🔍 بحث..." style="width:190px" oninput="filterCmds()"/>
-            <button class="btn btn-outline btn-sm" onclick="loadCommands()">🔁 تحديث</button>
+            <input type="text" id="cmdSearch" class="form-control btn-sm" placeholder="🔍" style="width:180px" oninput="filterCmds()"/>
+            <button class="btn btn-outline btn-sm" onclick="loadCommands()">🔁</button>
           </div>
         </div>
-        <div id="cmdsBox">جاري التحميل...</div>
+        <div id="cmdsBox" data-t="loading">جاري التحميل...</div>
       </div>
     </div>
 
     <!-- ══════════ SEND ══════════ -->
     <div class="page" id="page-send">
       <div class="card">
-        <div class="card-header"><div class="card-title">📨 إرسال رسالة عبر البوت</div></div>
+        <div class="card-header"><div class="card-title">📨 <span data-t="sendTitle">إرسال رسالة عبر البوت</span></div></div>
         <div class="form-group">
-          <label class="form-label">Thread ID — معرّف المحادثة</label>
-          <input type="text" id="sendThreadID" class="form-control" placeholder="مثال: 100012345678901"/>
-          <div class="form-hint">معرف المجموعة أو الشخص الهدف</div>
+          <label class="form-label">Thread ID</label>
+          <input type="text" id="sendThreadID" class="form-control" placeholder="e.g. 100012345678901"/>
         </div>
         <div class="form-group">
-          <label class="form-label">نص الرسالة</label>
-          <textarea id="sendMsg" class="form-control" rows="5" placeholder="اكتب رسالتك هنا..."></textarea>
+          <label class="form-label" data-t="msgLabel">نص الرسالة</label>
+          <textarea id="sendMsg" class="form-control" rows="5" placeholder="..."></textarea>
         </div>
-        <button class="btn btn-primary" onclick="doSendMsg()">📨 إرسال الرسالة</button>
+        <button class="btn btn-primary" onclick="doSendMsg()">📨 <span data-t="sendBtn">إرسال الرسالة</span></button>
         <div id="sendResult" style="margin-top:12px;font-size:.83rem"></div>
       </div>
     </div>
@@ -367,18 +397,18 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <div class="page" id="page-security">
       <div class="card">
         <div class="card-header">
-          <div class="card-title">🛡️ منظومة الأمان متعددة الطبقات</div>
-          <button class="btn btn-outline btn-sm" onclick="loadSecurity()">🔁 تحديث</button>
+          <div class="card-title">🛡️ <span data-t="secTitle">منظومة الأمان متعددة الطبقات</span></div>
+          <button class="btn btn-outline btn-sm" onclick="loadSecurity()">🔁</button>
         </div>
-        <p style="font-size:.82rem;color:var(--text3);margin-bottom:14px">ZAO Bot يمتلك 12+ طبقة أمان لمحاكاة البشر وحماية الحساب من الحظر والتعليق.</p>
-        <div id="secGrid" class="sec-grid">جاري التحميل...</div>
+        <p style="font-size:.82rem;color:var(--text3);margin-bottom:14px" data-t="secDesc">ZAO Bot يمتلك 12+ طبقة أمان لمحاكاة البشر وحماية الحساب من الحظر والتعليق.</p>
+        <div id="secGrid" class="sec-grid" data-t="loading">جاري التحميل...</div>
       </div>
 
       <div class="card">
-        <div class="card-header"><div class="card-title">📋 طبقات الحماية التفصيلية</div></div>
+        <div class="card-header"><div class="card-title">📋 <span data-t="secLayersTitle">طبقات الحماية التفصيلية</span></div></div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>الطبقة</th><th>الوصف</th><th>الإصدار</th><th>الحالة</th></tr></thead>
+            <thead><tr><th data-t="thLayer">الطبقة</th><th data-t="thDesc">الوصف</th><th data-t="thVer">الإصدار</th><th data-t="thStatus">الحالة</th></tr></thead>
             <tbody>
               <tr><td>🔑 Cookie Patcher</td><td>تصحيح وتحديث كوكيز الجلسة وحفظ نسخ احتياطية</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
               <tr><td>⌨️ Human Typing</td><td>تأخير الكتابة بمعدل 9 حرف/ثانية مع jitter 35%</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
@@ -387,7 +417,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
               <tr><td>🛡️ Anti-Suspension v2</td><td>circuit breaker + تعليق عند اكتشاف القيود</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
               <tr><td>🌐 Online Presence Engine</td><td>دورات online/idle/offline عشوائية</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
               <tr><td>🤖 Human Activity Sim</td><td>37 نشاط: تصفح، قصص، reels، marketplace، بحث</td><td>v4.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
-              <tr><td>🥷 Human Stealth</td><td>6 طبقات: presence، browsing، mark-read، نوم، UA، breaks</td><td>v1.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
+              <tr><td>🥷 Human Stealth</td><td>6 طبقات: presence، browsing، mark-read، نوم، UA، breaks</td><td>v1.1</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
               <tr><td>👁️ Stealth Engine</td><td>response jitter + burst protection + status reporting</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
               <tr><td>🔧 NKX Modernizer</td><td>وسيط مركزي: cookiePatcher+typing+hashGuard+concurrency</td><td>v3.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
               <tr><td>📸 Cookie Snapshot</td><td>حلقة snapshots — استعادة كوكيز بدون إعادة تسجيل دخول</td><td>v1.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
@@ -398,46 +428,31 @@ tr:hover td{background:rgba(255,255,255,.02)}
       </div>
 
       <div class="card" style="border-color:rgba(16,185,129,.22)">
-        <div class="card-header"><div class="card-title" style="color:var(--green)">🏆 تقييم مستوى الحماية</div></div>
-        <div id="secScore">جاري الحساب...</div>
+        <div class="card-header"><div class="card-title" style="color:var(--green)">🏆 <span data-t="secScore">تقييم مستوى الحماية</span></div></div>
+        <div id="secScore" data-t="calculating">جاري الحساب...</div>
       </div>
     </div>
 
     <!-- ══════════ DEVHUB ══════════ -->
     <div class="page" id="page-devhub">
-      <!-- Multi-agent chat -->
+
+      <!-- Multi-agent pipeline -->
       <div class="card">
         <div class="card-header">
-          <div class="card-title">🚀 خط الوكلاء المتعددين</div>
-          <span class="badge badge-green">🆓 Pollinations — مجاني 100%</span>
+          <div class="card-title">🚀 <span data-t="pipeTitle">خط الوكلاء المتعددين</span></div>
+          <span class="badge badge-green">🆓 Pollinations</span>
         </div>
         <div class="agent-grid">
-          <div class="agent-box" style="border-color:rgba(59,130,246,.3)">
-            <div class="agent-icon">🔍</div>
-            <div class="agent-name" style="color:#60a5fa">المحلل</div>
-            <div class="agent-model">openai (مجاني)</div>
-          </div>
-          <div class="agent-box" style="border-color:rgba(139,92,246,.3)">
-            <div class="agent-icon">💻</div>
-            <div class="agent-name" style="color:#c4b5fd">المطور</div>
-            <div class="agent-model">openai (مجاني)</div>
-          </div>
-          <div class="agent-box" style="border-color:rgba(16,185,129,.3)">
-            <div class="agent-icon">✅</div>
-            <div class="agent-name" style="color:#6ee7b7">المراجع</div>
-            <div class="agent-model">openai (مجاني)</div>
-          </div>
-          <div class="agent-box" style="border-color:rgba(245,158,11,.3)">
-            <div class="agent-icon">🤖</div>
-            <div class="agent-name" style="background:linear-gradient(90deg,#f59e0b,#ef4444);-webkit-background-clip:text;-webkit-text-fill-color:transparent">Claude AI</div>
-            <div class="agent-model">Pollinations (مجاني)</div>
-          </div>
+          <div class="agent-box" style="border-color:rgba(59,130,246,.3)"><div class="agent-icon">🔍</div><div class="agent-name" style="color:#60a5fa" data-t="agentAnalyst">المحلل</div><div class="agent-model">openai (free)</div></div>
+          <div class="agent-box" style="border-color:rgba(247,37,133,.3)"><div class="agent-icon">💻</div><div class="agent-name" style="color:#fb7eb8" data-t="agentImpl">المطور</div><div class="agent-model">openai (free)</div></div>
+          <div class="agent-box" style="border-color:rgba(16,185,129,.3)"><div class="agent-icon">✅</div><div class="agent-name" style="color:#6ee7b7" data-t="agentRev">المراجع</div><div class="agent-model">openai (free)</div></div>
+          <div class="agent-box" style="border-color:rgba(245,158,11,.3)"><div class="agent-icon">🤖</div><div class="agent-name" style="background:linear-gradient(90deg,#f59e0b,#ef4444);-webkit-background-clip:text;-webkit-text-fill-color:transparent">Claude AI</div><div class="agent-model">Pollinations (free)</div></div>
         </div>
         <div class="chat-box" id="agentChatBox"></div>
         <div class="chat-input-area">
-          <textarea id="agentInput" class="form-control" rows="3" placeholder="مثال: أضف أمر يعرض إحصائيات المجموعة بشكل جميل..."></textarea>
+          <textarea id="agentInput" class="form-control" rows="3" placeholder="مثال: أضف أمر يعرض إحصائيات المجموعة..."></textarea>
           <div style="display:flex;flex-direction:column;gap:7px">
-            <button class="btn btn-primary" onclick="sendToAgents()" style="height:50px;padding:0 16px">🚀 إرسال</button>
+            <button class="btn btn-primary" onclick="sendToAgents()" style="height:50px;padding:0 16px">🚀</button>
             <button class="btn btn-outline btn-sm" onclick="clearAgentChat()">🗑️</button>
           </div>
         </div>
@@ -447,37 +462,111 @@ tr:hover td{background:rgba(255,255,255,.02)}
       <!-- Claude direct -->
       <div class="card" style="border-color:rgba(245,158,11,.22)">
         <div class="card-header">
-          <div class="card-title" style="background:linear-gradient(90deg,#f59e0b,#ef4444);-webkit-background-clip:text;-webkit-text-fill-color:transparent">🤖 Claude AI — محادثة مباشرة</div>
+          <div class="card-title" style="background:linear-gradient(90deg,#f59e0b,#ef4444);-webkit-background-clip:text;-webkit-text-fill-color:transparent">🤖 Claude AI — <span data-t="directChat">محادثة مباشرة</span></div>
           <div style="display:flex;gap:7px;align-items:center">
-            <span class="badge" style="background:rgba(245,158,11,.1);color:#fcd34d;border:1px solid rgba(245,158,11,.28)">🆓 مجاني</span>
-            <button class="btn btn-outline btn-sm" onclick="clearClaudeChat()">🗑️ مسح</button>
+            <span class="badge badge-yellow">🆓 Free</span>
+            <button class="btn btn-outline btn-sm" onclick="clearClaudeChat()">🗑️</button>
           </div>
         </div>
-        <p style="font-size:.81rem;color:var(--text3);margin-bottom:12px">تحدّث مع Claude مباشرةً. ممتاز للبرمجة والكود وطلبات التطوير.</p>
         <div class="chat-box" id="claudeChatBox" style="border-color:rgba(245,158,11,.14)"></div>
         <div class="chat-input-area">
-          <textarea id="claudeInput" class="form-control" rows="3" placeholder="اسأل Claude عن البرمجة أو البوت..." style="border-color:rgba(245,158,11,.28)"></textarea>
-          <button class="btn btn-warning" onclick="sendToClaude()" style="height:90px;padding:0 16px;white-space:nowrap">🤖<br>إرسال<br>Claude</button>
+          <textarea id="claudeInput" class="form-control" rows="3" placeholder="اسأل Claude..." style="border-color:rgba(245,158,11,.28)"></textarea>
+          <button class="btn btn-warning" onclick="sendToClaude()" style="height:90px;padding:0 16px;white-space:nowrap">🤖<br><span data-t="send">إرسال</span></button>
         </div>
       </div>
 
-      <!-- Code gen -->
-      <div class="card" style="border-color:rgba(59,130,246,.22)">
+      <!-- ── AI Code Generator (Dev Center) ── -->
+      <div class="card" style="border-color:rgba(247,37,133,.22)">
         <div class="card-header">
-          <div class="card-title" style="color:var(--blue)">🔧 توليد كود البوت</div>
-          <span class="badge badge-blue">Dev Center</span>
+          <div class="card-title" style="color:var(--pink)">⚡ <span data-t="dcTitle">مولّد الكود بالذكاء الاصطناعي</span></div>
+          <span class="badge badge-pink">Dev Center</span>
         </div>
+
+        <!-- Config strip -->
+        <div id="dcCfgStrip" style="background:var(--bg4);border:1px solid var(--border);border-radius:8px;padding:11px 14px;margin-bottom:13px;font-size:.79rem;color:var(--text3)">
+          جاري تحميل الإعدادات...
+        </div>
+
+        <!-- Prompt + mode -->
         <div class="form-group">
-          <label class="form-label">طلب التطوير</label>
+          <label class="form-label" data-t="dcPromptLabel">طلب التطوير</label>
           <textarea id="dcPrompt" class="form-control" rows="4" placeholder="مثال: أنشئ أمر ZAO يعرض إحصائيات الجروب مع أيقونات..."></textarea>
         </div>
-        <div class="btn-row">
-          <button class="btn btn-primary" onclick="dcGenerate()">⚡ توليد كود</button>
-          <button class="btn btn-success" onclick="dcPipeline()">🚀 خط وكلاء كامل</button>
+        <div class="form-group" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <label style="display:flex;align-items:center;gap:6px;font-size:.82rem;cursor:pointer">
+            <input type="radio" name="dcMode" value="openrouter" id="modeOR" checked style="accent-color:var(--pink)"/>
+            <span>OpenRouter AI</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:.82rem;cursor:pointer">
+            <input type="radio" name="dcMode" value="pipeline" id="modePL" style="accent-color:var(--pink)"/>
+            <span>Pipeline (Free)</span>
+          </label>
         </div>
-        <div id="dcResult" style="margin-top:14px"></div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="dcGenerate()">⚡ <span data-t="dcGen">توليد كود</span></button>
+          <button class="btn btn-outline" onclick="dcLoadVersions()">📚 <span data-t="dcVers">الإصدارات</span></button>
+        </div>
+
+        <!-- Diff result -->
+        <div id="dcResult" style="margin-top:16px"></div>
+
+        <!-- Versions list -->
+        <div id="dcVersions" style="margin-top:14px;display:none">
+          <div class="card-title" style="margin-bottom:10px">📚 <span data-t="dcVersTitle">سجل الإصدارات</span></div>
+          <div id="dcVersionsList"></div>
+        </div>
       </div>
-    </div>
+
+      <!-- ── GitHub ── -->
+      <div class="card" style="border-color:rgba(16,185,129,.22)">
+        <div class="card-header">
+          <div class="card-title" style="color:var(--green)">🐙 <span data-t="gitTitle">GitHub — نشر الكود</span></div>
+          <button class="btn btn-outline btn-sm" onclick="loadGitStatus()">🔁 <span data-t="gitRefresh">فحص</span></button>
+        </div>
+        <div id="gitStatusBox" class="git-status-box" style="min-height:60px">...</div>
+        <div class="form-group" style="margin-bottom:10px">
+          <label class="form-label" data-t="commitMsg">رسالة الـ Commit</label>
+          <input type="text" id="gitCommitMsg" class="form-control" placeholder="feat: upgrade panel design and dev center"/>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-success" onclick="doGitCommit()">🚀 <span data-t="gitPush">Commit & Push</span></button>
+          <button class="btn btn-danger" onclick="doGitRevert()">↩️ <span data-t="gitRevert">Revert آخر Commit</span></button>
+        </div>
+        <div id="gitResult" style="margin-top:10px;font-size:.82rem"></div>
+      </div>
+
+      <!-- ── Dev Center Config ── -->
+      <div class="card" style="border-color:rgba(59,130,246,.22)">
+        <div class="card-header">
+          <div class="card-title" style="color:var(--blue)">🔧 <span data-t="dcCfgTitle">إعدادات Dev Center</span></div>
+          <button class="btn btn-primary btn-sm" onclick="saveDcConfig()">💾 <span data-t="save">حفظ</span></button>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">OpenRouter API Key</label>
+            <input type="password" id="dcApiKey" class="form-control" placeholder="sk-or-..."/>
+            <div class="form-hint" data-t="dcKeyHint">مطلوب لوضع OpenRouter — مجاناً من openrouter.ai</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">OpenRouter Model</label>
+            <input type="text" id="dcModel" class="form-control" placeholder="anthropic/claude-3.5-sonnet"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">GitHub Repo</label>
+            <input type="text" id="dcGhRepo" class="form-control" placeholder="username/repo"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">GitHub Branch</label>
+            <input type="text" id="dcGhBranch" class="form-control" placeholder="main"/>
+          </div>
+          <div class="form-group" style="grid-column:1/-1">
+            <label class="form-label">GitHub Token</label>
+            <input type="password" id="dcGhToken" class="form-control" placeholder="ghp_..."/>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /devhub -->
 
   </div><!-- /content -->
 </div><!-- /main -->
@@ -487,14 +576,117 @@ tr:hover td{background:rgba(255,255,255,.02)}
 <script>
 'use strict';
 // ═══════════════════════════════════
-// ZAO Panel SPA Controller
+// ZAO Panel v3.1 — neon pink + greyish-blue
 // ═══════════════════════════════════
 
-const PAGE_TITLES = {
-  dashboard:'لوحة التحكم', logs:'السجلات المباشرة', account:'الحساب والكوكيز',
-  config:'الإعدادات', commands:'الأوامر', send:'إرسال رسالة',
-  security:'منظومة الأمان', devhub:'مركز الذكاء الاصطناعي'
+// ── i18n ─────────────────────────────────────────────
+const STRINGS = {
+  ar:{
+    logoSub:'لوحة التحكم المتقدمة — v3.1',checking:'جاري الفحص...',
+    secMain:'الرئيسية',secAdmin:'الإدارة',secSec:'الحماية',secDev:'التطوير',
+    navDash:'لوحة التحكم',navLogs:'السجلات المباشرة',navAccount:'الحساب والكوكيز',
+    navConfig:'الإعدادات',navCmds:'قائمة الأوامر',navSend:'إرسال رسالة',
+    navSec:'منظومة الأمان',navDev:'مركز الذكاء الاصطناعي',
+    restartBot:'إعادة تشغيل البوت',logout:'تسجيل الخروج',
+    statBot:'حالة البوت',statUp:'وقت التشغيل',statRes:'إعادات التشغيل',
+    statMsg:'الرسائل',statThr:'المجموعات',statMem:'الذاكرة',
+    ctrlTitle:'التحكم في البوت',healthTitle:'صحة النظام',
+    stopBot:'إيقاف البوت',refresh:'تحديث البيانات',
+    crashTitle:'بصمات الأعطال',clear:'مسح',loading:'جاري التحميل...',
+    logTitle:'السجلات المباشرة (SSE)',pause:'توقف',resume:'استئناف',
+    accountTitle:'إدارة طبقات الحساب والكوكيز',uploadTitle:'رفع AppState جديد',
+    tierTarget:'الطبقة المستهدفة',uploadBtn:'رفع AppState',
+    cfgTitle:'الإعدادات العامة',save:'حفظ',htTitle:'الكتابة البشرية (humanTyping)',
+    hsTitle:'محاكاة السلوك البشري (humanSim)',
+    cmdsTitle:'الأوامر المحملة',sendTitle:'إرسال رسالة عبر البوت',
+    msgLabel:'نص الرسالة',sendBtn:'إرسال الرسالة',
+    secTitle:'منظومة الأمان متعددة الطبقات',
+    secDesc:'ZAO Bot يمتلك 12+ طبقة أمان لمحاكاة البشر وحماية الحساب من الحظر والتعليق.',
+    secLayersTitle:'طبقات الحماية التفصيلية',
+    thLayer:'الطبقة',thDesc:'الوصف',thVer:'الإصدار',thStatus:'الحالة',
+    secScore:'تقييم مستوى الحماية',calculating:'جاري الحساب...',connecting:'جاري الاتصال...',
+    pipeTitle:'خط الوكلاء المتعددين',
+    agentAnalyst:'المحلل',agentImpl:'المطور',agentRev:'المراجع',
+    directChat:'محادثة مباشرة',send:'إرسال',
+    dcTitle:'مولّد الكود بالذكاء الاصطناعي',
+    dcPromptLabel:'طلب التطوير',dcGen:'توليد كود',dcVers:'الإصدارات',dcVersTitle:'سجل الإصدارات',
+    dcKeyHint:'مطلوب لوضع OpenRouter — مجاناً من openrouter.ai',dcCfgTitle:'إعدادات Dev Center',
+    gitTitle:'GitHub — نشر الكود',gitRefresh:'فحص',
+    commitMsg:'رسالة الـ Commit',gitPush:'Commit & Push',gitRevert:'Revert آخر Commit',
+    applyChanges:'تطبيق التعديلات',applySelected:'تطبيق المختارة',copyCode:'نسخ',
+    diffAdded:'إضافة',diffRemoved:'حذف',noChanges:'لا توجد تعديلات'
+  },
+  en:{
+    logoSub:'Advanced Control Panel — v3.1',checking:'Checking...',
+    secMain:'MAIN',secAdmin:'ADMIN',secSec:'SECURITY',secDev:'DEV',
+    navDash:'Dashboard',navLogs:'Live Logs',navAccount:'Account & Cookies',
+    navConfig:'Settings',navCmds:'Commands',navSend:'Send Message',
+    navSec:'Security System',navDev:'AI Dev Center',
+    restartBot:'Restart Bot',logout:'Logout',
+    statBot:'Bot Status',statUp:'Uptime',statRes:'Restarts',
+    statMsg:'Messages',statThr:'Groups',statMem:'Memory',
+    ctrlTitle:'Bot Control',healthTitle:'System Health',
+    stopBot:'Stop Bot',refresh:'Refresh',
+    crashTitle:'Crash Fingerprints',clear:'Clear',loading:'Loading...',
+    logTitle:'Live Logs (SSE)',pause:'Pause',resume:'Resume',
+    accountTitle:'Account Tiers & Cookies',uploadTitle:'Upload New AppState',
+    tierTarget:'Target Tier',uploadBtn:'Upload AppState',
+    cfgTitle:'General Settings',save:'Save',htTitle:'Human Typing',
+    hsTitle:'Human Activity Simulation',
+    cmdsTitle:'Loaded Commands',sendTitle:'Send Message via Bot',
+    msgLabel:'Message Text',sendBtn:'Send Message',
+    secTitle:'Multi-Layer Security System',
+    secDesc:'ZAO Bot has 12+ security layers to simulate human behavior and protect the account.',
+    secLayersTitle:'Detailed Security Layers',
+    thLayer:'Layer',thDesc:'Description',thVer:'Version',thStatus:'Status',
+    secScore:'Protection Level Score',calculating:'Calculating...',connecting:'Connecting...',
+    pipeTitle:'Multi-Agent Pipeline',
+    agentAnalyst:'Analyst',agentImpl:'Implementer',agentRev:'Reviewer',
+    directChat:'Direct Chat',send:'Send',
+    dcTitle:'AI Code Generator',
+    dcPromptLabel:'Development Request',dcGen:'Generate Code',dcVers:'Versions',dcVersTitle:'Version History',
+    dcKeyHint:'Required for OpenRouter mode — free at openrouter.ai',dcCfgTitle:'Dev Center Settings',
+    gitTitle:'GitHub — Deploy Code',gitRefresh:'Check',
+    commitMsg:'Commit Message',gitPush:'Commit & Push',gitRevert:'Revert Last Commit',
+    applyChanges:'Apply Changes',applySelected:'Apply Selected',copyCode:'Copy',
+    diffAdded:'added',diffRemoved:'removed',noChanges:'No changes'
+  }
 };
+let _lang = localStorage.getItem('zao_lang') || 'ar';
+function t(k){ return (STRINGS[_lang]||STRINGS.ar)[k] || k; }
+function applyLang() {
+  document.documentElement.lang = _lang;
+  document.documentElement.dir = _lang === 'ar' ? 'rtl' : 'ltr';
+  document.documentElement.dataset.lang = _lang;
+  document.getElementById('langBtn').textContent = _lang === 'ar' ? 'EN' : 'عر';
+  document.querySelectorAll('[data-t]').forEach(el => {
+    const k = el.dataset.t;
+    if (STRINGS[_lang][k] !== undefined) el.textContent = STRINGS[_lang][k];
+  });
+}
+function toggleLang() {
+  _lang = _lang === 'ar' ? 'en' : 'ar';
+  localStorage.setItem('zao_lang', _lang);
+  applyLang();
+}
+applyLang();
+
+// ── Page titles ──────────────────────────────────────
+const PAGE_TITLE_KEYS = {
+  dashboard:'navDash',logs:'navLogs',account:'navAccount',
+  config:'navConfig',commands:'navCmds',send:'navSend',
+  security:'navSec',devhub:'navDev'
+};
+
+// ── Sidebar ──────────────────────────────────────────
+function openSidebar() {
+  document.getElementById('sidebar').classList.add('open');
+  document.getElementById('sidebarBackdrop').classList.add('visible');
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebarBackdrop').classList.remove('visible');
+}
 
 // ── Router ──────────────────────────────────────────
 function showPage(name) {
@@ -504,8 +696,9 @@ function showPage(name) {
   if (pg) pg.classList.add('active');
   const nav = [...document.querySelectorAll('.nav-item')].find(n => n.getAttribute('onclick')?.includes("'" + name + "'"));
   if (nav) nav.classList.add('active');
-  document.getElementById('pageTitle').textContent = PAGE_TITLES[name] || name;
-  document.getElementById('sidebar').classList.remove('open');
+  const titleKey = PAGE_TITLE_KEYS[name] || name;
+  document.getElementById('pageTitle').textContent = t(titleKey);
+  closeSidebar();
   if (name === 'dashboard') loadDashboard();
   else if (name === 'logs') { if (!_sseConn) connectSSE(); }
   else if (name === 'account') loadAccount();
@@ -541,10 +734,10 @@ async function pollStatus() {
     const dot = document.getElementById('dot-main');
     const lbl = document.getElementById('statusLabel');
     dot.className = 'dot ' + (d.botAlive ? 'green' : 'red');
-    lbl.textContent = d.botAlive ? '🟢 البوت يعمل' : '🔴 البوت متوقف';
+    lbl.textContent = d.botAlive ? (t('statBot') + ' 🟢') : '🔴 ' + t('stopBot');
     document.getElementById('uptimeLabel').textContent = fmtUptime(d.uptime || 0);
     const rb = document.getElementById('restartsBadge');
-    rb.textContent = 'إعادات: ' + (d.restarts || 0);
+    rb.textContent = (t('statRes') || 'Restarts') + ': ' + (d.restarts || 0);
     rb.style.display = 'inline-flex';
   } catch (_) {}
 }
@@ -558,63 +751,58 @@ async function loadDashboard() {
       api('/api/status'), api('/api/health'), api('/api/crash-fingerprints')
     ]);
     const s = status.value || {};
-    document.getElementById('s-alive').textContent = s.botAlive ? '🟢 يعمل' : '🔴 متوقف';
+    document.getElementById('s-alive').textContent = s.botAlive ? '🟢 ' + t('statBot') : '🔴 ' + t('stopBot');
     document.getElementById('s-uptime').textContent = fmtUptime(s.uptime || 0);
     document.getElementById('s-restarts').textContent = s.restarts ?? '0';
 
-    // Try bot stats
     try {
       const stats = await api('/api/stats');
       document.getElementById('s-msgs').textContent = fmtNum(stats.messages || stats.totalMessages || 0);
       document.getElementById('s-threads').textContent = fmtNum(stats.threads || stats.activeThreads || 0);
       document.getElementById('s-mem').textContent = fmtMem(stats.memory || stats.memRss || 0);
     } catch (_) {
-      document.getElementById('s-msgs').textContent = '—';
-      document.getElementById('s-threads').textContent = '—';
-      document.getElementById('s-mem').textContent = '—';
+      ['s-msgs','s-threads','s-mem'].forEach(id => document.getElementById(id).textContent = '—');
     }
 
-    // Health
     const h = health.value || {};
     const hd = document.getElementById('healthDetails');
     const b = h.bot;
     if (b) {
       hd.innerHTML = [
-        `📡 MQTT: <b style="color:${b.mqtt?.connected?'var(--green)':'var(--red)'}">${b.mqtt?.connected?'متصل ✅':'منقطع ❌'}</b>`,
-        `🍪 جلسة Facebook: <b style="color:${b.session?'var(--green)':'var(--red)'}">${b.session?'نشطة ✅':'منتهية ❌'}</b>`,
-        `🔒 الطبقة النشطة: <b>${b.tier||b.activeTier||'—'}</b>`,
-        `⏱️ وقت تشغيل البوت: <b>${fmtUptime(b.uptime||0)}</b>`,
-        `💾 الذاكرة: <b>${fmtMem(b.memory||b.memRss||0)}</b>`,
+        `📡 MQTT: <b style="color:${b.mqtt?.connected?'var(--green)':'var(--red)'}">${b.mqtt?.connected?'✅ Connected':'❌ Disconnected'}</b>`,
+        `🍪 Session: <b style="color:${b.session?'var(--green)':'var(--red)'}">${b.session?'✅ Active':'❌ Expired'}</b>`,
+        `🔒 Tier: <b>${b.tier||b.activeTier||'—'}</b>`,
+        `⏱️ Bot Uptime: <b>${fmtUptime(b.uptime||0)}</b>`,
+        `💾 Memory: <b>${fmtMem(b.memory||b.memRss||0)}</b>`,
       ].map(x => `<div>${x}</div>`).join('');
     } else {
-      hd.innerHTML = `<span style="color:var(--text3)">البوت غير متصل — في انتظار الاتصال...</span>`;
+      hd.innerHTML = `<span style="color:var(--text3)">${t('checking')}</span>`;
     }
 
-    // Crash FP
     const fp2 = fp.value || {};
     const cfBox = document.getElementById('crashFpBox');
     if (fp2.signatures?.length) {
-      cfBox.innerHTML = '<div class="table-wrap"><table><thead><tr><th>نوع الخطأ</th><th>عدد</th><th>آخر تكرار</th></tr></thead><tbody>' +
+      cfBox.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Error</th><th>#</th><th>Last Seen</th></tr></thead><tbody>' +
         fp2.signatures.slice(0,8).map(s =>
-          `<tr><td>${esc(s.errorType||s.key||'—')}</td><td><span class="badge badge-red">${s.count||1}</span></td><td style="color:var(--text3)">${s.lastSeen?new Date(s.lastSeen).toLocaleString('ar'):'—'}</td></tr>`
+          `<tr><td>${esc(s.errorType||s.key||'—')}</td><td><span class="badge badge-red">${s.count||1}</span></td><td style="color:var(--text3)">${s.lastSeen?new Date(s.lastSeen).toLocaleString():'—'}</td></tr>`
         ).join('') + '</tbody></table></div>';
     } else {
-      cfBox.innerHTML = '<span style="color:var(--green)">✅ لا توجد أعطال مسجّلة — البوت يعمل بثبات!</span>';
+      cfBox.innerHTML = '<span style="color:var(--green)">✅ No crashes recorded!</span>';
     }
-  } catch (e) { showToast('خطأ في تحميل البيانات', 'error'); }
+  } catch (e) { showToast('❌ ' + e.message, 'error'); }
 }
 
 async function clearCrashFP() {
-  try { await api('/api/crash-fingerprints', undefined, 'DELETE'); showToast('✅ تم مسح بصمات الأعطال', 'success'); loadDashboard(); }
+  try { await api('/api/crash-fingerprints', undefined, 'DELETE'); showToast('✅ Cleared', 'success'); loadDashboard(); }
   catch (e) { showToast('❌ ' + e.message, 'error'); }
 }
 async function restartBot() {
-  try { await api('/api/restart', {}); showToast('🔄 إشارة إعادة التشغيل أُرسلت', 'info'); }
+  try { await api('/api/restart', {}); showToast('🔄 ' + t('restartBot'), 'info'); }
   catch (e) { showToast('❌ ' + e.message, 'error'); }
 }
 function confirmShutdown() {
-  if (confirm('⚠️ هل أنت متأكد من إيقاف البوت تماماً؟')) {
-    api('/api/shutdown', {}).then(() => showToast('⏹️ إشارة الإيقاف أُرسلت', 'info')).catch(() => {});
+  if (confirm('⚠️ ' + t('stopBot') + '?')) {
+    api('/api/shutdown', {}).then(() => showToast('⏹️', 'info')).catch(() => {});
   }
 }
 
@@ -626,7 +814,6 @@ function connectSSE() {
   if (_sseConn) { _sseConn.close(); _sseConn = null; }
   const dot = document.getElementById('sseStatusDot');
   dot.className = 'dot yellow';
-  // SSE delivers buffered logs on connect automatically — no pre-fetch needed
   _sseConn = new EventSource('/api/logs');
   _sseConn.onopen = () => { dot.className = 'dot green'; };
   _sseConn.onerror = () => { dot.className = 'dot red'; };
@@ -643,16 +830,16 @@ function _addLog(text, ts) {
   const filter = (document.getElementById('logFilter')?.value || '').toLowerCase();
   if (filter && !String(text).toLowerCase().includes(filter)) return;
   const box = document.getElementById('logBox');
-  const t = String(text || '');
+  const tx = String(text || '');
   let cls = 'log-normal';
-  if (/error|خطأ|CRASH|FATAL/i.test(t)) cls = 'log-err';
-  else if (/warn|تحذير/i.test(t)) cls = 'log-warn';
-  else if (/✓|✅|success|started|تم|نجح/i.test(t)) cls = 'log-ok';
-  else if (/\[INFO\]|\[SERVER\]|\[HTTP\]/i.test(t)) cls = 'log-info';
-  else if (/WATCHDOG/i.test(t)) cls = 'log-watchdog';
+  if (/error|خطأ|CRASH|FATAL/i.test(tx)) cls = 'log-err';
+  else if (/warn|تحذير/i.test(tx)) cls = 'log-warn';
+  else if (/✓|✅|success|started|تم|نجح/i.test(tx)) cls = 'log-ok';
+  else if (/\[INFO\]|\[SERVER\]|\[HTTP\]/i.test(tx)) cls = 'log-info';
+  else if (/WATCHDOG/i.test(tx)) cls = 'log-watchdog';
   const el = document.createElement('div');
   el.className = cls;
-  el.textContent = (ts ? '[' + new Date(ts).toLocaleTimeString('ar') + '] ' : '') + t;
+  el.textContent = (ts ? '[' + new Date(ts).toLocaleTimeString() + '] ' : '') + tx;
   box.appendChild(el);
   box.scrollTop = box.scrollHeight;
   while (box.children.length > 800) box.firstChild.remove();
@@ -667,7 +854,8 @@ function filterLogs() {
 function clearLogs() { _allLogs.length = 0; document.getElementById('logBox').textContent = ''; }
 function togglePause() {
   _paused = !_paused;
-  document.getElementById('pauseBtn').textContent = _paused ? '▶️ استئناف' : '⏸️ توقف';
+  const btn = document.getElementById('pauseBtn');
+  btn.innerHTML = _paused ? '▶️ <span data-t="resume">' + t('resume') + '</span>' : '⏸️ <span data-t="pause">' + t('pause') + '</span>';
 }
 
 // ── Account ───────────────────────────────────────────
@@ -676,20 +864,20 @@ async function loadAccount() {
     const d = await api('/api/accounts');
     const box = document.getElementById('tiersBox');
     const tiers = d.tiers || [];
-    const gColors = ['','linear-gradient(135deg,#8b5cf6,#3b82f6)','linear-gradient(135deg,#10b981,#06b6d4)','linear-gradient(135deg,#f59e0b,#ef4444)'];
-    box.innerHTML = tiers.map(t => `
-      <div class="tier-card" style="border-color:${t.state.exists?'rgba(16,185,129,.28)':'rgba(239,68,68,.28)'}">
+    const gColors = ['','linear-gradient(135deg,var(--pink),var(--blue))','linear-gradient(135deg,var(--green),var(--cyan))','linear-gradient(135deg,var(--yellow),var(--red))'];
+    box.innerHTML = tiers.map(t2 => `
+      <div class="tier-card" style="border-color:${t2.state.exists?'rgba(16,185,129,.28)':'rgba(239,68,68,.28)'}">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
-          <div style="width:30px;height:30px;border-radius:50%;background:${gColors[t.tier]||'#333'};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0">${t.tier}</div>
-          <div style="flex:1"><div style="font-weight:700">الطبقة ${t.tier}</div><div style="font-size:.73rem;color:var(--text3)">${esc(t.stateFile)}</div></div>
-          <span class="badge ${t.state.exists?'badge-green':'badge-red'}">${t.state.exists?'✅ موجود':'❌ مفقود'}</span>
+          <div style="width:30px;height:30px;border-radius:50%;background:${gColors[t2.tier]||'#333'};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0">${t2.tier}</div>
+          <div style="flex:1"><div style="font-weight:700">Tier ${t2.tier}</div><div style="font-size:.73rem;color:var(--text3)">${esc(t2.stateFile)}</div></div>
+          <span class="badge ${t2.state.exists?'badge-green':'badge-red'}">${t2.state.exists?'✅':'❌'}</span>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;font-size:.77rem">
-          <div style="background:var(--bg3);border-radius:8px;padding:8px"><div style="color:var(--text3);margin-bottom:2px">State</div><b>${t.state.exists?fmtSize(t.state.size):'—'}</b></div>
-          <div style="background:var(--bg3);border-radius:8px;padding:8px"><div style="color:var(--text3);margin-bottom:2px">Alt</div><b>${t.alt.exists?fmtSize(t.alt.size):'—'}</b></div>
-          <div style="background:var(--bg3);border-radius:8px;padding:8px"><div style="color:var(--text3);margin-bottom:2px">Creds</div><b>${t.creds.exists?fmtSize(t.creds.size):'—'}</b></div>
+          <div style="background:var(--bg3);border-radius:8px;padding:8px"><div style="color:var(--text3);margin-bottom:2px">State</div><b>${t2.state.exists?fmtSize(t2.state.size):'—'}</b></div>
+          <div style="background:var(--bg3);border-radius:8px;padding:8px"><div style="color:var(--text3);margin-bottom:2px">Alt</div><b>${t2.alt.exists?fmtSize(t2.alt.size):'—'}</b></div>
+          <div style="background:var(--bg3);border-radius:8px;padding:8px"><div style="color:var(--text3);margin-bottom:2px">Creds</div><b>${t2.creds.exists?fmtSize(t2.creds.size):'—'}</b></div>
         </div>
-      </div>`).join('') || '<div style="color:var(--text3);text-align:center;padding:20px">لا توجد طبقات</div>';
+      </div>`).join('') || '<div style="color:var(--text3);text-align:center;padding:20px">—</div>';
   } catch (e) { showToast('❌ ' + e.message, 'error'); }
 }
 
@@ -697,13 +885,13 @@ async function uploadAppState() {
   const file = document.getElementById('appstateFile').files[0];
   const tier = parseInt(document.getElementById('tierTarget').value);
   const res = document.getElementById('uploadResult');
-  if (!file) return showToast('اختر ملف JSON أولاً', 'error');
+  if (!file) return showToast('Select JSON file first', 'error');
   try {
     const text = await file.text();
     JSON.parse(text);
     const d = await api('/api/account', { tier, appstate: text }, 'POST');
-    if (d.ok) { res.innerHTML = '<span style="color:var(--green)">✅ تم رفع AppState بنجاح</span>'; showToast('✅ تم التحديث', 'success'); loadAccount(); }
-    else res.innerHTML = '<span style="color:var(--red)">❌ ' + esc(d.error || 'فشل الرفع') + '</span>';
+    if (d.ok) { res.innerHTML = '<span style="color:var(--green)">✅ AppState uploaded</span>'; showToast('✅ Updated', 'success'); loadAccount(); }
+    else res.innerHTML = '<span style="color:var(--red)">❌ ' + esc(d.error || 'Upload failed') + '</span>';
   } catch (e) { res.innerHTML = '<span style="color:var(--red)">❌ ' + esc(e.message) + '</span>'; }
 }
 
@@ -714,38 +902,38 @@ async function loadConfig() {
     const d = await api('/api/config');
     _cfg = d;
     document.getElementById('configForm').innerHTML = `
-      <div class="toggle-row"><div><div class="toggle-label">وضع المطور</div><div class="toggle-sub">تفعيل سجلات التصحيح المتقدمة</div></div><label class="toggle"><input type="checkbox" id="cfg-dev" ${d.DeveloperMode?'checked':''}><span class="toggle-slider"></span></label></div>
-      <div class="toggle-row"><div><div class="toggle-label">السماح بالرسائل الخاصة (Inbox)</div><div class="toggle-sub">الرد على رسائل المستخدمين المباشرة</div></div><label class="toggle"><input type="checkbox" id="cfg-inbox" ${d.allowInbox?'checked':''}><span class="toggle-slider"></span></label></div>
-      <div class="toggle-row"><div><div class="toggle-label">التنظيف التلقائي للذاكرة</div><div class="toggle-sub">مسح cache دورياً لتحرير الذاكرة</div></div><label class="toggle"><input type="checkbox" id="cfg-clean" ${d.autoClean?'checked':''}><span class="toggle-slider"></span></label></div>
-      <div class="toggle-row"><div><div class="toggle-label">المديرون فقط (Admin Only)</div><div class="toggle-sub">تقييد جميع الأوامر للمديرين</div></div><label class="toggle"><input type="checkbox" id="cfg-admin" ${d.adminOnly?'checked':''}><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div><div class="toggle-label">Developer Mode</div><div class="toggle-sub">Enable advanced debug logs</div></div><label class="toggle"><input type="checkbox" id="cfg-dev" ${d.DeveloperMode?'checked':''}><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div><div class="toggle-label">Allow Inbox (DMs)</div><div class="toggle-sub">Reply to private messages</div></div><label class="toggle"><input type="checkbox" id="cfg-inbox" ${d.allowInbox?'checked':''}><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div><div class="toggle-label">Auto Memory Clean</div><div class="toggle-sub">Periodically clear cache</div></div><label class="toggle"><input type="checkbox" id="cfg-clean" ${d.autoClean?'checked':''}><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div><div class="toggle-label">Admin Only Mode</div><div class="toggle-sub">Restrict all commands to admins</div></div><label class="toggle"><input type="checkbox" id="cfg-admin" ${d.adminOnly?'checked':''}><span class="toggle-slider"></span></label></div>
     `;
     const ht = d.humanTyping || {};
     document.getElementById('humanTypingForm').innerHTML = `
-      <div class="toggle-row"><div><div class="toggle-label">تفعيل الكتابة البشرية</div></div><label class="toggle"><input type="checkbox" id="cfg-ht-on" ${ht.enable?'checked':''}><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div><div class="toggle-label">Enable Human Typing</div></div><label class="toggle"><input type="checkbox" id="cfg-ht-on" ${ht.enable?'checked':''}><span class="toggle-slider"></span></label></div>
       <div class="form-grid" style="margin-top:12px">
-        <div class="form-group"><label class="form-label">أقل تأخير (ms)</label><input type="number" id="cfg-ht-min" class="form-control" value="${ht.minDelay||1400}"/></div>
-        <div class="form-group"><label class="form-label">أعلى تأخير (ms)</label><input type="number" id="cfg-ht-max" class="form-control" value="${ht.maxDelay||6500}"/></div>
-        <div class="form-group"><label class="form-label">حروف/ثانية</label><input type="number" id="cfg-ht-cps" class="form-control" value="${ht.charsPerSecond||9}"/></div>
-        <div class="form-group"><label class="form-label">تذبذب جيتر %</label><input type="number" id="cfg-ht-jitter" class="form-control" value="${ht.jitterPercent||35}"/></div>
-        <div class="form-group"><label class="form-label">مضاعف وضع الليل</label><input type="number" step="0.1" id="cfg-ht-night" class="form-control" value="${ht.nightModeMultiplier||2.8}"/></div>
-        <div class="form-group"><label class="form-label">احتمال التوقف للتفكير (0-1)</label><input type="number" step="0.01" id="cfg-ht-think" class="form-control" value="${ht.thinkingPauseChance||0.28}"/></div>
+        <div class="form-group"><label class="form-label">Min Delay (ms)</label><input type="number" id="cfg-ht-min" class="form-control" value="${ht.minDelay||1400}"/></div>
+        <div class="form-group"><label class="form-label">Max Delay (ms)</label><input type="number" id="cfg-ht-max" class="form-control" value="${ht.maxDelay||6500}"/></div>
+        <div class="form-group"><label class="form-label">Chars/Second</label><input type="number" id="cfg-ht-cps" class="form-control" value="${ht.charsPerSecond||9}"/></div>
+        <div class="form-group"><label class="form-label">Jitter %</label><input type="number" id="cfg-ht-jitter" class="form-control" value="${ht.jitterPercent||35}"/></div>
+        <div class="form-group"><label class="form-label">Night Multiplier</label><input type="number" step="0.1" id="cfg-ht-night" class="form-control" value="${ht.nightModeMultiplier||2.8}"/></div>
+        <div class="form-group"><label class="form-label">Think Pause Chance (0-1)</label><input type="number" step="0.01" id="cfg-ht-think" class="form-control" value="${ht.thinkingPauseChance||0.28}"/></div>
       </div>
     `;
     const hs = d.humanSim || {};
     document.getElementById('humanSimForm').innerHTML = `
-      <div class="toggle-row"><div><div class="toggle-label">تفعيل محاكاة السلوك البشري</div></div><label class="toggle"><input type="checkbox" id="cfg-hs-on" ${hs.enable?'checked':''}><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div><div class="toggle-label">Enable Human Simulation</div></div><label class="toggle"><input type="checkbox" id="cfg-hs-on" ${hs.enable?'checked':''}><span class="toggle-slider"></span></label></div>
       <div class="form-grid" style="margin-top:12px">
-        <div class="form-group"><label class="form-label">أقل فترة دورة (دقيقة)</label><input type="number" id="cfg-hs-cmin" class="form-control" value="${hs.cycleMinMin||28}"/></div>
-        <div class="form-group"><label class="form-label">أعلى فترة دورة (دقيقة)</label><input type="number" id="cfg-hs-cmax" class="form-control" value="${hs.cycleMaxMin||58}"/></div>
-        <div class="form-group"><label class="form-label">أقصى نشاط لكل دورة</label><input type="number" id="cfg-hs-max" class="form-control" value="${hs.maxActionsPerCycle||2}"/></div>
-        <div class="form-group"><label class="form-label">أعلى تأخير بين الأنشطة (ثانية)</label><input type="number" id="cfg-hs-idly" class="form-control" value="${hs.interActionMaxSec||45}"/></div>
+        <div class="form-group"><label class="form-label">Min Cycle (min)</label><input type="number" id="cfg-hs-cmin" class="form-control" value="${hs.cycleMinMin||28}"/></div>
+        <div class="form-group"><label class="form-label">Max Cycle (min)</label><input type="number" id="cfg-hs-cmax" class="form-control" value="${hs.cycleMaxMin||58}"/></div>
+        <div class="form-group"><label class="form-label">Max Actions/Cycle</label><input type="number" id="cfg-hs-max" class="form-control" value="${hs.maxActionsPerCycle||2}"/></div>
+        <div class="form-group"><label class="form-label">Max Inter-Action Delay (s)</label><input type="number" id="cfg-hs-idly" class="form-control" value="${hs.interActionMaxSec||45}"/></div>
       </div>
-      <div class="toggle-row"><div><div class="toggle-label">وضع الليل</div></div><label class="toggle"><input type="checkbox" id="cfg-hs-night" ${hs.nightMode?'checked':''}><span class="toggle-slider"></span></label></div>
-      <div class="toggle-row"><div><div class="toggle-label">تصفح القصص (Stories)</div></div><label class="toggle"><input type="checkbox" id="cfg-hs-stories" ${hs.stories?'checked':''}><span class="toggle-slider"></span></label></div>
-      <div class="toggle-row"><div><div class="toggle-label">تصفح Reels</div></div><label class="toggle"><input type="checkbox" id="cfg-hs-reels" ${hs.reels?'checked':''}><span class="toggle-slider"></span></label></div>
-      <div class="toggle-row"><div><div class="toggle-label">تصفح Marketplace</div></div><label class="toggle"><input type="checkbox" id="cfg-hs-market" ${hs.marketplace?'checked':''}><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div><div class="toggle-label">Night Mode</div></div><label class="toggle"><input type="checkbox" id="cfg-hs-night" ${hs.nightMode?'checked':''}><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div><div class="toggle-label">Browse Stories</div></div><label class="toggle"><input type="checkbox" id="cfg-hs-stories" ${hs.stories?'checked':''}><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div><div class="toggle-label">Browse Reels</div></div><label class="toggle"><input type="checkbox" id="cfg-hs-reels" ${hs.reels?'checked':''}><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div><div class="toggle-label">Browse Marketplace</div></div><label class="toggle"><input type="checkbox" id="cfg-hs-market" ${hs.marketplace?'checked':''}><span class="toggle-slider"></span></label></div>
     `;
-  } catch (e) { showToast('❌ فشل تحميل الإعدادات: ' + e.message, 'error'); }
+  } catch (e) { showToast('❌ ' + e.message, 'error'); }
 }
 
 async function saveConfig() {
@@ -779,8 +967,8 @@ async function saveConfig() {
   };
   try {
     const d = await api('/api/config', patch, 'POST');
-    if (d.ok || d.status) showToast('✅ تم حفظ الإعدادات بنجاح', 'success');
-    else showToast('❌ ' + (d.error || 'فشل الحفظ'), 'error');
+    if (d.ok || d.status) showToast('✅ ' + t('save'), 'success');
+    else showToast('❌ ' + (d.error || 'failed'), 'error');
   } catch (e) { showToast('❌ ' + e.message, 'error'); }
 }
 
@@ -792,25 +980,25 @@ async function loadCommands() {
     _cmds = d.commands || [];
     const errs = d.errors || [];
     renderCmds();
-    if (errs.length) showToast('⚠️ ' + errs.length + ' أمر فشل في التحميل', 'error');
+    if (errs.length) showToast('⚠️ ' + errs.length + ' commands failed to load', 'error');
   } catch (e) { showToast('❌ ' + e.message, 'error'); }
 }
 function renderCmds() {
   const q = (document.getElementById('cmdSearch')?.value || '').toLowerCase();
   const list = q ? _cmds.filter(c => c.name.toLowerCase().includes(q) || (c.description||'').toLowerCase().includes(q) || (c.category||'').toLowerCase().includes(q)) : _cmds;
   const box = document.getElementById('cmdsBox');
-  if (!list.length) { box.innerHTML = '<div style="text-align:center;padding:24px;color:var(--text3)">لا توجد أوامر مطابقة</div>'; return; }
+  if (!list.length) { box.innerHTML = '<div style="text-align:center;padding:24px;color:var(--text3)">—</div>'; return; }
   box.innerHTML = `
-    <div style="font-size:.79rem;color:var(--text3);margin-bottom:10px">الإجمالي: <b style="color:var(--text)">${_cmds.length}</b>${q?` — مطابق: <b style="color:var(--purple)">${list.length}</b>`:''}</div>
+    <div style="font-size:.79rem;color:var(--text3);margin-bottom:10px">Total: <b style="color:var(--text)">${_cmds.length}</b>${q?` — Matching: <b style="color:var(--pink)">${list.length}</b>`:''}</div>
     <div class="table-wrap"><table>
-      <thead><tr><th>#</th><th>الاسم</th><th>الوصف</th><th>التصنيف</th><th>الصلاحية</th><th>الإصدار</th></tr></thead>
+      <thead><tr><th>#</th><th>Name</th><th>Description</th><th>Category</th><th>Permission</th><th>Version</th></tr></thead>
       <tbody>${list.map((c,i) => `
         <tr>
           <td style="color:var(--text3)">${i+1}</td>
-          <td><b style="color:var(--purple)">${esc(c.name)}</b></td>
+          <td><b style="color:var(--pink)">${esc(c.name)}</b></td>
           <td style="color:var(--text2)">${esc(c.description||'—')}</td>
           <td><span class="badge badge-blue">${esc(c.category||'General')}</span></td>
-          <td>${c.permission>1?'<span class="badge badge-red">🔒 Admin</span>':c.permission>0?'<span class="badge badge-yellow">🔑 Thread</span>':'<span class="badge badge-green">🌐 الكل</span>'}</td>
+          <td>${c.permission>1?'<span class="badge badge-red">🔒 Admin</span>':c.permission>0?'<span class="badge badge-yellow">🔑 Thread</span>':'<span class="badge badge-green">🌐 All</span>'}</td>
           <td style="color:var(--text3)">${esc(c.version||'1.0')}</td>
         </tr>`).join('')}
       </tbody>
@@ -823,15 +1011,15 @@ async function doSendMsg() {
   const threadID = document.getElementById('sendThreadID').value.trim();
   const message = document.getElementById('sendMsg').value.trim();
   const res = document.getElementById('sendResult');
-  if (!threadID || !message) return showToast('أدخل Thread ID والرسالة أولاً', 'error');
-  res.innerHTML = '<span class="spinner"></span> جاري الإرسال...';
+  if (!threadID || !message) return showToast('Enter Thread ID and message', 'error');
+  res.innerHTML = '<span class="spinner"></span> Sending...';
   try {
     const d = await api('/api/send', { threadID, message });
     if (d.ok || d.messageID || d.success) {
-      res.innerHTML = '<span style="color:var(--green)">✅ تم الإرسال بنجاح</span>';
-      showToast('✅ تم الإرسال', 'success');
+      res.innerHTML = '<span style="color:var(--green)">✅ Sent</span>';
+      showToast('✅ Sent', 'success');
     } else {
-      res.innerHTML = '<span style="color:var(--red)">❌ ' + esc(d.error || 'فشل الإرسال') + '</span>';
+      res.innerHTML = '<span style="color:var(--red)">❌ ' + esc(d.error || 'Failed') + '</span>';
     }
   } catch (e) { res.innerHTML = '<span style="color:var(--red)">❌ ' + esc(e.message) + '</span>'; }
 }
@@ -839,16 +1027,16 @@ async function doSendMsg() {
 // ── Security ──────────────────────────────────────────
 const _secDefs = [
   { key:'stealthEngine',    name:'Stealth Engine v2',           icon:'👁️',  desc:'response jitter + burst protection' },
-  { key:'humanSim',         name:'Human Activity Sim v4',       icon:'🤖',  desc:'37 نشاط بشري (تصفح، قصص، reels، بحث)' },
-  { key:'onlinePresence',   name:'Online Presence Engine v2',   icon:'🌐',  desc:'دورات online/idle/offline عشوائية' },
-  { key:'requestPacing',    name:'Request Pacing Engine',       icon:'🚦',  desc:'rate limiting ذكي — 45 طلب/دقيقة' },
-  { key:'humanStealth',     name:'Human Stealth v1',            icon:'🥷',  desc:'6 طبقات camouflage: presence+browsing+sleep+UA' },
-  { key:'antiSuspension',   name:'Anti-Suspension v2',          icon:'🛡️',  desc:'circuit breaker + cooldown عند الكشف' },
-  { key:'nkxModernizer',    name:'NKX Modernizer v3',           icon:'🔧',  desc:'وسيط مركزي يجمع جميع طبقات الأمان' },
-  { key:'cookiePatcher',    name:'Cookie Patcher v2',           icon:'🔑',  desc:'تصحيح وحفظ snapshots للكوكيز' },
-  { key:'messageHashGuard', name:'Message Hash Guard',          icon:'🔒',  desc:'SHA256 لمنع الرسائل المكررة' },
-  { key:'humanTyping',      name:'Human Typing v2',             icon:'⌨️',  desc:'تأخير كتابة بشري مع jitter 35%' },
-  { key:'autoLockGuard',    name:'Auto Lock Guard',             icon:'🚨',  desc:'كشف Raid + إيقاف تلقائي' },
+  { key:'humanSim',         name:'Human Activity Sim v4',       icon:'🤖',  desc:'37 human activities' },
+  { key:'onlinePresence',   name:'Online Presence Engine v2',   icon:'🌐',  desc:'random online/idle/offline cycles' },
+  { key:'requestPacing',    name:'Request Pacing Engine',       icon:'🚦',  desc:'smart rate limiting — 45 req/min' },
+  { key:'humanStealth',     name:'Human Stealth v1.1',          icon:'🥷',  desc:'6 layers: presence+browsing+sleep+UA+breaks' },
+  { key:'antiSuspension',   name:'Anti-Suspension v2',          icon:'🛡️',  desc:'circuit breaker + cooldown on detection' },
+  { key:'nkxModernizer',    name:'NKX Modernizer v3',           icon:'🔧',  desc:'central middleware for all security layers' },
+  { key:'cookiePatcher',    name:'Cookie Patcher v2',           icon:'🔑',  desc:'cookie patching + snapshot backups' },
+  { key:'messageHashGuard', name:'Message Hash Guard',          icon:'🔒',  desc:'SHA256 to prevent duplicate messages' },
+  { key:'humanTyping',      name:'Human Typing v2',             icon:'⌨️',  desc:'human typing delay with 35% jitter' },
+  { key:'autoLockGuard',    name:'Auto Lock Guard',             icon:'🚨',  desc:'Raid detection + auto-stop to protect account' },
 ];
 
 async function loadSecurity() {
@@ -864,7 +1052,7 @@ async function loadSecurity() {
       return `<div class="sec-card ${ok?'ok':'fail'}">
         <div style="display:flex;align-items:center;gap:7px">
           <span style="font-size:1.25rem">${def.icon}</span>
-          <span class="badge ${ok?'badge-green':'badge-red'}">${ok?'✅ نشط':'❌ غير نشط'}</span>
+          <span class="badge ${ok?'badge-green':'badge-red'}">${ok?'✅ Active':'❌ Inactive'}</span>
         </div>
         <div class="sec-card-name">${def.name}</div>
         <div class="sec-card-detail">${def.desc}</div>
@@ -873,11 +1061,11 @@ async function loadSecurity() {
     }).join('');
     const pct = Math.round(loaded / _secDefs.length * 100);
     const col = pct >= 90 ? 'var(--green)' : pct >= 70 ? 'var(--yellow)' : 'var(--red)';
-    const label = pct >= 90 ? '🏆 ممتاز — حماية عالية جداً' : pct >= 70 ? '⚠️ جيد — بعض الطبقات غير نشطة' : '❌ ضعيف — يحتاج مراجعة';
+    const label = pct >= 90 ? '🏆 Excellent — High Protection' : pct >= 70 ? '⚠️ Good — Some layers inactive' : '❌ Weak — Needs review';
     document.getElementById('secScore').innerHTML = `
       <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
         <div style="font-size:2.1rem;font-weight:900;color:${col}">${pct}%</div>
-        <div><div style="font-weight:700;color:${col}">${label}</div><div style="font-size:.77rem;color:var(--text3);margin-top:2px">${loaded} من ${_secDefs.length} وحدة أمان محمّلة</div></div>
+        <div><div style="font-weight:700;color:${col}">${label}</div><div style="font-size:.77rem;color:var(--text3);margin-top:2px">${loaded} / ${_secDefs.length} security modules loaded</div></div>
       </div>
       <div class="progress"><div class="progress-bar" style="width:${pct}%;background:${col}"></div></div>`;
   } catch (e) { showToast('❌ ' + e.message, 'error'); }
@@ -889,10 +1077,11 @@ let _agentHist = [], _claudeHist = [];
 function initDevHub() {
   api('/api/devhub/chat/history').then(d => {
     (_agentHist = d.agentHistory || []).forEach(m =>
-      appendChat('agentChatBox', m.role==='user'?'👤 أنت':'🤖 الوكلاء', m.role==='user'?'#94a3b8':'#c4b5fd', m.content));
+      appendChat('agentChatBox', m.role==='user'?'👤':'🤖 Agents', m.role==='user'?'#94a3b8':'#fb7eb8', m.content));
     (_claudeHist = d.claudeHistory || []).forEach(m =>
-      appendChat('claudeChatBox', m.role==='user'?'👤 أنت':'🤖 Claude', m.role==='user'?'#94a3b8':'#fbbf24', m.content));
+      appendChat('claudeChatBox', m.role==='user'?'👤':'🤖 Claude', m.role==='user'?'#94a3b8':'#fbbf24', m.content));
   }).catch(() => {});
+  loadDcConfig();
 }
 
 function appendChat(boxId, who, color, content) {
@@ -902,7 +1091,7 @@ function appendChat(boxId, who, color, content) {
   div.className = 'chat-msg';
   const fmt = content
     .replace(/```(\w*)?\n?([\s\S]*?)```/g, (_, _l, code) =>
-      `<pre>${esc(code.trim())}</pre><button class="btn btn-outline btn-sm" style="font-size:.7rem;margin-bottom:6px" onclick="copyTxt(this.previousElementSibling.textContent)">📋 نسخ</button>`)
+      `<pre>${esc(code.trim())}</pre><button class="btn btn-outline btn-sm" style="font-size:.7rem;margin-bottom:6px" onclick="copyTxt(this.previousElementSibling.textContent)">📋 ${t('copyCode')}</button>`)
     .replace(/`([^`]+)`/g, '<code style="background:rgba(255,255,255,.06);padding:1px 5px;border-radius:4px;font-family:monospace;font-size:.82em">$1</code>')
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/\n/g, '<br>');
@@ -911,26 +1100,26 @@ function appendChat(boxId, who, color, content) {
   box.scrollTop = box.scrollHeight;
 }
 
-function copyTxt(t) { navigator.clipboard.writeText(t).then(() => showToast('📋 تم النسخ', 'success')).catch(() => {}); }
+function copyTxt(tx) { navigator.clipboard.writeText(tx).then(() => showToast('📋 Copied', 'success')).catch(() => {}); }
 
 async function sendToAgents() {
   const inp = document.getElementById('agentInput');
   const msg = inp.value.trim();
-  if (!msg) return showToast('اكتب طلبك أولاً', 'error');
+  if (!msg) return showToast('Enter your request', 'error');
   inp.value = '';
-  appendChat('agentChatBox', '👤 أنت', '#94a3b8', msg);
+  appendChat('agentChatBox', '👤', '#94a3b8', msg);
   const st = document.getElementById('agentStatus');
-  st.innerHTML = '<span class="spinner"></span> الوكلاء يعملون — يرجى الانتظار 30-60 ثانية...';
+  st.innerHTML = '<span class="spinner"></span> Agents working — please wait 30-60s...';
   try {
     const d = await api('/api/devhub/ai/pipeline', { prompt: msg });
     st.textContent = '';
     if (d.ok && d.steps) {
-      d.steps.forEach(s => appendChat('agentChatBox', s.agent, '#c4b5fd', s.reply));
-      st.textContent = '✅ اكتملت ' + d.steps.length + ' مراحل بنجاح';
+      d.steps.forEach(s => appendChat('agentChatBox', s.agent, '#fb7eb8', s.reply));
+      st.textContent = '✅ ' + d.steps.length + ' stages complete';
     } else {
-      appendChat('agentChatBox', '❌ خطأ', '#f87171', d.error || 'فشل');
+      appendChat('agentChatBox', '❌ Error', '#f87171', d.error || 'Failed');
     }
-  } catch (e) { st.textContent = ''; appendChat('agentChatBox', '❌ خطأ', '#f87171', e.message); }
+  } catch (e) { st.textContent = ''; appendChat('agentChatBox', '❌ Error', '#f87171', e.message); }
 }
 
 function clearAgentChat() {
@@ -941,21 +1130,21 @@ function clearAgentChat() {
 async function sendToClaude() {
   const inp = document.getElementById('claudeInput');
   const msg = inp.value.trim();
-  if (!msg) return showToast('اكتب سؤالك أولاً', 'error');
+  if (!msg) return showToast('Enter your question', 'error');
   inp.value = '';
-  appendChat('claudeChatBox', '👤 أنت', '#94a3b8', msg);
+  appendChat('claudeChatBox', '👤', '#94a3b8', msg);
   const th = document.createElement('div');
   th.id = 'cld-thinking'; th.className = 'chat-msg';
-  th.style.color = 'var(--text3)'; th.textContent = '🤖 Claude يفكر...';
+  th.style.color = 'var(--text3)'; th.textContent = '🤖 Claude thinking...';
   document.getElementById('claudeChatBox').appendChild(th);
   document.getElementById('claudeChatBox').scrollTop = 99999;
   _claudeHist.push({ role:'user', content:msg });
   try {
     const d = await api('/api/devhub/ai/single', { model:'claude', message:msg, history:_claudeHist.slice(-8) });
     document.getElementById('cld-thinking')?.remove();
-    if (d.ok) { _claudeHist.push({ role:'assistant', content:d.reply }); appendChat('claudeChatBox', '🤖 Claude AI', '#fbbf24', d.reply); }
-    else appendChat('claudeChatBox', '❌ خطأ', '#f87171', d.error || 'فشل');
-  } catch (e) { document.getElementById('cld-thinking')?.remove(); appendChat('claudeChatBox', '❌ خطأ', '#f87171', e.message); }
+    if (d.ok) { _claudeHist.push({ role:'assistant', content:d.reply }); appendChat('claudeChatBox', '🤖 Claude', '#fbbf24', d.reply); }
+    else appendChat('claudeChatBox', '❌ Error', '#f87171', d.error || 'Failed');
+  } catch (e) { document.getElementById('cld-thinking')?.remove(); appendChat('claudeChatBox', '❌ Error', '#f87171', e.message); }
 }
 
 function clearClaudeChat() {
@@ -963,45 +1152,232 @@ function clearClaudeChat() {
   api('/api/devhub/chat/clear', { target: 'claude' }).catch(() => {});
 }
 
-// ── Dev Center (code gen) ─────────────────────────────
+// ── Dev Center ────────────────────────────────────────
+let _dcPending = null; // pending changes to apply
+
+async function loadDcConfig() {
+  try {
+    const d = await api('/api/devcenter/config');
+    const strip = document.getElementById('dcCfgStrip');
+    strip.innerHTML = [
+      `<span style="color:${d.openrouterApiKeySet?'var(--green)':'var(--red)'}">🤖 OpenRouter: ${d.openrouterApiKeySet?'✅ Set':'❌ Not set'}</span>`,
+      `<span style="color:var(--text3)">Model: <b style="color:var(--text)">${esc(d.openrouterModel||'—')}</b></span>`,
+      `<span style="color:${d.githubTokenSet?'var(--green)':'var(--text3)'}">🐙 GitHub: ${d.githubRepo?esc(d.githubRepo):'Not configured'} ${d.githubTokenSet?'✅':''}</span>`,
+    ].join(' &nbsp;|&nbsp; ');
+    // pre-fill config form
+    const el = id => document.getElementById(id);
+    if (el('dcModel')) el('dcModel').value = d.openrouterModel || 'anthropic/claude-3.5-sonnet';
+    if (el('dcGhRepo')) el('dcGhRepo').value = d.githubRepo || '';
+    if (el('dcGhBranch')) el('dcGhBranch').value = d.githubBranch || 'main';
+  } catch (_) {}
+}
+
+async function saveDcConfig() {
+  const body = {
+    openrouterModel: document.getElementById('dcModel')?.value?.trim(),
+    githubRepo:      document.getElementById('dcGhRepo')?.value?.trim(),
+    githubBranch:    document.getElementById('dcGhBranch')?.value?.trim() || 'main',
+    openrouterApiKey: document.getElementById('dcApiKey')?.value?.trim() || undefined,
+    githubToken:     document.getElementById('dcGhToken')?.value?.trim() || undefined,
+  };
+  try {
+    const d = await api('/api/devcenter/config', body, 'POST');
+    if (d.ok) { showToast('✅ Dev Center config saved', 'success'); loadDcConfig(); }
+    else showToast('❌ ' + (d.error || 'failed'), 'error');
+  } catch (e) { showToast('❌ ' + e.message, 'error'); }
+}
+
 async function dcGenerate() {
   const prompt = document.getElementById('dcPrompt').value.trim();
-  if (!prompt) return showToast('أدخل طلبك', 'error');
+  if (!prompt) return showToast('Enter your request', 'error');
+  const mode = document.querySelector('input[name="dcMode"]:checked')?.value || 'openrouter';
   const res = document.getElementById('dcResult');
-  res.innerHTML = '<span class="spinner"></span> جاري توليد الكود...';
+  res.innerHTML = '<span class="spinner"></span> Generating — please wait...';
+  _dcPending = null;
   try {
-    const d = await api('/api/devcenter/generate', { prompt });
-    if (d.ok) {
-      const changes = d.result?.changes || [];
-      res.innerHTML = changes.length
-        ? changes.map(c => `<div class="card" style="margin-bottom:11px"><div style="font-size:.8rem;color:var(--text3);margin-bottom:8px">📄 ${esc(c.file||c.path||'ملف جديد')}</div><pre style="background:#030712;border:1px solid var(--border);border-radius:8px;padding:11px;font-size:.72rem;overflow-x:auto;white-space:pre-wrap;color:#c9d1d9;max-height:380px;overflow-y:auto">${esc(c.content||c.newContent||'')}</pre></div>`).join('')
-        : `<pre style="color:var(--text2);font-size:.8rem;white-space:pre-wrap">${esc(JSON.stringify(d.result,null,2))}</pre>`;
-    } else res.innerHTML = `<div style="color:var(--red)">❌ ${esc(d.error||'فشل التوليد')}</div>`;
+    const endpoint = mode === 'pipeline' ? '/api/devcenter/pipeline' : '/api/devcenter/generate';
+    const d = await api(endpoint, { prompt });
+    if (!d.ok) { res.innerHTML = `<div style="color:var(--red)">❌ ${esc(d.error||'Generation failed')}</div>`; return; }
+    const result = d.result || {};
+    const changes = result.changes || [];
+    if (!changes.length) {
+      res.innerHTML = `<div style="color:var(--text2);font-size:.83rem;padding:10px">ℹ️ ${esc(result.explanation || t('noChanges'))}</div>`;
+      return;
+    }
+    _dcPending = changes;
+    res.innerHTML = renderDiffResult(result);
+    // Attach apply handler
+    res.querySelectorAll('.dc-apply-file').forEach(cb => {});
   } catch (e) { res.innerHTML = `<div style="color:var(--red)">❌ ${esc(e.message)}</div>`; }
 }
 
-async function dcPipeline() {
-  const prompt = document.getElementById('dcPrompt').value.trim();
-  if (!prompt) return showToast('أدخل طلبك', 'error');
-  const res = document.getElementById('dcResult');
-  res.innerHTML = '<span class="spinner"></span> خط الوكلاء يعمل — يرجى الانتظار 60+ ثانية...';
+function renderDiffResult(result) {
+  const changes = result.changes || [];
+  let html = `<div style="font-size:.82rem;color:var(--text2);margin-bottom:12px;padding:10px;background:var(--bg4);border-radius:8px;border-left:3px solid var(--pink)">${esc(result.explanation||'')}</div>`;
+  html += `<div class="btn-row" style="margin-bottom:14px">
+    <button class="btn btn-primary" onclick="dcApplyAll()">✅ ${t('applyChanges')} (${changes.length})</button>
+    <button class="btn btn-outline" onclick="dcApplySelected()">🔲 ${t('applySelected')}</button>
+  </div>`;
+
+  changes.forEach((c, idx) => {
+    const diff = c.diff || { lines:[], added:0, removed:0 };
+    const totalLines = diff.lines?.length || 0;
+    const COLLAPSE = 120;
+    const collapsed = totalLines > COLLAPSE;
+
+    html += `<div class="diff-viewer" style="margin-bottom:14px">
+      <div class="diff-file-header">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox" class="dc-file-cb" data-idx="${idx}" checked style="accent-color:var(--pink)"/>
+          <span style="color:var(--pink)">📄 ${esc(c.file||'unknown')}</span>
+          <span class="badge ${c.action==='create'?'badge-green':c.action==='delete'?'badge-red':'badge-blue'}">${esc(c.action||'modify')}</span>
+        </label>
+        <div class="diff-stats">
+          <span class="diff-stat-add">+${diff.added||0} ${t('diffAdded')}</span>
+          <span class="diff-stat-rem">-${diff.removed||0} ${t('diffRemoved')}</span>
+          <button class="btn btn-outline btn-sm" style="font-size:.68rem;padding:3px 8px" onclick="copyTxt(${JSON.stringify(c.content||'')})">📋</button>
+        </div>
+      </div>`;
+
+    if (diff.lines && diff.lines.length > 0) {
+      const visibleLines = collapsed ? diff.lines.slice(0, COLLAPSE) : diff.lines;
+      html += renderDiffLines(visibleLines);
+      if (collapsed) {
+        html += `<div style="padding:6px 13px;color:var(--text3);font-size:.72rem;background:var(--bg4);cursor:pointer" onclick="dcExpandDiff(this,${JSON.stringify(JSON.stringify(diff.lines.slice(COLLAPSE)))})">▼ Show ${totalLines - COLLAPSE} more lines...</div>`;
+      }
+    } else {
+      html += `<div style="padding:10px 13px;color:var(--text3);font-size:.77rem">No diff available — full file will be written</div>`;
+    }
+
+    html += `</div>`;
+  });
+  return html;
+}
+
+function renderDiffLines(lines) {
+  return lines.map(l => {
+    const cls = l.t === '+' ? 'add' : l.t === '-' ? 'rem' : 'eq';
+    const sign = l.t === '+' ? '+' : l.t === '-' ? '-' : ' ';
+    const num = l.n || l.an || l.bn || '';
+    return `<div class="diff-line ${cls}"><span class="lnum">${num}</span><span class="lsign">${sign}</span><span>${esc(l.text||'')}</span></div>`;
+  }).join('');
+}
+
+function dcExpandDiff(el, jsonStr) {
   try {
-    const d = await api('/api/devcenter/pipeline', { prompt });
+    const lines = JSON.parse(jsonStr);
+    const container = el.parentElement;
+    container.removeChild(el);
+    const frag = document.createRange().createContextualFragment(renderDiffLines(lines));
+    container.appendChild(frag);
+  } catch (_) {}
+}
+
+async function dcApplyAll() {
+  if (!_dcPending || !_dcPending.length) return showToast('No pending changes', 'error');
+  await _dcApplyChanges(_dcPending);
+}
+
+async function dcApplySelected() {
+  if (!_dcPending) return showToast('No pending changes', 'error');
+  const checked = [...document.querySelectorAll('.dc-file-cb:checked')].map(cb => parseInt(cb.dataset.idx));
+  const selected = _dcPending.filter((_, i) => checked.includes(i));
+  if (!selected.length) return showToast('No files selected', 'error');
+  await _dcApplyChanges(selected);
+}
+
+async function _dcApplyChanges(changes) {
+  const res = document.getElementById('dcResult');
+  const applyInfo = document.createElement('div');
+  applyInfo.style.cssText = 'margin-top:10px;padding:10px;background:var(--bg4);border-radius:8px;font-size:.82rem';
+  applyInfo.innerHTML = '<span class="spinner"></span> Applying changes...';
+  res.appendChild(applyInfo);
+  try {
+    const d = await api('/api/devcenter/apply', { changes });
+    const results = d.results || [];
+    const ok = results.filter(r => r.ok).length;
+    const fail = results.filter(r => !r.ok).length;
+    applyInfo.innerHTML = results.map(r =>
+      `<div style="color:${r.ok?'var(--green)':'var(--red)'};">${r.ok?'✅':'❌'} <b>${esc(r.file)}</b>${r.error?' — '+esc(r.error):''}</div>`
+    ).join('') + `<div style="margin-top:8px;font-weight:700;color:${fail?'var(--yellow)':'var(--green)'}">${ok} applied${fail?' | '+fail+' failed':' — all good!'}</div>`;
+    showToast(`✅ ${ok} files applied`, 'success');
+    _dcPending = null;
+    loadGitStatus();
+  } catch (e) { applyInfo.innerHTML = `<div style="color:var(--red)">❌ ${esc(e.message)}</div>`; }
+}
+
+async function dcLoadVersions() {
+  const vbox = document.getElementById('dcVersions');
+  const vlist = document.getElementById('dcVersionsList');
+  vbox.style.display = vbox.style.display === 'none' ? 'block' : 'none';
+  if (vbox.style.display === 'none') return;
+  try {
+    const d = await api('/api/devcenter/versions');
+    const vers = d.versions || [];
+    vlist.innerHTML = vers.length
+      ? vers.slice().reverse().map(v => `
+        <div style="padding:10px;background:var(--bg4);border-radius:8px;margin-bottom:8px;font-size:.8rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+            <b style="color:var(--pink)">${new Date(v.ts||v.id).toLocaleString()}</b>
+            <span style="color:var(--text3)">${(v.files||[]).length} file(s)</span>
+          </div>
+          <div style="color:var(--text2);margin-bottom:4px">${esc(v.explanation||'—')}</div>
+          <div style="color:var(--text3);font-size:.73rem">${(v.files||[]).map(f=>`📄 ${esc(f)}`).join(' ')}</div>
+        </div>`).join('')
+      : '<div style="color:var(--text3);text-align:center;padding:16px">No versions recorded yet</div>';
+  } catch (e) { vlist.innerHTML = `<div style="color:var(--red)">❌ ${esc(e.message)}</div>`; }
+}
+
+// ── Git ───────────────────────────────────────────────
+async function loadGitStatus() {
+  const box = document.getElementById('gitStatusBox');
+  box.textContent = 'Fetching git status...';
+  try {
+    const d = await api('/api/devcenter/git-status');
     if (d.ok) {
-      const steps = d.steps || [];
-      res.innerHTML = steps.length
-        ? steps.map(s => `<div class="card" style="margin-bottom:10px"><div style="font-weight:700;color:var(--purple);margin-bottom:8px">${esc(s.agent||s.step||'')}</div><pre style="white-space:pre-wrap;font-size:.77rem;color:var(--text2)">${esc(s.output||s.reply||'')}</pre></div>`).join('')
-        : `<pre style="color:var(--text2)">${esc(JSON.stringify(d,null,2))}</pre>`;
-    } else res.innerHTML = `<div style="color:var(--red)">❌ ${esc(d.error||'فشل')}</div>`;
+      box.textContent = `Branch: ${d.branch}\n\nStatus:\n${d.status||'(clean)'}\n\nRecent commits:\n${d.recentCommits||'—'}`;
+    } else {
+      box.textContent = '❌ ' + (d.error || 'git not available');
+    }
+  } catch (e) { box.textContent = '❌ ' + e.message; }
+}
+
+async function doGitCommit() {
+  const msg = document.getElementById('gitCommitMsg').value.trim();
+  if (!msg) return showToast('Enter commit message', 'error');
+  const res = document.getElementById('gitResult');
+  res.innerHTML = '<span class="spinner"></span> Committing & pushing...';
+  try {
+    const d = await api('/api/devcenter/commit', { message: msg });
+    if (d.ok) {
+      res.innerHTML = `<div style="color:var(--green)">✅ ${esc(d.message||'Pushed')}<br><span style="font-size:.77rem;color:var(--text3)">${esc(d.commit||'')}</span></div>`;
+      showToast('✅ Pushed to GitHub', 'success');
+      loadGitStatus();
+    } else {
+      res.innerHTML = `<div style="color:var(--red)">❌ ${esc(d.error||'failed')}</div>`;
+    }
+  } catch (e) { res.innerHTML = `<div style="color:var(--red)">❌ ${esc(e.message)}</div>`; }
+}
+
+async function doGitRevert() {
+  if (!confirm('Revert the last git commit? This cannot be undone easily.')) return;
+  const res = document.getElementById('gitResult');
+  res.innerHTML = '<span class="spinner"></span> Reverting...';
+  try {
+    const d = await api('/api/devcenter/revert', {});
+    if (d.ok) {
+      res.innerHTML = `<div style="color:var(--green)">✅ Reverted — ${esc(d.lastCommit||'')}</div>`;
+      showToast('↩️ Reverted', 'success');
+      loadGitStatus();
+    } else {
+      res.innerHTML = `<div style="color:var(--red)">❌ ${esc(d.error||'failed')}</div>`;
+    }
   } catch (e) { res.innerHTML = `<div style="color:var(--red)">❌ ${esc(e.message)}</div>`; }
 }
 
 // ── Keyboard shortcuts ────────────────────────────────
 document.getElementById('agentInput').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendToAgents(); });
 document.getElementById('claudeInput').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendToClaude(); });
-
-// ── Responsive ────────────────────────────────────────
-if (window.innerWidth <= 720) document.getElementById('menuBtn').style.display = 'flex';
 
 // ── Utils ─────────────────────────────────────────────
 function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }

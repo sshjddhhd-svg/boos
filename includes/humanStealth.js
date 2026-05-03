@@ -66,7 +66,25 @@ function _loadCfg() {
   } catch (_) { return {}; }
 }
 
-function _hour() { return new Date().getHours(); }
+/**
+ * Timezone-aware local hour (0-23).
+ * Reads timezone from ZAO-SETTINGS.json → "timeZone" field (e.g. "Asia/Riyadh").
+ * Falls back to system time if timezone is invalid or unset.
+ */
+function _hour() {
+  try {
+    const raw  = fs.readFileSync('ZAO-SETTINGS.json', 'utf8');
+    const tz   = JSON.parse(raw).timeZone || JSON.parse(raw).timezone || '';
+    if (tz) {
+      const h = parseInt(
+        new Date().toLocaleString('en-US', { timeZone: tz, hour: 'numeric', hour12: false }),
+        10
+      );
+      if (!isNaN(h)) return h;
+    }
+  } catch (_) {}
+  return new Date().getHours();
+}
 
 function _isSleepHour(cfg) {
   const start = cfg.sleepHourStart ?? 2;
@@ -320,7 +338,7 @@ module.exports.start = function startHumanStealth(api) {
   _api     = api;
   _uaIdx   = _randInt(0, UA_POOL.length - 1);
 
-  _log(`humanStealth v1.0 — 6 layers active (sleep ${cfg.sleepHourStart ?? 2}:00–${cfg.sleepHourEnd ?? 7}:00)`);
+  _log(`humanStealth v1.1 — 6 layers active + timezone-aware sleep (sleep ${cfg.sleepHourStart ?? 2}:00–${cfg.sleepHourEnd ?? 7}:00)`);
 
   // Stagger all loops so they don't all fire at the same moment
   _addTimer('presence',      _presenceLoop,      _randMs(0, 2));
