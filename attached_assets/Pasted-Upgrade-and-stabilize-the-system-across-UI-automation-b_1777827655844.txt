@@ -1,0 +1,127 @@
+Upgrade and stabilize the system across UI, automation behavior, and Dev Center architecture with the following requirements:
+
+1. Mobile UI / Panel Fix (Critical)
+Make a version of the control panel for mobile devices
+
+
+👉 Deliver either:
+
+
+Current issue: bot gets detected within ~9 hours even on aged accounts.
+
+Audit whether the current human simulation system:
+Is actually active
+Is properly randomized
+Is applied consistently across all actions
+If NOT working:
+Fully implement and wire a complete system
+If PARTIALLY working:
+Upgrade it with:
+Behavioral randomness (timing, delays, patterns)
+Non-deterministic interaction flows
+Session variability (breaks, idle time, action bursts)
+Input simulation realism (mouse movement curves, typing patterns, etc.)
+Goal:
+Significantly extend detection time
+Avoid repetitive or bot-like signatures
+3. Dev Center Simplification
+Remove all Railway-related functionality:
+Delete deploy endpoints
+Remove UI buttons and status tracking
+Keep only:
+GitHub integration (commit, push, revert)
+AI code generation + diff + apply workflow
+
+👉 Railway should remain passive (auto-deploy via repo changes)
+
+4. Cross-Bot System Integration (/white → ZAO)
+
+Use the /white directory as a reference implementation to improve ZAO:
+
+Areas to extract and enhance:
+Security systems
+Human simulation systems
+Panel & dashboard architecture
+Dev Center improvements
+Requirements:
+Do NOT blindly copy — adapt and improve
+Merge best patterns into ZAO cleanly
+Maintain consistency in architecture
+5. E2EE System Completion
+Analyze the near-complete E2EE implementation in /white
+Use it to:
+Fix gaps in ZAO’s E2EE system
+Achieve either:
+Full completion, or
+Near-production-grade robustness
+Ensure:
+Proper key handling
+Secure message flow
+No plaintext leaks at any stage
+6. General Constraints
+Maintain clean, modular architecture
+Avoid breaking existing working systems
+All major changes must:
+Be reviewable via diff (Dev Center compatible)
+Be reversible (git-safe)
+Expected Outcome
+Fully responsive, stable panel (mobile + desktop)
+Stronger, believable human simulation system
+Cleaner Dev Center (GitHub-only workflow)
+Improved ZAO system using /white as a catalyst
+Near-complete or complete E2EE implementation
+
+
+. AI Development Interface
+Create an embedded AI prompting interface داخل Dev Center.
+The interface should allow the developer to:
+Enter natural language prompts to modify or upgrade the bot.
+View AI-generated code changes before applying them.
+The AI model should be integrated via OpenRouter.
+The AI must:
+Read and understand the entire codebase.
+Generate precise code modifications based on the prompt.
+Respect the existing project structure and coding style.
+2. Codebase Access & Safety
+The system should:
+Load the full repository context (or relevant files intelligently).
+Show a diff preview before applying changes.
+Require manual confirmation before writing any changes.
+Include rollback/version safety (e.g., revert to previous commit if needed).
+3. GitHub Integration
+Add GitHub integration using a secure token:
+Store token in a config file or environment variables.
+Connect to a specific repository.
+The system should be able to:
+Commit AI-generated changes.
+Push directly to the connected GitHub repo.
+4. Railway Deployment Button
+Add a “Deploy to Railway” button.
+On click:
+Automatically commit & push latest changes to GitHub.
+Trigger Railway deployment (since Railway auto-deploys from GitHub).
+Display deployment status (pending / success / failed if possible).
+5. Configuration System
+
+Create a config file (e.g., devcenter.config.json or .env) that includes:
+
+OpenRouter API key
+GitHub token
+Repository URL/name
+Branch to push to
+Optional: Railway project/service identifiers
+6. UI/UX Requirements
+Clean developer-focused UI inside the panel
+Sections:
+Prompt Input
+AI Response / Code Diff Preview
+Commit & Push Controls
+Deployment Status
+Include loading states and error handling
+7. Constraints
+Do NOT auto-apply changes without confirmation
+Ensure secrets (tokens/keys) are never exposed in the frontend
+Keep architecture modular and extensible
+
+Add a language switch button in the panel between arabic and english
+The colors in the panel now are: Mainly grey and greyish blue, make it mainly grey, greyish blue and neon pink for style

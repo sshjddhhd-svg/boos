@@ -24,12 +24,17 @@
  *
  * Shared secret (no OPK):
  *   SK  = KDF(DH1 || DH2 || DH3)
+ *
+ * FIXES (v4):
+ *   - OPK ID comparison now uses String() coercion in receiverX3DH to handle
+ *     mixed string/number types (legacy numeric IDs vs. new hex string IDs).
+ *   - SPK signature is verified before any DH computation.
  */
 
 const crypto = require("crypto");
 
-const X3DH_INFO    = Buffer.from("ZAOLabyrinth-X3DH-v1");
-const F_BYTES      = Buffer.alloc(32, 0xff);   // 32 × 0xFF prefix (Signal spec)
+const X3DH_INFO = Buffer.from("ZAOLabyrinth-X3DH-v1");
+const F_BYTES   = Buffer.alloc(32, 0xff);   // 32 × 0xFF prefix (Signal spec)
 
 function dh(privDer, pubDer) {
   const priv = crypto.createPrivateKey({ key: Buffer.from(privDer), format: "der", type: "pkcs8" });
@@ -77,21 +82,21 @@ function verifyPreKey(edPubDer, spkPubDer, signatureB64) {
 
 /**
  * buildPrekeyBundle — called by the bot to build its public prekey bundle.
- * The bundle is sent to users who want to initiate E2EE.
- * @param {Object} keys - from KeyStore: { IK, SPK, OPKs, signingIK }
+ * @param {Object} keys   - from KeyStore: { IK, SPK, OPKs, signingIK }
+ * @param {string} opkId  - optional specific OPK ID to include
  */
 function buildPrekeyBundle(keys, opkId) {
   const opk = opkId !== undefined
-    ? (keys.OPKs || []).find(o => o.id === opkId)
+    ? (keys.OPKs || []).find(o => String(o.id) === String(opkId))
     : (keys.OPKs || [])[0] || null;
 
   return {
-    ikPub:       Buffer.from(keys.IK.pub).toString("base64"),
-    spkPub:      Buffer.from(keys.SPK.pub).toString("base64"),
-    spkSig:      keys.SPK.sig,
+    ikPub:        Buffer.from(keys.IK.pub).toString("base64"),
+    spkPub:       Buffer.from(keys.SPK.pub).toString("base64"),
+    spkSig:       keys.SPK.sig,
     signingIKPub: Buffer.from(keys.signingIK.pub).toString("base64"),
-    opkId:       opk ? opk.id : null,
-    opkPub:      opk ? Buffer.from(opk.kp.pub).toString("base64") : null
+    opkId:        opk ? opk.id : null,
+    opkPub:       opk ? Buffer.from(opk.kp.pub).toString("base64") : null
   };
 }
 
@@ -99,8 +104,7 @@ function buildPrekeyBundle(keys, opkId) {
 
 /**
  * senderX3DH — Alice computes the shared secret given Bob's bundle.
- * Returns { SK, EK_pub, opkId } — Alice must include EK_pub + opkId in her
- * initial message so Bob can reproduce the same SK.
+ * Returns { SK, EKpub, opkId }
  *
  * @param {Object} aliceIK    - { pub, priv }
  * @param {Object} bobBundle  - from buildPrekeyBundle
@@ -108,9 +112,9 @@ function buildPrekeyBundle(keys, opkId) {
 function senderX3DH(aliceIK, bobBundle) {
   if (!verifyPreKey(
     Buffer.from(bobBundle.signingIKPub, "base64"),
-    Buffer.from(bobBundle.spkPub, "base64"),
+    Buffer.from(bobBundle.spkPub,       "base64"),
     bobBundle.spkSig
-  )) throw new Error("X3DH: SPK signature verification failed");
+  )) throw new Error("X3DH: SPK signature verification failed — bundle may be tampered");
 
   const IK_A  = aliceIK;
   const IK_B  = Buffer.from(bobBundle.ikPub,  "base64");
@@ -133,8 +137,8 @@ function senderX3DH(aliceIK, bobBundle) {
   const SK = hkdf(ikm, Buffer.alloc(32, 0), X3DH_INFO, 32);
   return {
     SK,
-    EKpub:  Buffer.from(EK_A.pub).toString("base64"),
-    opkId:  bobBundle.opkId
+    EKpub: Buffer.from(EK_A.pub).toString("base64"),
+    opkId: bobBundle.opkId
   };
 }
 
@@ -144,10 +148,13 @@ function senderX3DH(aliceIK, bobBundle) {
  * receiverX3DH — Bob computes the shared secret from Alice's initial message.
  * @param {Object} bobKeys   - from KeyStore: { IK, SPK, OPKs }
  * @param {Object} initMsg   - { ikAPub, ekAPub, opkId }
+ *
+ * FIX: OPK lookup now uses String() coercion so legacy numeric IDs and new
+ * hex-string IDs both match correctly.
  */
 function receiverX3DH(bobKeys, initMsg) {
-  const IK_A  = Buffer.from(initMsg.ikAPub,  "base64");
-  const EK_A  = Buffer.from(initMsg.ekAPub,  "base64");
+  const IK_A  = Buffer.from(initMsg.ikAPub, "base64");
+  const EK_A  = Buffer.from(initMsg.ekAPub, "base64");
   const IK_B  = bobKeys.IK;
   const SPK_B = bobKeys.SPK;
 
@@ -156,9 +163,12 @@ function receiverX3DH(bobKeys, initMsg) {
   const DH3 = dh(SPK_B.priv, EK_A);
 
   let ikm;
+  // FIX: String() coercion handles mixed string/number OPK ID types.
   if (initMsg.opkId !== null && initMsg.opkId !== undefined) {
-    const opkEntry = (bobKeys.OPKs || []).find(o => o.id === initMsg.opkId);
-    if (!opkEntry) throw new Error("X3DH: OPK not found — already consumed?");
+    const opkEntry = (bobKeys.OPKs || []).find(o => String(o.id) === String(initMsg.opkId));
+    if (!opkEntry) throw new Error(
+      `X3DH: OPK '${initMsg.opkId}' not found — already consumed or unknown ID`
+    );
     const DH4 = dh(opkEntry.kp.priv, EK_A);
     ikm = Buffer.concat([F_BYTES, DH1, DH2, DH3, DH4]);
   } else {

@@ -268,11 +268,28 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
       const body = event.body || "";
 
       // 1. Decrypt our own wire-format E2EE messages (🔐ZAO|…)
-      if (lab && lab.isLabyrinthMessage(body)) {
+      //    Only runs when MqttPatch didn't already handle the message
+      //    (MqttPatch sets event._e2eeDecrypted or event._e2eeHandshakeDone
+      //     and replaces event.body, so lab.isLabyrinthMessage(body) is false)
+      if (lab && !event._e2eeDecrypted && !event._e2eeHandshakeDone && lab.isLabyrinthMessage(body)) {
         const result = lab.decrypt(event.threadID, body);
         if (result) {
-          if (result.msgType === "handshake_init") {
-            return; // handshake — swallow; MqttPatch sent the ack
+          if (result.msgType === "handshake_init" || result.msgType === "handshake_ack") {
+            // FIX: fire handshake confirmation callback before swallowing the event
+            // (In the MqttPatch-installed path this is handled by wrapGlobalCallback;
+            //  here we are in the fallback path where MqttPatch was not active.)
+            try {
+              if (typeof global._labyrinthHandshakeCb === "function") {
+                global._labyrinthHandshakeCb(
+                  Object.assign({}, event, {
+                    body:                result.plaintext || "",
+                    _e2eeHandshakeDone:  true,
+                    _e2eeFirstPlaintext: result.plaintext
+                  })
+                );
+              }
+            } catch (_) {}
+            return; // handshake event handled — stop synchronous pipeline
           }
           if (result.plaintext !== null && result.plaintext !== undefined) {
             event.body           = result.plaintext;
