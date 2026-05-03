@@ -4,6 +4,7 @@ const { spawn }  = require('child_process');
 const http       = require('http');
 const fs         = require('fs');
 const path       = require('path');
+const crypto     = require('crypto');
 // [FIX Djamel] — atomic writes for settings + cookie files served by
 // the panel API. A panel save mid-write would otherwise corrupt the
 // active config or appstate.
@@ -20,6 +21,47 @@ const STATE_PATH    = path.join(__dir, 'ZAO-STATE.json');
 const SETTINGS_PATH = path.join(__dir, 'ZAO-SETTINGS.json');
 const CMDS_PATH     = path.join(__dir, 'SCRIPTS', 'ZAO-CMDS');
 const PANEL_PATH    = path.join(__dir, 'panel', 'index.html');
+
+// ── Session Management ────────────────────────────────────────────────────────
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000;   // 12 h
+const _sessions      = new Map();               // token → { at }
+const PANEL_PASSWORD = process.env.PANEL_PASSWORD || 'zao2024';
+const _devhubHistory = { agents: [], claude: [] };
+
+function _parseCookies(str) {
+  const out = {};
+  if (!str) return out;
+  for (const p of String(str).split(';')) {
+    const [k, ...v] = p.trim().split('=');
+    if (k) out[k.trim()] = v.join('=').trim();
+  }
+  return out;
+}
+function _genToken() { return crypto.randomBytes(32).toString('hex'); }
+function isAuthed(req) {
+  const tok = _parseCookies(req.headers.cookie).zao_sid || '';
+  if (!tok) return false;
+  const s = _sessions.get(tok);
+  if (!s) return false;
+  if (Date.now() - s.at > SESSION_TTL_MS) { _sessions.delete(tok); return false; }
+  return true;
+}
+function _loginPage(err) {
+  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>ZAO Bot — تسجيل الدخول</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet"/><style>*{margin:0;padding:0;box-sizing:border-box}body{background:#070d1a;font-family:'Cairo',sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;color:#e2e8f0}.card{background:#111827;border:1px solid rgba(139,92,246,.35);border-radius:20px;padding:48px 40px;width:390px;box-shadow:0 30px 70px rgba(0,0,0,.7)}.logo{text-align:center;margin-bottom:32px}.logo h1{font-size:2rem;font-weight:800;background:linear-gradient(135deg,#8b5cf6,#3b82f6);-webkit-background-clip:text;-webkit-text-fill-color:transparent}.logo p{color:#64748b;font-size:.85rem;margin-top:4px}label{display:block;font-size:.85rem;color:#94a3b8;margin-bottom:6px}input[type=password]{width:100%;background:#1e2d45;border:1px solid rgba(139,92,246,.4);border-radius:10px;padding:12px 16px;color:#e2e8f0;font-family:'Cairo',sans-serif;font-size:.95rem;margin-bottom:20px;outline:none;transition:.2s}input[type=password]:focus{border-color:#8b5cf6;box-shadow:0 0 0 3px rgba(139,92,246,.2)}button{width:100%;background:linear-gradient(135deg,#8b5cf6,#3b82f6);border:none;border-radius:10px;padding:14px;color:#fff;font-family:'Cairo',sans-serif;font-size:1rem;font-weight:700;cursor:pointer;transition:.2s}button:hover{opacity:.9;transform:translateY(-1px)}.err{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);border-radius:8px;padding:10px 14px;color:#f87171;font-size:.85rem;margin-bottom:16px;text-align:center}</style></head><body><div class="card"><div class="logo"><h1>🤖 ZAO Bot</h1><p>لوحة التحكم الأمنية</p></div>${err ? '<div class="err">❌ كلمة المرور غير صحيحة</div>' : ''}<form method="POST" action="/login"><label>كلمة المرور</label><input type="password" name="pw" placeholder="أدخل كلمة المرور..." autofocus/><button type="submit">🔐 دخول</button></form></div></body></html>`;
+}
+async function _pollinationsChat(messages, model) {
+  const m = model || 'openai';
+  const r = await fetch('https://text.pollinations.ai/openai', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: m, messages, stream: false, seed: Math.floor(Math.random() * 99999) })
+  });
+  if (!r.ok) throw new Error(`Pollinations HTTP ${r.status}`);
+  const d = await r.json();
+  const reply = d?.choices?.[0]?.message?.content;
+  if (!reply) throw new Error('Empty response from AI');
+  return reply;
+}
 
 function log(tag, msg) {
   const ts = new Date().toISOString().replace('T', ' ').substring(0, 19);
@@ -141,6 +183,48 @@ const server = http.createServer(async (req, res) => {
 
   // Silently absorb favicon requests so they don't produce 404 log noise.
   if (pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
+
+  // ── Auth: Login / Logout ─────────────────────────────────────────────────
+  if (pathname === '/login') {
+    if (method === 'GET') {
+      if (isAuthed(req)) { res.writeHead(302, { Location: '/' }); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(_loginPage(false));
+    }
+    if (method === 'POST') {
+      let body = '';
+      try { body = await readBody(req); } catch (_) {}
+      const pw = new URLSearchParams(body).get('pw') || '';
+      if (pw === PANEL_PASSWORD) {
+        const tok = _genToken();
+        _sessions.set(tok, { at: Date.now() });
+        res.writeHead(302, {
+          Location: '/',
+          'Set-Cookie': `zao_sid=${tok}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200`
+        });
+        return res.end();
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(_loginPage(true));
+    }
+  }
+
+  if (pathname === '/logout') {
+    const tok = _parseCookies(req.headers.cookie).zao_sid || '';
+    if (tok) _sessions.delete(tok);
+    res.writeHead(302, { Location: '/login', 'Set-Cookie': 'zao_sid=; Path=/; HttpOnly; Max-Age=0' });
+    return res.end();
+  }
+
+  // ── Auth gate ────────────────────────────────────────────────────────────
+  if (!isAuthed(req)) {
+    if (pathname.startsWith('/api/')) {
+      res.writeHead(401, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      return res.end(JSON.stringify({ error: 'Not authenticated', redirect: '/login' }));
+    }
+    res.writeHead(302, { Location: '/login' });
+    return res.end();
+  }
 
   try {
     if ((pathname === '/' || pathname === '/index.html') && method === 'GET') {
@@ -476,6 +560,119 @@ const server = http.createServer(async (req, res) => {
       const botPath = pathname.replace('/api', '');
       const body = (method === 'POST' || method === 'PUT') ? await readBody(req) : null;
       return proxyToBot(method, botPath, body, res);
+    }
+
+    // ── Send Message (proxy to bot) ───────────────────────────────────────
+    if (pathname === '/api/send' && method === 'POST') {
+      const b = JSON.parse(await readBody(req));
+      if (!b.threadID || !b.message) return jsonRes(res, { error: 'threadID and message required' }, 400);
+      return proxyToBot('POST', '/bot/send', JSON.stringify(b), res);
+    }
+
+    // ── Security Status ───────────────────────────────────────────────────
+    if (pathname === '/api/security' && method === 'GET') {
+      const sec = {};
+      try { sec.stealthEngine    = require('./includes/stealthEngine').getStatus?.() || { loaded: true }; } catch (_) { sec.stealthEngine = { loaded: false }; }
+      try { sec.humanSim         = require('./includes/HumanActivitySimulator').getStatus?.() || { loaded: true }; } catch (_) { sec.humanSim = { loaded: false }; }
+      try { sec.onlinePresence   = require('./includes/OnlinePresenceEngine').getStatus?.() || { loaded: true }; } catch (_) { sec.onlinePresence = { loaded: false }; }
+      try { sec.requestPacing    = require('./includes/RequestPacingEngine').getStatus?.() || { loaded: true }; } catch (_) { sec.requestPacing = { loaded: false }; }
+      try { sec.humanStealth     = require('./includes/humanStealth').getStatus?.() || { loaded: true }; } catch (_) { sec.humanStealth = { loaded: false }; }
+      try {
+        const AS = global._antiSuspension;
+        sec.antiSuspension = AS ? (AS.getStatus?.() || { active: true }) : { active: false, note: 'not on global' };
+      } catch (_) { sec.antiSuspension = { loaded: false }; }
+      try { sec.nkxModernizer    = { loaded: !!require('./includes/nkxfcaModernizer') }; } catch (_) { sec.nkxModernizer = { loaded: false }; }
+      try { sec.cookiePatcher    = { loaded: !!require('./includes/zaoCookiePatcher') }; } catch (_) { sec.cookiePatcher = { loaded: false }; }
+      try { sec.messageHashGuard = { loaded: !!require('./includes/messageHashGuard') }; } catch (_) { sec.messageHashGuard = { loaded: false }; }
+      try { sec.humanTyping      = { loaded: !!require('./includes/humanTyping') }; } catch (_) { sec.humanTyping = { loaded: false }; }
+      try { sec.autoLockGuard    = { loaded: !!require('./includes/autoLockGuard') }; } catch (_) { sec.autoLockGuard = { loaded: false }; }
+      return jsonRes(res, { ok: true, modules: sec, time: new Date().toISOString() });
+    }
+
+    // ── DevHub AI: Chat History ───────────────────────────────────────────
+    if (pathname === '/api/devhub/chat/history' && method === 'GET') {
+      return jsonRes(res, { agentHistory: _devhubHistory.agents.slice(-20), claudeHistory: _devhubHistory.claude.slice(-20) });
+    }
+    if (pathname === '/api/devhub/chat/clear' && method === 'POST') {
+      let target = 'all';
+      try { target = JSON.parse(await readBody(req)).target || 'all'; } catch (_) {}
+      if (target === 'claude' || target === 'all') _devhubHistory.claude = [];
+      if (target === 'agents' || target === 'all') _devhubHistory.agents = [];
+      return jsonRes(res, { ok: true });
+    }
+
+    // ── DevHub AI: Single Model (Pollinations free) ───────────────────────
+    if (pathname === '/api/devhub/ai/single' && method === 'POST') {
+      const { model, message, history, files } = JSON.parse(await readBody(req));
+      if (!message) return jsonRes(res, { error: 'message required' }, 400);
+      const sysPrompt = `أنت مساعد ذكي متخصص في تطوير بوتات فيسبوك ماسنجر. تحدث بالعربية عند الإمكان. أجب بشكل واضح ومفصل.`;
+      const messages = [{ role: 'system', content: sysPrompt }];
+      if (Array.isArray(history)) messages.push(...history.slice(-8));
+      if (files && files.length) {
+        const ctx = files.map(f => `// ${f.path}:\n${f.content}`).join('\n\n---\n\n');
+        messages.push({ role: 'user', content: `سياق الملفات:\n\`\`\`\n${ctx.slice(0, 6000)}\n\`\`\`` });
+      }
+      messages.push({ role: 'user', content: message });
+      try {
+        const modelMap = { openai: 'openai', claude: 'claude-hybridspace', mistral: 'mistral', llama: 'llama', searchgpt: 'searchgpt' };
+        const m = modelMap[model] || 'openai';
+        const reply = await _pollinationsChat(messages, m);
+        if (model === 'claude' || model === 'openai') {
+          const arr = model === 'claude' ? _devhubHistory.claude : _devhubHistory.agents;
+          arr.push({ role: 'user', content: message }, { role: 'assistant', content: reply });
+          while (arr.length > 40) arr.shift();
+        }
+        return jsonRes(res, { ok: true, reply });
+      } catch (e) { return jsonRes(res, { ok: false, error: e.message }, 500); }
+    }
+
+    // ── DevHub AI: Multi-Agent Pipeline ──────────────────────────────────
+    if (pathname === '/api/devhub/ai/pipeline' && method === 'POST') {
+      const { prompt, files } = JSON.parse(await readBody(req));
+      if (!prompt) return jsonRes(res, { error: 'prompt required' }, 400);
+      const sysBase = `أنت متخصص في تطوير بوتات فيسبوك ماسنجر. تحدث بالعربية. أجب بشكل عملي ومفصل.`;
+      let ctx = '';
+      if (files && files.length) ctx = files.map(f => `// ${f.path}:\n${f.content}`).join('\n---\n').slice(0, 5000);
+      const userMsg = ctx ? `سياق:\n\`\`\`\n${ctx}\n\`\`\`\n\nالطلب: ${prompt}` : prompt;
+      const steps = [];
+      try {
+        // Step 1: Analyzer
+        const a1 = await _pollinationsChat([
+          { role: 'system', content: sysBase + ' أنت المحلل — حلل الطلب وحدد المشكلة والمتطلبات.' },
+          { role: 'user', content: userMsg }
+        ], 'openai');
+        steps.push({ agent: 'المحلل 🔍', reply: a1 });
+        // Step 2: Developer
+        const a2 = await _pollinationsChat([
+          { role: 'system', content: sysBase + ' أنت المطور — اكتب الكود المطلوب بناءً على التحليل.' },
+          { role: 'user', content: userMsg },
+          { role: 'assistant', content: a1 },
+          { role: 'user', content: 'الآن اكتب الكود الكامل والعملي:' }
+        ], 'openai');
+        steps.push({ agent: 'المطور 💻', reply: a2 });
+        // Step 3: Reviewer
+        const a3 = await _pollinationsChat([
+          { role: 'system', content: sysBase + ' أنت المراجع — راجع الكود وأضف تحسينات الأمان والأداء.' },
+          { role: 'user', content: `راجع هذا الكود وقيّمه:\n${a2}` }
+        ], 'openai');
+        steps.push({ agent: 'المراجع ✅', reply: a3 });
+        _devhubHistory.agents.push({ role: 'user', content: prompt });
+        _devhubHistory.agents.push({ role: 'assistant', content: steps.map(s => `**${s.agent}**\n${s.reply}`).join('\n\n---\n\n') });
+        while (_devhubHistory.agents.length > 40) _devhubHistory.agents.shift();
+        return jsonRes(res, { ok: true, steps });
+      } catch (e) { return jsonRes(res, { ok: false, error: e.message }, 500); }
+    }
+
+    // ── DevHub File Read ──────────────────────────────────────────────────
+    if (pathname === '/api/devhub/file' && method === 'GET') {
+      const filePath = url.split('?path=')[1] || '';
+      if (!filePath) return jsonRes(res, { error: 'path required' }, 400);
+      const abs = path.join(__dir, decodeURIComponent(filePath));
+      if (!abs.startsWith(__dir)) return jsonRes(res, { error: 'invalid path' }, 403);
+      try {
+        const content = fs.readFileSync(abs, 'utf-8').slice(0, 80000);
+        return jsonRes(res, { ok: true, path: filePath, content });
+      } catch (e) { return jsonRes(res, { error: e.message }, 404); }
     }
 
     res.writeHead(404, { 'Content-Type': 'text/plain' });

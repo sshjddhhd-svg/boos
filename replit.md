@@ -6,7 +6,11 @@ ZAO is a Facebook Messenger chatbot built on Node.js. It connects to Facebook us
 
 Key capabilities:
 - Facebook Messenger bot with command and event system (~53 active commands)
-- **ZAO V3 Panel** (port 5000) — Inter font, deep dark glass morphism UI with ZAO V3 badge, cyberpunk accent colors, SSE live logs, stats strip, all tabs intact
+- **ZAO V3 Panel** (port 5000) — WHITE-V3-inspired dark SPA (Cairo font, sidebar nav, purple/blue gradient theme). Pages: Dashboard, Live Logs (SSE), Account/Cookies, Config, Commands, Send Message, Security, DevHub (AI)
+- **Session Authentication** — cookie-based login (`zao_sid` token, 12h TTL). Default password: `zao2024` or set via `PANEL_PASSWORD` env var. All routes behind auth gate. Login page at `/login`, logout at `/logout`.
+- **DevHub AI** — Multi-agent pipeline (3 agents: Analyst→Developer→Reviewer) + Claude direct chat, both via Pollinations.ai (100% free, no key). History stored in-memory. Routes: `POST /api/devhub/ai/pipeline`, `POST /api/devhub/ai/single`, `GET /api/devhub/chat/history`, `POST /api/devhub/chat/clear`
+- **Security Status API** — `GET /api/security` returns status of all 11 security modules
+- **Send Message API** — `POST /api/send` proxies to bot's `/bot/send`
 - Anti-suspension and stealth measures to avoid Facebook bot detection
 - Session state persistence with cookie snapshots and atomic writes
 - Auto-restart watchdog with configurable retry limits and burst guard
