@@ -1148,6 +1148,61 @@ async function onBot({ models }) {
           return _json(res, { ok: true });
         }
 
+        // ── Command Executor — run any command from the panel ──────────────────
+        if (pathname === '/bot/exec-cmd' && method === 'POST') {
+          const { threadID, commandName, args } = body;
+          if (!threadID || !commandName) return _json(res, { error: 'Missing threadID or commandName' }, 400);
+          if (!_api) return _json(res, { error: 'Bot not connected' }, 503);
+
+          const cmdMap = global['client'] && global['client']['commands'];
+          if (!cmdMap) return _json(res, { error: 'Command registry not available' }, 503);
+
+          const cmd = cmdMap.get(String(commandName).toLowerCase());
+          if (!cmd) return _json(res, { error: `Command "${commandName}" not found` }, 404);
+
+          const tid = String(threadID);
+          const argsArr = Array.isArray(args) ? args : [];
+
+          // Build a synthetic event that looks like a real message event
+          const fakeEvent = {
+            threadID:  tid,
+            senderID:  String(global['botUserID'] || '1'),
+            body:      (global['config']['PREFIX'] || '!') + commandName + (argsArr.length ? ' ' + argsArr.join(' ') : ''),
+            messageID: 'panel_exec_' + Date.now(),
+            isGroup:   true,
+            type:      'message',
+            timestamp: Date.now(),
+            mentions:  {},
+            attachments: [],
+            participantIDs: [String(global['botUserID'] || '1')]
+          };
+
+          // Minimal message helper (reply / send → sendMessage)
+          const msgHelper = {
+            reply: (form) => new Promise((res2, rej2) => {
+              try { _api.sendMessage(form, tid, e => e ? rej2(e) : res2()); } catch (ex) { rej2(ex); }
+            }),
+            send: (form) => new Promise((res2, rej2) => {
+              try { _api.sendMessage(form, tid, e => e ? rej2(e) : res2()); } catch (ex) { rej2(ex); }
+            })
+          };
+
+          try {
+            await cmd.run({
+              api:     _api,
+              event:   fakeEvent,
+              args:    argsArr,
+              message: msgHelper,
+              threadsData: global['db'] && global['db']['threadsData'],
+              usersData:   global['db'] && global['db']['usersData'],
+              globalData:  global['db'] && global['db']['globalData'],
+            });
+            return _json(res, { ok: true, note: 'Command dispatched to thread ' + tid });
+          } catch (e) {
+            return _json(res, { error: e.message || String(e) }, 500);
+          }
+        }
+
         if (pathname === '/bot/leave-group' && method === 'POST') {
           const { threadID } = body;
           if (!threadID) return _json(res, { error: 'Missing threadID' }, 400);

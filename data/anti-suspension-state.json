@@ -1,8 +1,8 @@
 {
-  "savedAt": 1777846911315,
+  "savedAt": 1777847713515,
   "dailyStats": {
     "date": "Sun May 03 2026",
-    "messageCount": 8,
+    "messageCount": 26,
     "threadStats": [
       [
         "29764253159885334",
@@ -14,43 +14,64 @@
       [
         "100089220841183",
         {
-          "count": 2,
-          "lastActivity": 1777846882488
+          "count": 4,
+          "lastActivity": 1777847695832
         }
       ],
       [
         "100000434205615",
         {
-          "count": 2,
-          "lastActivity": 1777846882404
+          "count": 4,
+          "lastActivity": 1777847695736
         }
       ],
       [
         "100000422915498",
         {
-          "count": 1,
-          "lastActivity": 1777846841457
+          "count": 3,
+          "lastActivity": 1777847708515
         }
       ],
       [
         "61580909023665",
         {
-          "count": 1,
-          "lastActivity": 1777846842736
+          "count": 3,
+          "lastActivity": 1777847709965
         }
       ],
       [
         "5920634318052186",
         {
+          "count": 8,
+          "lastActivity": 1777847555102
+        }
+      ],
+      [
+        "61566669951133",
+        {
           "count": 1,
-          "lastActivity": 1777846869595
+          "lastActivity": 1777846951140
+        }
+      ],
+      [
+        "61573327406251",
+        {
+          "count": 1,
+          "lastActivity": 1777846969584
+        }
+      ],
+      [
+        "61563569887283",
+        {
+          "count": 1,
+          "lastActivity": 1777846982433
         }
       ]
     ]
   },
   "hourlyBucket": {
     "hour": 22,
-    "count": 7
+    "count": 25
   },
   "circuitBreaker": {
     "tripped": false,
@@ -61,7 +82,7 @@
   },
   "warmup": {
     "active": true,
-    "startedAt": 1777846906315
+    "startedAt": 1777847663866
   },
   "loginAttempts": 0,
   "sessionFingerprint": null

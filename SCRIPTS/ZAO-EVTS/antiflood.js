@@ -103,12 +103,6 @@ module.exports.run = async ({ event, api }) => {
       }
     }
 
-    // Notify
-    api.sendMessage(
-      `🌊 [ANTI-FLOOD] Repeated message flood detected from user ${senderID}.\nFlood messages have been removed.`,
-      threadID
-    ).catch(() => {});
-
     // Optionally kick
     if (cfg.kickOnFlood) {
       api.removeUserFromGroup(senderID, threadID, () => {}).catch?.(() => {});

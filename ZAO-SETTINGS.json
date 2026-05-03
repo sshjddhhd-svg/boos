@@ -10,14 +10,14 @@
 
     "humanTyping": {
         "enable": true,
-        "minDelay": 1400,
-        "maxDelay": 6500,
-        "charsPerSecond": 9,
-        "jitterPercent": 35,
-        "nightModeMultiplier": 2.8,
-        "thinkingPauseChance": 0.28,
-        "thinkingPauseMs": 2400,
-        "_note": "v2 TUNED — slower, more human typing. charsPerSecond lowered 12→9 (avg human). minDelay 800→1400ms, maxDelay 4200→6500ms. thinkingPauseChance raised 0.18→0.28. nightModeMultiplier raised 2.2→2.8. These values reduce the \"instant-reply\" bot detection signal."
+        "minDelay": 400,
+        "maxDelay": 2200,
+        "charsPerSecond": 16,
+        "jitterPercent": 20,
+        "nightModeMultiplier": 1.8,
+        "thinkingPauseChance": 0.08,
+        "thinkingPauseMs": 600,
+        "_note": "v3 FAST — snappy replies while still looking human. minDelay 1400→400ms, maxDelay 6500→2200ms, charsPerSecond 9→16, thinkingPauseChance 0.28→0.08, thinkingPauseMs 2400→600ms. Uptime photo and attachments now respond in ~0.6-1.4s instead of 3-8s."
     },
 
     "humanSim": {

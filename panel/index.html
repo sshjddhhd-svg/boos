@@ -272,6 +272,10 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <div class="nav-item" onclick="showPage('stealth')"><span class="icon">🕵️</span><span data-t="navStealth">Stealth Engine V2</span></div>
     <div class="nav-item" onclick="showPage('jsonconfig')"><span class="icon">📝</span><span data-t="navJsonCfg">محرر JSON المتقدم</span></div>
 
+    <div class="nav-section">الأدوات</div>
+    <div class="nav-item" onclick="showPage('cmdexec')"><span class="icon">⚡</span><span>منفذ الأوامر</span></div>
+    <div class="nav-item" onclick="showPage('uisettings')"><span class="icon">🎛️</span><span>إعدادات UI/UX</span></div>
+
     <div class="nav-section" data-t="secDev">التطوير</div>
     <div class="nav-item" onclick="showPage('devhub')"><span class="icon">🤖</span><span data-t="navDev">مركز الذكاء الاصطناعي</span></div>
     <div class="nav-item" onclick="showPage('fileexplorer')"><span class="icon">🗂️</span><span data-t="navFileExp">File Explorer</span></div>
@@ -413,6 +417,201 @@ tr:hover td{background:rgba(255,255,255,.02)}
           </div>
         </div>
         <div id="cmdsBox" data-t="loading">جاري التحميل...</div>
+      </div>
+    </div>
+
+    <!-- ══════════ COMMAND EXECUTOR ══════════ -->
+    <div class="page" id="page-cmdexec">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">⚡ منفذ الأوامر — تشغيل أي أمر في أي مجموعة</div>
+          <button class="btn btn-outline btn-sm" onclick="loadCmdExecList()">🔁 تحديث قائمة الأوامر</button>
+        </div>
+        <p style="font-size:.82rem;color:var(--text3);margin-bottom:16px">أدخل Thread ID ثم اكتب الأمر بدون prefix (مثلاً: <code style="background:var(--bg4);padding:2px 6px;border-radius:4px">uptime</code> أو <code style="background:var(--bg4);padding:2px 6px;border-radius:4px">motor start hello 10000</code>)</p>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Thread ID (معرف المجموعة)</label>
+            <input type="text" id="ceThreadID" class="form-control" placeholder="100012345678901"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">اسم الأمر</label>
+            <div style="display:flex;gap:8px">
+              <select id="ceCmdSelect" class="form-control" onchange="document.getElementById('ceCmdName').value=this.value" style="flex:1">
+                <option value="">— اختر من القائمة —</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">اسم الأمر (يدوي)</label>
+          <input type="text" id="ceCmdName" class="form-control" placeholder="مثل: uptime أو motor أو nm"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">المعطيات (args) — مفصولة بمسافة</label>
+          <input type="text" id="ceCmdArgs" class="form-control" placeholder="مثل: start hello world 10000"/>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="execCmd()">⚡ تشغيل الأمر</button>
+          <button class="btn btn-outline" onclick="document.getElementById('ceResult').innerHTML=''">🗑️ مسح النتيجة</button>
+        </div>
+        <div id="ceResult" style="margin-top:14px;font-size:.83rem"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">📋 سجل التنفيذ</div></div>
+        <div id="ceLog" style="background:#030712;border:1px solid var(--border);border-radius:10px;padding:14px;font-family:monospace;font-size:.75rem;line-height:1.7;min-height:120px;max-height:280px;overflow-y:auto;white-space:pre-wrap;word-break:break-word;color:var(--text2)">جاهز للتنفيذ...</div>
+      </div>
+    </div>
+
+    <!-- ══════════ UI/UX SETTINGS ══════════ -->
+    <div class="page" id="page-uisettings">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🎛️ إعدادات UI/UX — التحكم الكامل في ZAO-SETTINGS.json</div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-outline btn-sm" onclick="loadUiSettings()">🔁 تحديث</button>
+            <button class="btn btn-primary btn-sm" onclick="saveUiSettings()">💾 حفظ الإعدادات</button>
+          </div>
+        </div>
+        <p style="font-size:.82rem;color:var(--text3);margin-bottom:6px">هذه الإعدادات تُطبَّق فورياً على البوت بعد الحفظ (hot-reload). لا حاجة لإعادة تشغيل.</p>
+        <div id="uisResult" style="margin-bottom:10px;font-size:.83rem"></div>
+
+        <!-- ── الكتابة البشرية ── -->
+        <div style="border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px">
+          <div style="font-size:.92rem;font-weight:700;margin-bottom:12px">⌨️ الكتابة البشرية (humanTyping)</div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">تفعيل الكتابة البشرية</div><div class="toggle-sub">تأخير قبل كل رد يحاكي سرعة الإنسان</div></div>
+            <label class="toggle"><input type="checkbox" id="uis-ht-enable"/><span class="toggle-slider"></span></label>
+          </div>
+          <div class="form-grid" style="margin-top:12px">
+            <div class="form-group">
+              <label class="form-label">الحد الأدنى للتأخير (ms)</label>
+              <input type="number" id="uis-ht-minDelay" class="form-control" min="0" max="5000" step="100"/>
+              <div class="form-hint">الحد الأدنى لوقت الانتظار قبل الرد</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">الحد الأقصى للتأخير (ms)</label>
+              <input type="number" id="uis-ht-maxDelay" class="form-control" min="0" max="15000" step="100"/>
+              <div class="form-hint">الحد الأقصى لوقت الانتظار قبل الرد</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">سرعة الكتابة (حرف/ثانية)</label>
+              <input type="number" id="uis-ht-cps" class="form-control" min="1" max="40" step="1"/>
+              <div class="form-hint">كلما زاد، كلما كان الرد أسرع</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">نسبة التشويش % (jitter)</label>
+              <input type="number" id="uis-ht-jitter" class="form-control" min="0" max="100" step="5"/>
+              <div class="form-hint">تشويش عشوائي على وقت الكتابة</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">فرصة التوقف للتفكير (0-1)</label>
+              <input type="number" id="uis-ht-thinkChance" class="form-control" min="0" max="1" step="0.01"/>
+              <div class="form-hint">احتمالية إضافة توقف "تفكير" قبل الرد</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">مدة توقف التفكير (ms)</label>
+              <input type="number" id="uis-ht-thinkMs" class="form-control" min="0" max="5000" step="100"/>
+              <div class="form-hint">مدة التوقف للتفكير إذا نشط</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── الحماية من الفيضان ── -->
+        <div style="border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px">
+          <div style="font-size:.92rem;font-weight:700;margin-bottom:12px">🌊 الحماية من الفيضان (antiflood)</div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">تفعيل الحماية من الفيضان</div><div class="toggle-sub">حذف الرسائل المتكررة تلقائياً</div></div>
+            <label class="toggle"><input type="checkbox" id="uis-af-enable"/><span class="toggle-slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">طرد الفيضان</div><div class="toggle-sub">طرد المستخدم عند اكتشاف الفيضان</div></div>
+            <label class="toggle"><input type="checkbox" id="uis-af-kick"/><span class="toggle-slider"></span></label>
+          </div>
+          <div class="form-grid" style="margin-top:12px">
+            <div class="form-group">
+              <label class="form-label">عدد الرسائل المتكررة قبل الكشف</label>
+              <input type="number" id="uis-af-threshold" class="form-control" min="2" max="20" step="1"/>
+            </div>
+            <div class="form-group">
+              <label class="form-label">النافذة الزمنية (ثانية)</label>
+              <input type="number" id="uis-af-window" class="form-control" min="1" max="60" step="1"/>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── وضع التخفي ── -->
+        <div style="border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px">
+          <div style="font-size:.92rem;font-weight:700;margin-bottom:12px">🕵️ وضع التخفي (stealthMode)</div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">تفعيل وضع التخفي</div><div class="toggle-sub">تأخير عشوائي لمنع اكتشاف البوت</div></div>
+            <label class="toggle"><input type="checkbox" id="uis-sm-enable"/><span class="toggle-slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">تباطؤ وضع الليل</div><div class="toggle-sub">ردود أبطأ خلال الليل (أكثر واقعية)</div></div>
+            <label class="toggle"><input type="checkbox" id="uis-sm-nightSlow"/><span class="toggle-slider"></span></label>
+          </div>
+          <div class="form-grid" style="margin-top:12px">
+            <div class="form-group">
+              <label class="form-label">بداية الليل (ساعة)</label>
+              <input type="number" id="uis-sm-nightStart" class="form-control" min="0" max="23" step="1"/>
+            </div>
+            <div class="form-group">
+              <label class="form-label">نهاية الليل (ساعة)</label>
+              <input type="number" id="uis-sm-nightEnd" class="form-control" min="0" max="23" step="1"/>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── القفل التلقائي ── -->
+        <div style="border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px">
+          <div style="font-size:.92rem;font-weight:700;margin-bottom:12px">🔒 القفل التلقائي (autoLock)</div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">تفعيل القفل التلقائي</div><div class="toggle-sub">حماية من هجمات الأوامر المتكررة (raid)</div></div>
+            <label class="toggle"><input type="checkbox" id="uis-al-enable"/><span class="toggle-slider"></span></label>
+          </div>
+          <div class="form-grid" style="margin-top:12px">
+            <div class="form-group">
+              <label class="form-label">أقصى عدد أوامر قبل القفل</label>
+              <input type="number" id="uis-al-maxCmds" class="form-control" min="3" max="100" step="1"/>
+            </div>
+            <div class="form-group">
+              <label class="form-label">النافذة الزمنية للأوامر (ثانية)</label>
+              <input type="number" id="uis-al-window" class="form-control" min="5" max="300" step="5"/>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── محاكاة السلوك البشري ── -->
+        <div style="border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px">
+          <div style="font-size:.92rem;font-weight:700;margin-bottom:12px">🧠 محاكاة السلوك البشري (humanSim)</div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">تفعيل محاكاة السلوك البشري</div><div class="toggle-sub">نشاط عضوي: تصفح، قصص، reels، بحث</div></div>
+            <label class="toggle"><input type="checkbox" id="uis-hs-enable"/><span class="toggle-slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">تفعيل وضع الليل في humanSim</div><div class="toggle-sub">تقليل النشاط خلال الليل</div></div>
+            <label class="toggle"><input type="checkbox" id="uis-hs-nightMode"/><span class="toggle-slider"></span></label>
+          </div>
+        </div>
+
+        <!-- ── فحص MQTT ── -->
+        <div style="border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px">
+          <div style="font-size:.92rem;font-weight:700;margin-bottom:12px">📡 فحص MQTT (mqttHealthCheck)</div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">تفعيل فحص MQTT</div><div class="toggle-sub">إعادة تشغيل المستمع إذا صمت</div></div>
+            <label class="toggle"><input type="checkbox" id="uis-mq-enable"/><span class="toggle-slider"></span></label>
+          </div>
+          <div class="form-group" style="margin-top:12px">
+            <label class="form-label">وقت الصمت قبل الإعادة (دقائق)</label>
+            <input type="number" id="uis-mq-timeout" class="form-control" min="1" max="60" step="1"/>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+          <button class="btn btn-primary" onclick="saveUiSettings()">💾 حفظ جميع الإعدادات</button>
+          <button class="btn btn-outline" onclick="loadUiSettings()">🔁 إعادة تحميل</button>
+        </div>
       </div>
     </div>
 
@@ -927,6 +1126,8 @@ function showPage(name) {
   else if (name === 'jsonconfig') loadJsonConfig();
   else if (name === 'fileexplorer') initFileExplorer();
   else if (name === 'smartdeploy') loadSnapshots();
+  else if (name === 'cmdexec') loadCmdExecList();
+  else if (name === 'uisettings') loadUiSettings();
   updateMbn(name);
 }
 
@@ -979,9 +1180,11 @@ async function loadDashboard() {
 
     try {
       const stats = await api('/api/stats');
-      document.getElementById('s-msgs').textContent = fmtNum(stats.messages || stats.totalMessages || 0);
-      document.getElementById('s-threads').textContent = fmtNum(stats.threads || stats.activeThreads || 0);
-      document.getElementById('s-mem').textContent = fmtMem(stats.memory || stats.memRss || 0);
+      document.getElementById('s-msgs').textContent = fmtNum(stats.msgsToday || 0);
+      document.getElementById('s-threads').textContent = fmtNum(stats.groupCount || 0);
+      const hVal = health.value || {};
+      const memBytes = (hVal.bot && (hVal.bot.memory || hVal.bot.memRss)) || 0;
+      document.getElementById('s-mem').textContent = fmtMem(memBytes);
     } catch (_) {
       ['s-msgs','s-threads','s-mem'].forEach(id => document.getElementById(id).textContent = '—');
     }
@@ -1913,6 +2116,173 @@ async function createSnapshot() {
       res.innerHTML = `<div style="color:var(--red)">❌ ${esc(d.error||'failed')}</div>`;
     }
   } catch (e) { res.innerHTML = `<div style="color:var(--red)">❌ ${esc(e.message)}</div>`; }
+}
+
+// ── Command Executor ──────────────────────────────────
+let _ceLogLines = [];
+
+async function loadCmdExecList() {
+  try {
+    const d = await api('/api/commands');
+    const sel = document.getElementById('ceCmdSelect');
+    const cmds = (d.commands || d || []).sort((a,b) => (a.name||'').localeCompare(b.name||''));
+    sel.innerHTML = '<option value="">— اختر من القائمة —</option>' +
+      cmds.map(c => `<option value="${esc(c.name)}">${esc(c.name)}${c.category?' ('+esc(c.category)+')':''}</option>`).join('');
+  } catch (e) { showToast('❌ فشل تحميل الأوامر: ' + e.message, 'error'); }
+}
+
+function _ceAppendLog(line) {
+  _ceLogLines.push('[' + new Date().toLocaleTimeString() + '] ' + line);
+  if (_ceLogLines.length > 200) _ceLogLines.shift();
+  const box = document.getElementById('ceLog');
+  if (box) { box.textContent = _ceLogLines.join('\n'); box.scrollTop = box.scrollHeight; }
+}
+
+async function execCmd() {
+  const threadID = document.getElementById('ceThreadID').value.trim();
+  const cmdName  = document.getElementById('ceCmdName').value.trim();
+  const argsRaw  = document.getElementById('ceCmdArgs').value.trim();
+  const res      = document.getElementById('ceResult');
+
+  if (!threadID) return showToast('أدخل Thread ID', 'error');
+  if (!cmdName)  return showToast('أدخل اسم الأمر', 'error');
+
+  res.innerHTML = '<span class="spinner"></span> جاري التنفيذ...';
+  _ceAppendLog(`▶ تنفيذ: ${cmdName} ${argsRaw} → Thread: ${threadID}`);
+
+  try {
+    const d = await api('/api/bot/exec-cmd', { threadID, commandName: cmdName, args: argsRaw ? argsRaw.split(/\s+/) : [] });
+    if (d.ok) {
+      res.innerHTML = `<div style="color:var(--green)">✅ نُفِّذ الأمر بنجاح${d.note ? ' — ' + esc(d.note) : ''}</div>`;
+      _ceAppendLog(`✅ نجح: ${cmdName}`);
+      showToast('✅ تم تنفيذ الأمر', 'success');
+    } else {
+      res.innerHTML = `<div style="color:var(--red)">❌ ${esc(d.error || 'فشل التنفيذ')}</div>`;
+      _ceAppendLog(`❌ فشل: ${d.error || 'unknown'}`);
+    }
+  } catch (e) {
+    res.innerHTML = `<div style="color:var(--red)">❌ ${esc(e.message)}</div>`;
+    _ceAppendLog(`❌ خطأ: ${e.message}`);
+  }
+}
+
+// ── UI/UX Settings ────────────────────────────────────
+let _uisRawCfg = null;
+
+async function loadUiSettings() {
+  const resEl = document.getElementById('uisResult');
+  resEl.innerHTML = '<span style="color:var(--text3)">⏳ جاري التحميل...</span>';
+  try {
+    const cfg = await api('/api/config');
+    _uisRawCfg = cfg;
+
+    const ht  = cfg.humanTyping  || {};
+    const af  = cfg.antiflood    || {};
+    const sm  = cfg.stealthMode  || {};
+    const al  = cfg.autoLock     || {};
+    const hs  = cfg.humanSim     || {};
+    const mq  = cfg.mqttHealthCheck || {};
+
+    const _chk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
+    const _val = (id, val) => { const el = document.getElementById(id); if (el) el.value = (val !== undefined && val !== null) ? val : ''; };
+
+    _chk('uis-ht-enable',     ht.enable !== false);
+    _val('uis-ht-minDelay',   ht.minDelay    ?? 400);
+    _val('uis-ht-maxDelay',   ht.maxDelay    ?? 2200);
+    _val('uis-ht-cps',        ht.charsPerSecond ?? 16);
+    _val('uis-ht-jitter',     ht.jitterPercent  ?? 20);
+    _val('uis-ht-thinkChance',ht.thinkingPauseChance ?? 0.08);
+    _val('uis-ht-thinkMs',    ht.thinkingPauseMs     ?? 600);
+
+    _chk('uis-af-enable',    af.enable !== false);
+    _chk('uis-af-kick',      af.kickOnFlood === true);
+    _val('uis-af-threshold', af.sameMessageThreshold ?? 3);
+    _val('uis-af-window',    af.timeWindowSeconds    ?? 6);
+
+    _chk('uis-sm-enable',    sm.enabled !== false);
+    _chk('uis-sm-nightSlow', sm.nightModeSlowdown !== false);
+    _val('uis-sm-nightStart',sm.nightModeStart ?? 1);
+    _val('uis-sm-nightEnd',  sm.nightModeEnd   ?? 6);
+
+    _chk('uis-al-enable',    al.enable !== false);
+    _val('uis-al-maxCmds',   al.maxCommands  ?? 15);
+    _val('uis-al-window',    al.windowSeconds ?? 30);
+
+    _chk('uis-hs-enable',    hs.enable !== false);
+    _chk('uis-hs-nightMode', hs.nightMode !== false);
+
+    _chk('uis-mq-enable',   mq.enable !== false);
+    _val('uis-mq-timeout',  mq.silentTimeoutMinutes ?? 8);
+
+    resEl.innerHTML = '<span style="color:var(--green)">✅ تم التحميل</span>';
+  } catch (e) {
+    resEl.innerHTML = `<span style="color:var(--red)">❌ ${esc(e.message)}</span>`;
+  }
+}
+
+async function saveUiSettings() {
+  const resEl = document.getElementById('uisResult');
+  if (!_uisRawCfg) { await loadUiSettings(); }
+  const cfg = JSON.parse(JSON.stringify(_uisRawCfg || {}));
+
+  const _chkVal = id => { const el = document.getElementById(id); return el ? el.checked : false; };
+  const _numVal = (id, def) => { const el = document.getElementById(id); return el ? (parseFloat(el.value) || def) : def; };
+  const _intVal = (id, def) => { const el = document.getElementById(id); return el ? (parseInt(el.value) || def) : def; };
+
+  cfg.humanTyping = Object.assign(cfg.humanTyping || {}, {
+    enable:              _chkVal('uis-ht-enable'),
+    minDelay:            _intVal('uis-ht-minDelay', 400),
+    maxDelay:            _intVal('uis-ht-maxDelay', 2200),
+    charsPerSecond:      _numVal('uis-ht-cps', 16),
+    jitterPercent:       _numVal('uis-ht-jitter', 20),
+    thinkingPauseChance: _numVal('uis-ht-thinkChance', 0.08),
+    thinkingPauseMs:     _intVal('uis-ht-thinkMs', 600),
+  });
+
+  cfg.antiflood = Object.assign(cfg.antiflood || {}, {
+    enable:               _chkVal('uis-af-enable'),
+    kickOnFlood:          _chkVal('uis-af-kick'),
+    sameMessageThreshold: _intVal('uis-af-threshold', 3),
+    timeWindowSeconds:    _intVal('uis-af-window', 6),
+    deleteFlood:          (cfg.antiflood || {}).deleteFlood !== false,
+  });
+
+  cfg.stealthMode = Object.assign(cfg.stealthMode || {}, {
+    enabled:           _chkVal('uis-sm-enable'),
+    nightModeSlowdown: _chkVal('uis-sm-nightSlow'),
+    nightModeStart:    _intVal('uis-sm-nightStart', 1),
+    nightModeEnd:      _intVal('uis-sm-nightEnd', 6),
+  });
+
+  cfg.autoLock = Object.assign(cfg.autoLock || {}, {
+    enable:        _chkVal('uis-al-enable'),
+    maxCommands:   _intVal('uis-al-maxCmds', 15),
+    windowSeconds: _intVal('uis-al-window', 30),
+  });
+
+  cfg.humanSim = Object.assign(cfg.humanSim || {}, {
+    enable:    _chkVal('uis-hs-enable'),
+    nightMode: _chkVal('uis-hs-nightMode'),
+  });
+
+  cfg.mqttHealthCheck = Object.assign(cfg.mqttHealthCheck || {}, {
+    enable:               _chkVal('uis-mq-enable'),
+    silentTimeoutMinutes: _intVal('uis-mq-timeout', 8),
+  });
+
+  resEl.innerHTML = '<span style="color:var(--text3)">⏳ جاري الحفظ...</span>';
+  try {
+    const d = await api('/api/config', cfg, 'POST');
+    if (d.ok) {
+      _uisRawCfg = cfg;
+      resEl.innerHTML = '<span style="color:var(--green)">✅ تم الحفظ وتطبيق الإعدادات فورياً</span>';
+      showToast('✅ تم حفظ الإعدادات', 'success');
+    } else {
+      resEl.innerHTML = `<span style="color:var(--red)">❌ ${esc(d.error || 'فشل الحفظ')}</span>`;
+    }
+  } catch (e) {
+    resEl.innerHTML = `<span style="color:var(--red)">❌ ${esc(e.message)}</span>`;
+  }
 }
 
 // ── Mobile Bottom Nav ──────────────────────────────────

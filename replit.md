@@ -2,7 +2,27 @@
 
 ## Overview
 
-ZAO is a sophisticated Facebook Messenger chatbot built on Node.js, designed for robust and stealthy operation. It utilizes Facebook session cookies, communicates via MQTT, and provides a rich command and event system with approximately 53 active commands. The project's core vision is to offer a resilient, feature-rich, and user-friendly bot experience with advanced anti-detection measures and a comprehensive administrative panel.
+ZAO is a sophisticated Facebook Messenger chatbot built on Node.js, designed for robust and stealthy operation. It utilizes Facebook session cookies, communicates via MQTT, and provides a rich command and event system with 58 active commands. The project's core vision is to offer a resilient, feature-rich, and user-friendly bot experience with advanced anti-detection measures and a comprehensive administrative panel.
+
+## Recent Changes (May 2026)
+
+1. **Anti-flood silent mode** — `SCRIPTS/ZAO-EVTS/antiflood.js`: Removed the `api.sendMessage` flood notification. Bot now silently deletes flood messages without announcing it in the group.
+
+2. **Faster command responses** — `includes/humanTyping.js` + `ZAO-SETTINGS.json`:
+   - Attachment/photo delay reduced from 3-8s → 0.6-1.4s (uptime photo now responds fast)
+   - `minDelay` 1400→400ms, `maxDelay` 6500→2200ms
+   - `charsPerSecond` 9→16, `thinkingPauseChance` 0.28→0.08, `thinkingPauseMs` 2400→600ms
+
+3. **Dashboard stats fixed** — `panel/index.html`: Corrected field name mapping from `/api/stats`. Now reads `stats.msgsToday` (messages today) and `stats.groupCount` (active groups) which match what `liveStats.js` actually returns. Memory pulled from the health endpoint.
+
+4. **Command Executor tab** — New panel page `⚡ منفذ الأوامر` (sidebar: "الأدوات" section):
+   - Dropdown of all loaded commands + manual name input + args field
+   - POSTs to `/api/bot/exec-cmd` → `ZAO.js /bot/exec-cmd` which dispatches directly via `global['client']['commands']` with a synthetic event
+   - Execution log panel with timestamps
+
+5. **UI/UX Settings tab** — New panel page `🎛️ إعدادات UI/UX`:
+   - Full visual editor for `ZAO-SETTINGS.json` sections: humanTyping, antiflood, stealthMode, autoLock, humanSim, mqttHealthCheck
+   - Toggles, number inputs, instant hot-reload via existing `/api/config` POST endpoint
 
 Key capabilities include:
 - A Facebook Messenger bot with an extensive command and event system.

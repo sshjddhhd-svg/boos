@@ -68,9 +68,9 @@ function calcDelay(form) {
 
   // ── Attachment / sticker: simulate "picking" from gallery ─────────────────
   if (hasAttachment && !text) {
-    const pickDelay = 3000 + Math.random() * 5000;  // 3-8 s selection delay
-    const pickJitter = (Math.random() - 0.5) * 800;
-    return Math.round(Math.max(3000, pickDelay + pickJitter));
+    const pickDelay = 600 + Math.random() * 800;  // 0.6-1.4 s selection delay
+    const pickJitter = (Math.random() - 0.5) * 200;
+    return Math.round(Math.max(600, pickDelay + pickJitter));
   }
 
   // ── Very short messages: tap-to-reply floor ───────────────────────────────
