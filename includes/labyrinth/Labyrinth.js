@@ -81,6 +81,16 @@ class Labyrinth {
     }
   }
 
+  buildHandshakeAck(threadID, firstPlaintext) {
+    const payload = {
+      v: 1,
+      type: "handshake_ack",
+      threadID: String(threadID),
+      firstPlaintext: firstPlaintext || null
+    };
+    return MSG_PREFIX + Buffer.from(JSON.stringify(payload)).toString("base64");
+  }
+
   /**
    * Decrypt an incoming wire-format message for a given threadID.
    * Returns { plaintext, msgType } or null if the message is not for us.
@@ -102,8 +112,7 @@ class Labyrinth {
         return this._handleHandshakeInit(tid, payload);
 
       case "handshake_ack":
-        // We sent this — ignore our own ack
-        return null;
+        return { msgType: "handshake_ack", plaintext: payload.firstPlaintext || null };
 
       case "prekey_bundle":
         // Someone sent us a bundle — ignore
@@ -151,6 +160,10 @@ class Labyrinth {
       _log("Handshake init error for " + tid + ": " + (e.message || e), "warn");
       return null;
     }
+  }
+
+  createHandshakeInit(threadID, bobBundle) {
+    return this.initHandshake(threadID, bobBundle);
   }
 
   _handleMsg(tid, payload) {

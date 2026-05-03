@@ -57,6 +57,15 @@ module.exports.run = async function ({ api, event, args }) {
     );
   }
 
+  function sendBundlePrompt() {
+    return api.sendMessage(
+      "🔑 Send a bundle or handshake payload.\n" +
+      "Use `.e2ee bundle` first, then share the output with the peer.",
+      threadID,
+      messageID
+    );
+  }
+
   // ── bundle — publish bot's prekey bundle ──────────────────────────────────
   if (action === "bundle") {
     try {
@@ -82,13 +91,7 @@ module.exports.run = async function ({ api, event, args }) {
   if (action === "handshake") {
     const raw = args.slice(1).join("").trim();
     if (!raw) {
-      return api.sendMessage(
-        "⚠️ Provide a message.\n" +
-        "Usage:\n" +
-        "  .e2ee handshake <peer's prekey_bundle>  — bot initiates E2EE with peer\n" +
-        "  .e2ee handshake <peer's handshake_init> — bot completes E2EE from peer's initiation",
-        threadID, messageID
-      );
+      return sendBundlePrompt();
     }
 
     const wireRaw = raw.startsWith(MSG_PREFIX) ? raw : (MSG_PREFIX + raw);
@@ -156,11 +159,7 @@ module.exports.run = async function ({ api, event, args }) {
       }
     }
 
-    return api.sendMessage(
-      `❌ Unknown message type: "${payload.type}"\n` +
-      "Expected: prekey_bundle or handshake_init",
-      threadID, messageID
-    );
+    return sendBundlePrompt();
   }
 
   // ── selftest — complete round-trip test in this thread ────────────────────
