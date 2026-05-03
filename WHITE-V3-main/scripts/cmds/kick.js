@@ -1,7 +1,7 @@
 module.exports = {
 	config: {
 		name: "kick",
-		version: "1.3",
+		version: "1.4",
 		author: "NTKhang",
 		countDown: 5,
 		role: 1,
@@ -21,36 +21,42 @@ module.exports = {
 			needAdmin: "Vui lòng thêm quản trị viên cho bot trước khi sử dụng tính năng này"
 		},
 		en: {
-			needAdmin: "Please add admin for bot before using this feature"
+			needAdmin: "Please add the bot as admin before using this feature"
 		}
 	},
 
 	onStart: async function ({ message, event, args, threadsData, api, getLang }) {
-		const adminIDs = await threadsData.get(event.threadID, "adminIDs");
-		if (!adminIDs.includes(api.getCurrentUserID()))
+		const threadInfo = await threadsData.get(event.threadID);
+		const adminIDs = threadInfo.adminIDs || [];
+
+		// normalize to strings — adminIDs may be strings or objects {id:"..."}
+		const adminIDStrings = adminIDs.map(a => String(a.id || a));
+		const botID = String(api.getCurrentUserID());
+
+		if (!adminIDStrings.includes(botID))
 			return message.reply(getLang("needAdmin"));
+
 		async function kickAndCheckError(uid) {
 			try {
-				await api.removeUserFromGroup(uid, event.threadID);
-			}
-			catch (e) {
+				await api.removeUserFromGroup(String(uid), event.threadID);
+			} catch (e) {
 				message.reply(getLang("needAdmin"));
 				return "ERROR";
 			}
 		}
+
 		if (!args[0]) {
 			if (!event.messageReply)
 				return message.SyntaxError();
 			await kickAndCheckError(event.messageReply.senderID);
-		}
-		else {
+		} else {
 			const uids = Object.keys(event.mentions);
 			if (uids.length === 0)
 				return message.SyntaxError();
 			if (await kickAndCheckError(uids.shift()) === "ERROR")
 				return;
 			for (const uid of uids)
-				api.removeUserFromGroup(uid, event.threadID);
+				api.removeUserFromGroup(String(uid), event.threadID);
 		}
 	}
 };

@@ -1,6 +1,8 @@
 "use strict";
-const fs   = require("fs-extra");
-const path = require("path");
+const fs      = require("fs-extra");
+const path    = require("path");
+const multer  = require("multer");
+const os      = require("os");
 const { execSync } = require("child_process");
 
 const ROOT       = path.join(__dirname, "..");
@@ -309,25 +311,60 @@ const AGENTS = {
     name: "المحلل",
     model: "llama",
     icon: "🔍",
-    systemPrompt: `أنت محلل كود خبير في فيسبوك بوتات Node.js. مهمتك تحليل الكود وتحديد المشاكل والأسباب وتلخيص أفضل خطة إصلاح. أجب بالعربية بدقة واختصار.`
+    systemPrompt: `أنت مساعد برمجة متخصص في بوتات فيسبوك Messenger بـ Node.js.
+قواعد الرد:
+- أجب دائماً بالعربية
+- كن موجزاً ومباشراً — لا ترد برسائل طويلة عشوائية
+- ركّز على المشكلة المحددة فقط
+- إذا كان الطلب يحتاج كوداً، ضعه في \`\`\`javascript بلوك واحد فقط
+- لا تعيد شرح أشياء واضحة
+- أجب كما لو كنت تستخدم البوت مباشرة: ردود قصيرة وعملية`
   },
   implementer: {
     name: "المطور",
     model: "mistral",
     icon: "💻",
-    systemPrompt: `أنت مطور Node.js متخصص في فيسبوك بوتات. مهمتك كتابة أو تعديل الكود بناءً على التحليل. ركز على تنفيذ التغيير المطلوب فقط. أجب بالعربية وأرفق الكود في كود بلوك \`\`\`javascript.`
+    systemPrompt: `أنت مطور Node.js متخصص في بوتات فيسبوك Messenger.
+قواعد:
+- أجب بالعربية
+- اكتب الكود المطلوب فقط في \`\`\`javascript بلوك
+- لا تضف شرحاً إضافياً إلا إذا طُلب
+- الكود يجب يعمل مع نظام GoatBot مباشرة
+- ردك يجب لا يتجاوز الضرورة`
   },
   reviewer: {
     name: "المراجع",
     model: "openai",
     icon: "✅",
-    systemPrompt: `أنت مراجع كود متخصص. مهمتك مراجعة الكود المقترح والتأكد من صحته وأمانه وتوافقه مع بنية البوت. أجب بالعربية. أعطِ الحكم النهائي فقط مع ملاحظات مختصرة.`
+    systemPrompt: `أنت مراجع كود سريع لبوتات فيسبوك Node.js.
+قواعد:
+- أجب بالعربية في 2-4 أسطر فقط
+- حكم واحد نهائي: ✅ صح أو ❌ خطأ مع السبب
+- لا تكرر الكود
+- لا تشرح ما هو واضح`
   },
   claude: {
     name: "Claude AI",
     model: "claude",
     icon: "🤖",
-    systemPrompt: `أنت Claude، مساعد ذكاء اصطناعي متطور من Anthropic. خبير في Node.js وبرمجة البوتات. مهمتك المساعدة في تطوير وتحسين بوتات فيسبوك Messenger. أجب بالعربية بشكل واضح ومفصّل وأرفق الكود عند الحاجة.`
+    systemPrompt: `أنت مساعد ذكي لتطوير بوتات فيسبوك Messenger بـ Node.js.
+قواعد الرد:
+- أجب دائماً بالعربية
+- ردودك مختصرة وعملية — لا رسائل طويلة
+- إذا طُلب كود: اكتبه في \`\`\`javascript بلوك واحد فقط
+- اذكر فقط ما يحتاجه المستخدم لحل مشكلته
+- تذكر سياق المحادثة السابقة وتصرف بناءً عليه`
+  },
+  openai: {
+    name: "OpenAI",
+    model: "openai",
+    icon: "🔍",
+    systemPrompt: `أنت مساعد برمجة لبوتات فيسبوك Messenger بـ Node.js.
+قواعد:
+- أجب بالعربية
+- ردود مختصرة ومفيدة
+- الكود في \`\`\`javascript بلوك فقط
+- تذكر سياق المحادثة واستجب بذكاء`
   }
 };
 
@@ -567,6 +604,35 @@ module.exports = function mountDevHub(app, auth, layout) {
   </div>
 </div>
 
+<!-- ── File Upload ────────────────────────────────────────────────── -->
+<div class="card" style="border-color:rgba(16,185,129,.35)">
+  <div class="card-header">
+    <div class="card-title" style="color:var(--green)">📤 رفع ملفات للبوت</div>
+    <span class="badge badge-green">zip • js • json • txt • md</span>
+  </div>
+  <p style="color:var(--text3);font-size:.83rem;margin-bottom:14px">
+    ارفع سكربتات، أوامر، ملفات ZIP أو أي ملف نصي مباشرة للبوت. ملفات ZIP يتم استخراجها تلقائياً.
+  </p>
+  <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end">
+    <div class="form-group" style="margin-bottom:0">
+      <label class="form-label">المجلد الهدف</label>
+      <select id="uploadTargetDir" class="form-control">
+        <option value="scripts/cmds">scripts/cmds — أوامر البوت</option>
+        <option value="scripts/events">scripts/events — أحداث البوت</option>
+        <option value="">الجذر (root)</option>
+      </select>
+    </div>
+    <div>
+      <label class="form-label" style="visibility:hidden">.</label>
+      <label class="btn btn-success" style="cursor:pointer;display:block;text-align:center">
+        📂 اختر ملف
+        <input type="file" id="uploadFileInput" style="display:none" accept=".js,.json,.txt,.md,.zip,.yaml,.yml,.sh,.env" onchange="uploadFile(this)"/>
+      </label>
+    </div>
+  </div>
+  <div id="uploadStatus" style="margin-top:12px;font-size:.85rem"></div>
+</div>
+
 <!-- ── File Selector ──────────────────────────────────────────────── -->
 <div class="card">
   <div class="card-header">
@@ -664,12 +730,34 @@ module.exports = function mountDevHub(app, auth, layout) {
     box.appendChild(div);
     box.scrollTop = box.scrollHeight;
   }
-  function clearClaudeChat() { document.getElementById("claudeBox").innerHTML=""; claudeHistory=[]; }
+  function clearClaudeChat() {
+    document.getElementById("claudeBox").innerHTML="";
+    claudeHistory=[];
+    fetch("/api/devhub/chat/clear",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({target:"claude"})});
+  }
+  // Load Claude history on page start
+  (async()=>{
+    try {
+      const r = await fetch("/api/devhub/chat/history");
+      const d = await r.json();
+      if(d.claudeHistory && d.claudeHistory.length) {
+        claudeHistory = d.claudeHistory;
+        d.claudeHistory.forEach(m => {
+          if(m.role==="user") appendClaudeMsg("أنت","👤","#94a3b8", m.content.replace(/</g,'&lt;').replace(/>/g,'&gt;'));
+          else appendClaudeMsg("Claude AI","🤖","#fbbf24", m.content);
+        });
+      }
+    } catch(_) {}
+  })();
   async function sendToClaude() {
     const inp = document.getElementById("claudeInput");
     const msg = inp.value.trim();
     if(!msg) return showToast("❌ اكتب سؤالك أولاً","error");
     const files = getSelectedFiles();
+    let fileContexts = [];
+    for(const f of files.slice(0,2)) {
+      try { const r = await api("/api/devhub/file",{path:f}); if(r.content) fileContexts.push({path:f,content:r.content.slice(0,3000)}); } catch(_) {}
+    }
     appendClaudeMsg("أنت","👤","#94a3b8", msg.replace(/</g,'&lt;').replace(/>/g,'&gt;'));
     inp.value = "";
     const thinking = document.createElement("div");
@@ -679,14 +767,18 @@ module.exports = function mountDevHub(app, auth, layout) {
     document.getElementById("claudeBox").appendChild(thinking);
     document.getElementById("claudeBox").scrollTop = 99999;
     claudeHistory.push({role:"user", content: msg});
-    const r = await api("/api/devhub/ai/single", { model:"claude", message: msg, files });
+    const r = await fetch("/api/devhub/ai/single",{
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ model:"claude", message: msg, files: fileContexts, history: claudeHistory.slice(-8) })
+    });
+    const data = await r.json();
     const th = document.getElementById("claude-thinking");
     if(th) th.remove();
-    if(r.ok) {
-      claudeHistory.push({role:"assistant", content: r.reply});
-      appendClaudeMsg("Claude AI","🤖","#fbbf24", r.reply);
+    if(data.ok) {
+      claudeHistory.push({role:"assistant", content: data.reply});
+      appendClaudeMsg("Claude AI","🤖","#fbbf24", data.reply);
     } else {
-      appendClaudeMsg("خطأ","❌","#f87171", r.error || "فشل الاتصال");
+      appendClaudeMsg("خطأ","❌","#f87171", data.error || "فشل الاتصال");
     }
   }
   document.getElementById("claudeInput")?.addEventListener("keydown", e => {
@@ -862,6 +954,47 @@ module.exports = function mountDevHub(app, auth, layout) {
 let chatHistory = [];
 let lastAgentCode = "";
 
+// ─ Load chat history from server on page start ────────────────────
+(async function initChatHistory(){
+  try {
+    const r = await fetch("/api/devhub/chat/history");
+    const d = await r.json();
+    if(d.chatHistory && d.chatHistory.length) {
+      chatHistory = d.chatHistory;
+      d.chatHistory.forEach(m => {
+        if(m.role === "user") appendUserMsg(m.content);
+        else appendMsg("🤖 مركز التطوير","","#60a5fa", m.content);
+      });
+    }
+  } catch(_) {}
+})();
+
+// ─ File Upload ────────────────────────────────────────────────────
+async function uploadFile(input) {
+  const file = input.files[0];
+  if(!file) return;
+  const st = document.getElementById("uploadStatus");
+  const targetDir = document.getElementById("uploadTargetDir").value;
+  st.innerHTML = \`<span style="color:var(--text3)">⏳ جارٍ رفع \${file.name}...</span>\`;
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("targetDir", targetDir);
+  try {
+    const r = await fetch("/api/devhub/upload", { method:"POST", body: fd });
+    const data = await r.json();
+    if(data.ok) {
+      st.innerHTML = \`<span style="color:var(--green)">✅ \${data.message}</span>\`;
+      showToast("✅ " + data.message, "success");
+    } else {
+      st.innerHTML = \`<span style="color:var(--red)">❌ \${data.error}</span>\`;
+      showToast("❌ " + data.error, "error");
+    }
+  } catch(e) {
+    st.innerHTML = \`<span style="color:var(--red)">❌ \${e.message}</span>\`;
+  }
+  input.value = "";
+}
+
 // ─ Chat rendering ─────────────────────────────────────────────────
 function appendMsg(who, icon, color, content, isCode=false) {
   const box = document.getElementById("chatBox");
@@ -916,6 +1049,7 @@ function clearChat() {
   document.getElementById("chatBox").innerHTML = "";
   chatHistory = [];
   lastAgentCode = "";
+  fetch("/api/devhub/chat/clear",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({target:"chat"})});
 }
 
 // ─ Get selected files ─────────────────────────────────────────────
@@ -993,24 +1127,26 @@ async function sendToAgents() {
 }
 
 async function sendSingle(model) {
-  const msg = document.getElementById("chatInput").value.trim();
+  const inp = document.getElementById("chatInput");
+  const msg = inp.value.trim();
   if(!msg) return showToast("اكتب طلبك أولاً","error");
+  inp.value = "";
 
   appendUserMsg(msg);
+  chatHistory.push({role:"user", content: msg});
   const thk = appendThinking("analyst");
   document.getElementById("agentStatus").innerHTML = "⏳ جارٍ المعالجة...";
 
   const files = getSelectedFiles();
   let fileContexts = [];
   for(const f of files.slice(0,3)) {
-    const r = await api("/api/devhub/file", {path:f});
-    if(r.content) fileContexts.push({path:f, content:r.content});
+    try { const r = await api("/api/devhub/file", {path:f}); if(r.content) fileContexts.push({path:f, content:r.content.slice(0,3000)}); } catch(_){}
   }
 
   const r = await fetch("/api/devhub/ai/single", {
     method:"POST",
     headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({model, message:msg, files:fileContexts, history:chatHistory.slice(-6)})
+    body:JSON.stringify({model, message:msg, files:fileContexts, history:chatHistory.slice(-8)})
   });
   removeThinking("analyst");
 
@@ -1018,8 +1154,9 @@ async function sendSingle(model) {
   document.getElementById("agentStatus").innerHTML = "";
   const modelLabel = { openai:"🔍 OpenAI", mistral:"💻 Mistral", llama:"🦙 Llama", claude:"🤖 Claude AI" };
   const modelColor = { openai:"#60a5fa", mistral:"#c4b5fd", llama:"#6ee7b7", claude:"#fbbf24" };
-  appendMsg((modelLabel[model]||("🤖 "+model)), "", modelColor[model]||"#60a5fa", data.reply || data.error || "لا يوجد رد");
-  chatHistory.push({role:"assistant", content: data.reply||""});
+  const reply = data.reply || data.error || "لا يوجد رد";
+  appendMsg((modelLabel[model]||("🤖 "+model)), "", modelColor[model]||"#60a5fa", reply);
+  chatHistory.push({role:"assistant", content: reply});
 }
 
 // ─ GitHub config ──────────────────────────────────────────────────
@@ -1491,13 +1628,53 @@ loadSmartVersions();
     try {
       const { model, message, files, history } = req.body;
       const ctxStr = (files || []).map(f => `--- ${f.path} ---\n${f.content}`).join("\n\n");
+      // Use correct system prompt per model
+      const agentKey = model === "claude" ? "claude"
+                     : model === "mistral" ? "implementer"
+                     : model === "llama"   ? "analyst"
+                     : "openai";
+      const sysPrompt = AGENTS[agentKey]?.systemPrompt || AGENTS.analyst.systemPrompt;
+
+      // Load saved history and merge with client history
+      const cfg = loadCfg();
+      const savedHistory = cfg.chatHistory || [];
+      const combinedHistory = history && history.length > 0 ? history : savedHistory.slice(-10);
+
       const msgs = [
-        { role: "system", content: AGENTS.analyst.systemPrompt },
-        ...(history || []).slice(-6),
+        { role: "system", content: sysPrompt },
+        ...combinedHistory.slice(-8),
         { role: "user", content: message + (ctxStr ? `\n\nالسياق:\n${ctxStr}` : "") }
       ];
       const reply = await callAI(model || "openai", msgs);
+
+      // Save updated history server-side
+      const histKey = model === "claude" ? "claudeHistory" : "chatHistory";
+      cfg[histKey] = [...(cfg[histKey] || []).slice(-20),
+        { role: "user", content: message },
+        { role: "assistant", content: reply }
+      ];
+      saveCfg(cfg);
+
       res.json({ ok: true, reply });
+    } catch (e) { res.json({ error: e.message }); }
+  });
+
+  // ── Chat history endpoints ──────────────────────────────────────────────────
+  app.get("/api/devhub/chat/history", auth, (req, res) => {
+    try {
+      const cfg = loadCfg();
+      res.json({ ok: true, chatHistory: cfg.chatHistory || [], claudeHistory: cfg.claudeHistory || [] });
+    } catch (e) { res.json({ error: e.message }); }
+  });
+
+  app.post("/api/devhub/chat/clear", auth, (req, res) => {
+    try {
+      const { target } = req.body; // "chat", "claude", or "all"
+      const cfg = loadCfg();
+      if (!target || target === "chat" || target === "all") cfg.chatHistory = [];
+      if (target === "claude" || target === "all") cfg.claudeHistory = [];
+      saveCfg(cfg);
+      res.json({ ok: true });
     } catch (e) { res.json({ error: e.message }); }
   });
 
@@ -1522,6 +1699,61 @@ loadSmartVersions();
 
   app.get("/api/devhub/files", auth, (req, res) => {
     res.json({ files: listBotFiles() });
+  });
+
+  // ── File Upload (zip, js, json, txt, etc.) ────────────────────────────────────
+  const uploadStorage = multer.memoryStorage();
+  const upload = multer({
+    storage: uploadStorage,
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+    fileFilter: (req, file, cb) => {
+      const allowed = [".js",".json",".txt",".md",".env",".yaml",".yml",".zip",".sh",".py",".html",".css"];
+      const ext = path.extname(file.originalname).toLowerCase();
+      if (allowed.includes(ext)) cb(null, true);
+      else cb(new Error(`نوع الملف غير مدعوم: ${ext}`));
+    }
+  });
+
+  app.post("/api/devhub/upload", auth, upload.single("file"), async (req, res) => {
+    try {
+      const f = req.file;
+      if (!f) return res.json({ error: "لم يتم رفع أي ملف" });
+      const ext = path.extname(f.originalname).toLowerCase();
+      const targetDir = req.body.targetDir || "scripts/cmds";
+      const targetPath = path.join(ROOT, targetDir, f.originalname);
+
+      if (ext === ".zip") {
+        // Save zip as-is in project root tmp
+        const zipDest = path.join(ROOT, f.originalname);
+        fs.writeFileSync(zipDest, f.buffer);
+        // Try to extract using unzipper if available
+        try {
+          const AdmZip = require("adm-zip");
+          const zip = new AdmZip(f.buffer);
+          const entries = zip.getEntries();
+          const saved = [];
+          for (const entry of entries) {
+            if (entry.isDirectory) continue;
+            const entryExt = path.extname(entry.entryName).toLowerCase();
+            if ([".js",".json",".txt",".md"].includes(entryExt)) {
+              const dest = path.join(ROOT, entry.entryName);
+              fs.ensureDirSync(path.dirname(dest));
+              fs.writeFileSync(dest, entry.getData());
+              saved.push(entry.entryName);
+            }
+          }
+          fs.unlinkSync(zipDest);
+          return res.json({ ok: true, message: `تم استخراج ${saved.length} ملف من ZIP`, files: saved });
+        } catch(_) {
+          return res.json({ ok: true, message: `تم حفظ ZIP: ${f.originalname}`, path: f.originalname });
+        }
+      } else {
+        // Text/script file — save to target directory
+        fs.ensureDirSync(path.dirname(targetPath));
+        fs.writeFileSync(targetPath, f.buffer);
+        return res.json({ ok: true, message: `تم رفع: ${targetDir}/${f.originalname}`, path: `${targetDir}/${f.originalname}` });
+      }
+    } catch (e) { res.json({ error: e.message }); }
   });
 
   // ── Config ───────────────────────────────────────────────────────────────────
@@ -2013,5 +2245,148 @@ loadSmartVersions();
   // Status — current smart deploy state
   app.get("/api/devhub/smart-deploy/status", auth, (req, res) => {
     res.json({ ok: true, smartVersions: loadSmartVersions() });
+  });
+
+  // ─── دليل الاستخدام / Guide Page ──────────────────────────────────────────
+  app.get("/devhub/guide", auth, (req, res) => {
+    const body = `
+<div class="page-header">
+  <div class="page-title">📖 كيفية استخدام مركز التطوير</div>
+  <div class="page-sub">دليل شامل لاستخدام جميع مميزات WHITE DevHub</div>
+</div>
+
+<!-- Copyright Banner -->
+<div style="background:linear-gradient(135deg,rgba(59,130,246,.15),rgba(139,92,246,.15));border:1px solid rgba(59,130,246,.4);border-radius:16px;padding:24px;margin-bottom:28px;text-align:center">
+  <div style="font-size:2rem;margin-bottom:8px">⚪ WHITE V3</div>
+  <div style="font-size:1.3rem;font-weight:800;background:linear-gradient(90deg,#3b82f6,#8b5cf6,#60a5fa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:6px">
+    مركز التطوير — DevHub Panel
+  </div>
+  <div style="font-size:.9rem;color:var(--text2);margin-bottom:4px">
+    تصميم وتطوير: <strong style="color:#fbbf24">DJAMEL</strong>
+  </div>
+  <div style="font-size:.8rem;color:var(--text3)">
+    © ${new Date().getFullYear()} WHITE Bot — جميع الحقوق محفوظة لـ DJAMEL
+  </div>
+</div>
+
+<!-- Quick Reference -->
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-bottom:28px">
+
+  <div class="card" style="margin:0;border-color:rgba(59,130,246,.4)">
+    <div class="card-header"><div class="card-title" style="color:#60a5fa">🤖 الذكاء الاصطناعي</div></div>
+    <div style="font-size:.84rem;color:var(--text2);line-height:1.8">
+      <p><strong>مركز تواصل الوكلاء</strong> — 3 وكلاء يعملون معاً:</p>
+      <p>🔍 <strong>المحلل</strong>: يحدد المشكلة ويرسم الخطة</p>
+      <p>💻 <strong>المطور</strong>: يكتب الكود المطلوب</p>
+      <p>✅ <strong>المراجع</strong>: يراجع ويتحقق من الكود</p>
+      <p style="margin-top:8px"><strong>Claude AI</strong> — محادثة مباشرة بدون مفتاح</p>
+      <p style="color:var(--text3);font-size:.78rem;margin-top:8px">Ctrl+Enter للإرسال السريع</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin:0;border-color:rgba(16,185,129,.4)">
+    <div class="card-header"><div class="card-title" style="color:var(--green)">💾 ذاكرة المحادثة</div></div>
+    <div style="font-size:.84rem;color:var(--text2);line-height:1.8">
+      <p>المحادثات محفوظة على السيرفر تلقائياً.</p>
+      <p>عند إعادة تحميل الصفحة تجد محادثتك كما تركتها.</p>
+      <p style="color:var(--text3);font-size:.78rem;margin-top:8px">لمسح المحادثة: اضغط زر 🗑️ مسح</p>
+      <p style="color:var(--yellow);font-size:.78rem">كل محادثة (Agents / Claude) تُحفظ بشكل منفصل</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin:0;border-color:rgba(16,185,129,.4)">
+    <div class="card-header"><div class="card-title" style="color:var(--green)">📤 رفع الملفات</div></div>
+    <div style="font-size:.84rem;color:var(--text2);line-height:1.8">
+      <p>يمكن رفع هذه الأنواع:</p>
+      <p>📝 <code style="color:#60a5fa">.js</code> سكربتات وأوامر البوت</p>
+      <p>📋 <code style="color:#60a5fa">.json</code> ملفات الإعداد</p>
+      <p>🗜️ <code style="color:#60a5fa">.zip</code> أرشيف — يُستخرج تلقائياً</p>
+      <p>📄 <code style="color:#60a5fa">.txt .md .yaml</code> ملفات نصية</p>
+      <p style="color:var(--text3);font-size:.78rem;margin-top:8px">اختر المجلد الهدف قبل الرفع</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin:0;border-color:rgba(251,191,36,.4)">
+    <div class="card-header"><div class="card-title" style="color:var(--yellow)">📂 السياق (Context)</div></div>
+    <div style="font-size:.84rem;color:var(--text2);line-height:1.8">
+      <p>اختر الملفات التي تريد أن يقرأها الذكاء الاصطناعي.</p>
+      <p>مثال: اختر <code>scripts/cmds/kick.js</code> إذا تريد تعديل أمر kick</p>
+      <p style="color:var(--text3);font-size:.78rem;margin-top:8px">Ctrl+Click لاختيار أكثر من ملف</p>
+      <p style="color:var(--text3);font-size:.78rem">أقصى 3 ملفات للمحلل الفردي</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin:0;border-color:rgba(139,92,246,.4)">
+    <div class="card-header"><div class="card-title" style="color:var(--purple)">🐙 GitHub</div></div>
+    <div style="font-size:.84rem;color:var(--text2);line-height:1.8">
+      <p><strong>رفع كل الكود:</strong> يرفع المشروع كاملاً بضغطة واحدة</p>
+      <p><strong>رفع ملفات محددة:</strong> اختر الملفات وارفعها لفرع أو ريبو جديد</p>
+      <p><strong>النشر الذكي:</strong> ريبو جديد لكل تحديث مع Rollback تلقائي</p>
+      <p style="color:var(--text3);font-size:.78rem;margin-top:8px">التوكن: من Replit Secrets (GITHUB_TOKEN)</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin:0;border-color:rgba(239,68,68,.4)">
+    <div class="card-header"><div class="card-title" style="color:var(--red)">🚀 النشر الذكي</div></div>
+    <div style="font-size:.84rem;color:var(--text2);line-height:1.8">
+      <p>كل تحديث يُنشر في ريبو جديد منفصل.</p>
+      <p>الريبو الأصلي (WHITE-V3) يبقى نظيفاً دائماً.</p>
+      <p>عند مشكلة: اضغط <strong>Rollback</strong> للعودة لإصدار سابق.</p>
+      <p>Railway يتبدل تلقائياً للريبو الجديد.</p>
+      <p style="color:var(--text3);font-size:.78rem;margin-top:8px">يحتاج Railway API Token</p>
+    </div>
+  </div>
+
+</div>
+
+<!-- Tips -->
+<div class="card" style="border-color:rgba(16,185,129,.3)">
+  <div class="card-header">
+    <div class="card-title" style="color:var(--green)">💡 نصائح الاستخدام</div>
+  </div>
+  <div style="display:grid;gap:10px;font-size:.85rem">
+    <div style="display:flex;gap:10px;padding:10px;background:var(--bg3);border-radius:8px">
+      <span style="font-size:1.2rem">1️⃣</span>
+      <div><strong>تحديد السياق أولاً</strong> — قبل إرسال أي طلب للذكاء الاصطناعي، اختر الملفات المرتبطة بطلبك من قائمة "اختيار ملفات كسياق"</div>
+    </div>
+    <div style="display:flex;gap:10px;padding:10px;background:var(--bg3);border-radius:8px">
+      <span style="font-size:1.2rem">2️⃣</span>
+      <div><strong>الأوامر الجديدة عبر رفع الملفات</strong> — أسرع طريقة لإضافة أمر جديد: ارفع ملف .js جاهز مباشرة في scripts/cmds</div>
+    </div>
+    <div style="display:flex;gap:10px;padding:10px;background:var(--bg3);border-radius:8px">
+      <span style="font-size:1.2rem">3️⃣</span>
+      <div><strong>استخدم Claude لأسئلة البرمجة</strong> — Claude أفضل في الشرح والكود المفصّل. استخدم "الوكلاء" للإصلاح التلقائي متعدد الخطوات</div>
+    </div>
+    <div style="display:flex;gap:10px;padding:10px;background:var(--bg3);border-radius:8px">
+      <span style="font-size:1.2rem">4️⃣</span>
+      <div><strong>بعد التعديل: تطبيق + رفع</strong> — استخدم "تطبيق كود من المحادثة" لحفظ الكود، ثم "رفع كل الكود" لرفعه لـ GitHub</div>
+    </div>
+    <div style="display:flex;gap:10px;padding:10px;background:var(--bg3);border-radius:8px">
+      <span style="font-size:1.2rem">5️⃣</span>
+      <div><strong>بريفيكس وإعدادات البوت</strong> — غيّرها من صفحة الإعدادات وتُطبق فوراً بدون إعادة تشغيل</div>
+    </div>
+  </div>
+</div>
+
+<!-- Copyright Footer -->
+<div style="margin-top:28px;padding:20px;background:var(--bg2);border:1px solid var(--border);border-radius:12px;text-align:center">
+  <div style="font-size:1.1rem;font-weight:800;background:linear-gradient(90deg,#3b82f6,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px">
+    ⚪ WHITE V3 Bot Panel
+  </div>
+  <div style="font-size:.85rem;color:var(--text2);line-height:1.8">
+    <span>تطوير: <strong style="color:#fbbf24">DJAMEL</strong></span>
+    &nbsp;•&nbsp;
+    <span>البوت: <strong style="color:#60a5fa">WHITE</strong></span>
+    &nbsp;•&nbsp;
+    <span>مجاني ومفتوح المصدر</span>
+  </div>
+  <div style="font-size:.75rem;color:var(--text3);margin-top:6px">
+    © ${new Date().getFullYear()} WHITE Bot by DJAMEL — جميع الحقوق محفوظة
+  </div>
+  <div style="font-size:.75rem;color:var(--text3);margin-top:4px">
+    GitHub: <a href="https://github.com/castrolmocro/WHITE-V3" target="_blank" style="color:#60a5fa">castrolmocro/WHITE-V3</a>
+  </div>
+</div>`;
+    res.send(layout("دليل المطور", body, "devhub/guide"));
   });
 };
