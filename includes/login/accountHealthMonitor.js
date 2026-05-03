@@ -208,11 +208,16 @@ function start(api) {
         if (autoRelogin._isReloginInFlight && autoRelogin._isReloginInFlight()) {
           _log("Relogin in flight — skipping cookie scan.");
         } else {
-          const result = await checkLiveCookie(api);
-          _lastCookieScan = { result: result ? "alive" : "dead", ts: Date.now() };
-          if (!result) {
+          const appState  = api.getAppState ? api.getAppState() : null;
+          const cookieStr = Array.isArray(appState)
+            ? appState.map(c => `${c.key}=${c.value}`).join('; ')
+            : null;
+          const ua = global.config?.FCAOption?.userAgent;
+          const result = cookieStr ? await checkLiveCookie(cookieStr, ua) : null;
+          _lastCookieScan = { result: result ? "alive" : (result === false ? "dead" : "uncertain"), ts: Date.now() };
+          if (result === false) {
             _log("Cookie scan: DEAD — triggering auto-relogin.");
-            await autoRelogin.autoRelogin(api).catch(() => {});
+            await autoRelogin(api).catch(() => {});
           }
         }
       } catch (scanErr) {

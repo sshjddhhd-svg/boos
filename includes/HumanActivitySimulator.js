@@ -105,6 +105,13 @@ let _midnightRebuildTimer = null;
 let _actionCooldowns = new Map(); // action type -> timestamp
 let _burstPending   = false;
 let _offlineSince   = 0;
+let _timer          = null;   // handle for _scheduleNext / triggerBurst timeout
+let _actionLog      = [];     // ring buffer of recent action records (max 30)
+let _lastRealMsgTs  = 0;      // timestamp of last real incoming message
+let _cycleCount     = 0;      // total cycles run since start
+let _actionsTotal   = 0;      // total individual actions executed
+let _lastCycleTs    = null;   // ISO timestamp of last cycle
+let _lastActionTypes = new Set(); // last ≤5 action types for variety enforcement
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function _log(msg, verbose) {

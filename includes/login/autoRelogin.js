@@ -82,7 +82,8 @@ function _loadSettings() {
     const raw = require('fs').readFileSync('ZAO-SETTINGS.json', 'utf-8');
     const cfg = JSON.parse(raw);
     if (cfg && cfg.autoRelogin) return cfg.autoRelogin;
-  } catch (_) { return {}; }
+  } catch (_) {}
+  return {};
 }
 
 function buildLoginOptions() {
@@ -455,3 +456,4 @@ async function autoRelogin(api, reason) {
 
 module.exports                   = autoRelogin;
 module.exports.forceTierSwitch   = forceTierSwitch;
+module.exports._isReloginInFlight = () => isAttempting;

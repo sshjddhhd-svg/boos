@@ -119,7 +119,8 @@ function _loadSettings() {
     const raw = require('fs').readFileSync('ZAO-SETTINGS.json', 'utf-8');
     const cfg = JSON.parse(raw);
     if (cfg && cfg.onlinePresence) return cfg.onlinePresence;
-  } catch (_) { return {}; }
+  } catch (_) {}
+  return {};
 }
 
 function _buildDaySchedule() {
