@@ -272,7 +272,9 @@ module.exports.run = async function ({ api, event, args }) {
       return api.sendMessage("⛔ Admin only.", threadID, messageID);
     }
     try {
-      const sessions = Object.keys(lab.sessionStore._sessions || {});
+      const sessions = typeof lab.listSessions === "function"
+        ? lab.listSessions()
+        : Object.keys((lab.sessionStore && lab.sessionStore._sessions) || {});
       if (sessions.length === 0) {
         return api.sendMessage("📋 No active E2EE sessions.", threadID, messageID);
       }
