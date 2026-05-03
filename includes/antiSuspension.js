@@ -647,8 +647,112 @@ class AntiSuspension {
         }
     }
 
+    // ── Session health scoring ────────────────────────────────────────────────
+    //
+    // Score 0-100 (100 = perfectly healthy). Degrades on bad signals,
+    // recovers gradually over time. Used by panel Guards tab.
+
+    getSessionHealthScore() {
+        let score = 100;
+        const cb  = this.suspensionCircuitBreaker;
+        const now = Date.now();
+
+        // Circuit breaker tripped → heavy penalty
+        if (cb.tripped) {
+            const pct = Math.min(1, (now - cb.trippedAt) / cb.cooldownMs);
+            score -= Math.round(60 * (1 - pct)); // starts at -60, recovers to 0 as cooldown expires
+        }
+
+        // Each unresolved suspension signal → -15 points
+        score -= Math.min(30, cb.signalCount * 15);
+
+        // Login attempts → -8 per failed attempt (max -24)
+        score -= Math.min(24, this.loginAttempts * 8);
+
+        // High daily volume → -5 per tier
+        const dailyPct = this.dailyStats.messageCount / Math.max(1, this.dailyStats.maxDailyMessages);
+        if (dailyPct > 0.8) score -= 10;
+        else if (dailyPct > 0.6) score -= 5;
+
+        // Warmup active → slight penalty (brand-new session)
+        if (this.warmup.active) score -= 5;
+
+        // Inbound message hash guard stats (if loaded)
+        try {
+            const guard = require('./messageHashGuard');
+            const gs = guard.getStats();
+            if (gs.threadsCooled > 0) score -= Math.min(15, gs.threadsCooled * 5);
+            if (gs.sendersCooled > 0) score -= Math.min(10, gs.sendersCooled * 3);
+        } catch (_) {}
+
+        return Math.max(0, Math.min(100, score));
+    }
+
+    /**
+     * Returns a human-readable health label for the score.
+     */
+    getSessionHealthLabel() {
+        const s = this.getSessionHealthScore();
+        if (s >= 85) return { label: 'Excellent',  color: '#00d4ff' };
+        if (s >= 65) return { label: 'Good',        color: '#39ff14' };
+        if (s >= 45) return { label: 'Fair',         color: '#f5a623' };
+        if (s >= 25) return { label: 'Poor',         color: '#ff5e5e' };
+        return                 { label: 'Critical',  color: '#ff003c' };
+    }
+
+    /**
+     * Detect suspicious behavioral patterns in a batch of recent errors.
+     * Pass an array of error message strings; returns an analysis object.
+     */
+    analyzeErrorPatterns(errorMessages) {
+        if (!Array.isArray(errorMessages) || !errorMessages.length) {
+            return { suspicious: false, signals: [], risk: 'none' };
+        }
+        const lower  = errorMessages.map(m => String(m || '').toLowerCase());
+        const matched = [];
+        for (const sig of SUSPENSION_SIGNALS) {
+            if (lower.some(m => m.includes(sig))) matched.push(sig);
+        }
+        const unique = [...new Set(matched)];
+        const risk   = unique.length >= 5 ? 'critical'
+                     : unique.length >= 3 ? 'high'
+                     : unique.length >= 1 ? 'medium'
+                     : 'none';
+        if (unique.length > 0) {
+            // Trigger circuit breaker if risk is critical
+            if (risk === 'critical' && !this.isCircuitBreakerTripped()) {
+                this.tripCircuitBreaker(`analyzeErrorPatterns: ${unique.slice(0, 3).join(', ')}`);
+            } else if (risk === 'high') {
+                this._onSuspensionSignalDetected();
+            }
+        }
+        return { suspicious: unique.length > 0, signals: unique, risk };
+    }
+
+    /**
+     * Per-thread message rate checker — additional layer on top of
+     * enforceThreadThrottling. Returns true if the thread is being
+     * hammered above a safe rate.
+     *
+     * @param {string|number} threadID
+     * @param {number}        windowMs  (default 60 000)
+     * @param {number}        maxCount  (default 30)
+     */
+    isThreadOverloaded(threadID, windowMs, maxCount) {
+        windowMs = windowMs || 60000;
+        maxCount = maxCount || 30;
+        const ts  = this.dailyStats.threadStats.get(String(threadID));
+        if (!ts) return false;
+        // Simple check: if thread count > maxCount in today's rolling window
+        // (We don't store fine-grained timestamps per thread here, so use
+        //  the hourly bucket count as a proxy when the thread is the majority sender.)
+        return ts.count > maxCount && (Date.now() - (ts.lastActivity || 0)) < windowMs;
+    }
+
     getStatus() {
-        const cb = this.suspensionCircuitBreaker;
+        const cb    = this.suspensionCircuitBreaker;
+        const score = this.getSessionHealthScore();
+        const hl    = this.getSessionHealthLabel();
         return {
             circuitBreakerTripped:     cb.tripped,
             circuitBreakerRemainingMs: this.getCircuitBreakerRemainingMs(),
@@ -658,7 +762,11 @@ class AntiSuspension {
             loginAttempts:             this.loginAttempts,
             signalCount:               cb.signalCount,
             maxSignalsBeforeTrip:      cb.maxSignalsBeforeTrip,
-            cooldownMs:                cb.cooldownMs
+            cooldownMs:                cb.cooldownMs,
+            // Health scoring (v3 additions)
+            sessionHealthScore:        score,
+            sessionHealthLabel:        hl.label,
+            sessionHealthColor:        hl.color
         };
     }
 }

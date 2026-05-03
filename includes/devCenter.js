@@ -193,51 +193,34 @@ function computeLineDiff(original, modified) {
 // ─── Pollinations AI (free, no key needed) ───────────────────
 
 async function callPollinations(messages) {
-  const endpoints = [
+  const axios = require('axios');
+  const ENDPOINTS = [
     'https://text.pollinations.ai/openai',
+    'https://api.pollinations.ai/v1/chat/completions',
   ];
-  for (const url of endpoints) {
+  const TIMEOUT_MS = 90000;
+  let lastError = null;
+  for (const url of ENDPOINTS) {
     try {
-      const { default: fetch } = await (async () => {
-        try { return { default: require('node-fetch') }; } catch (_) {}
-        const http = require('https');
-        return {
-          default: (u, opts) => new Promise((res, rej) => {
-            const body = opts.body;
-            const parsed = new URL(u);
-            const req = http.request({
-              hostname: parsed.hostname, path: parsed.pathname,
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }
-            }, (r) => {
-              let d = '';
-              r.on('data', c => d += c);
-              r.on('end', () => res({ ok: r.statusCode < 400, json: () => JSON.parse(d) }));
-            });
-            req.on('error', rej);
-            req.write(body);
-            req.end();
-          })
-        };
-      })();
-
-      const resp = await fetch(url, {
-        method: 'POST',
+      const resp = await axios.post(url, {
+        model: 'openai',
+        messages,
+        stream: false,
+        seed: Math.floor(Math.random() * 99999)
+      }, {
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'openai',
-          messages,
-          stream: false,
-          seed: Math.floor(Math.random() * 99999)
-        })
+        timeout: TIMEOUT_MS
       });
-      if (!resp.ok) continue;
-      const data = await resp.json();
-      const reply = data?.choices?.[0]?.message?.content;
-      if (reply) return reply;
-    } catch (_) {}
+      const reply = resp.data?.choices?.[0]?.message?.content;
+      if (reply && reply.trim()) return reply.trim();
+    } catch (e) {
+      lastError = e;
+    }
   }
-  throw new Error('Pollinations AI unavailable — check internet connection.');
+  const errMsg = lastError
+    ? (lastError.code === 'ECONNABORTED' ? 'Pollinations AI request timed out (90s). Try a shorter prompt.' : `Pollinations AI error: ${lastError.message}`)
+    : 'Pollinations AI unavailable — check internet connection.';
+  throw new Error(errMsg);
 }
 
 // ─── Multi-Agent Pipeline ────────────────────────────────────

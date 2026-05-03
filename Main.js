@@ -432,8 +432,10 @@ const server = http.createServer(async (req, res) => {
 
       if (sub === 'pipeline' && method === 'POST') {
         const body = await readBody(req);
-        const { prompt } = body;
-        if (!prompt) return jsonRes(res, { ok: false, error: 'prompt required' }, 400);
+        let parsedBody;
+        try { parsedBody = JSON.parse(body); } catch (_) { return jsonRes(res, { ok: false, error: 'Invalid JSON body' }, 400); }
+        const { prompt } = parsedBody;
+        if (!prompt || !String(prompt).trim()) return jsonRes(res, { ok: false, error: 'prompt required' }, 400);
         const cfg = dc.readConfig();
         const contextFiles = dc.loadContextFiles(prompt);
         try {
