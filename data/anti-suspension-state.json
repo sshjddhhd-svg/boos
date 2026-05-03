@@ -1,67 +1,24 @@
 {
-  "savedAt": 1777751647802,
+  "savedAt": 1777770222922,
   "dailyStats": {
-    "date": "Sat May 02 2026",
-    "messageCount": 18,
-    "threadStats": [
-      [
-        "5920634318052186",
-        {
-          "count": 3,
-          "lastActivity": 1777730247024
-        }
-      ],
-      [
-        "2177753896094219",
-        {
-          "count": 6,
-          "lastActivity": 1777731513060
-        }
-      ],
-      [
-        "933842466308672",
-        {
-          "count": 6,
-          "lastActivity": 1777732039999
-        }
-      ],
-      [
-        "29764253159885334",
-        {
-          "count": 1,
-          "lastActivity": 1777732624644
-        }
-      ],
-      [
-        "100000434205615",
-        {
-          "count": 1,
-          "lastActivity": 1777751640650
-        }
-      ],
-      [
-        "100089220841183",
-        {
-          "count": 1,
-          "lastActivity": 1777751640664
-        }
-      ]
-    ]
+    "date": "Sun May 03 2026",
+    "messageCount": 0,
+    "threadStats": []
   },
   "hourlyBucket": {
-    "hour": 19,
-    "count": 2
+    "hour": 1,
+    "count": 0
   },
   "circuitBreaker": {
-    "tripped": true,
-    "trippedAt": 1777751644924,
+    "tripped": false,
+    "trippedAt": null,
     "cooldownMs": 5400000,
-    "signalCount": 1,
-    "lastSignalAt": 1777751644924
+    "signalCount": 0,
+    "lastSignalAt": null
   },
   "warmup": {
     "active": true,
-    "startedAt": 1777750305496
+    "startedAt": 1777770217922
   },
   "loginAttempts": 0,
   "sessionFingerprint": null
