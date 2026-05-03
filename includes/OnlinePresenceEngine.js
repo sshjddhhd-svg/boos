@@ -66,6 +66,8 @@ let _statusLog      = [];
 let _pendingSeenQ   = [];
 let _coolingUntil   = 0;   // timestamp — don't go online before this
 let _midnightRebuildTimer = null;
+let _dayPatternKey   = "";
+let _dayPatternHistory = [];
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -125,6 +127,12 @@ function _buildDaySchedule() {
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const weekend  = _isWeekend();
   const sessions = [];
+  const threadCount = (() => {
+    const td = global.data && global.data.threadInfo;
+    return td && typeof td.size === "number" ? td.size : 0;
+  })();
+  const patternKind = now.getHours() < 6 ? "late" : now.getHours() < 10 ? "morning" : now.getHours() < 17 ? "day" : now.getHours() < 22 ? "evening" : "night";
+  const patternKey = `${now.getDay()}:${patternKind}:${weekend ? "w" : "d"}`;
 
   // Weekday windows (minute offsets from midnight):
   const WEEKDAY_WINDOWS = [
@@ -149,6 +157,12 @@ function _buildDaySchedule() {
   const WINDOWS = weekend ? WEEKEND_WINDOWS : WEEKDAY_WINDOWS;
 
   let [minSess, maxSess] = _cfg.sessionsPerDay;
+  if (patternKind === "night") {
+    minSess = Math.max(1, minSess - 1);
+    maxSess = Math.max(minSess, maxSess - 1);
+  }
+  if (threadCount > 25) maxSess += 1;
+  if (threadCount > 50) maxSess += 1;
   if (weekend) {
     const bonus = _cfg.weekendSessionBonus || 2;
     minSess += Math.floor(bonus / 2);
@@ -169,12 +183,13 @@ function _buildDaySchedule() {
   const longChance = weekend
     ? (_cfg.weekendLongChance || 0.50)
     : _cfg.longSessionChance;
+  const patternLongBoost = patternKind === "evening" ? 0.12 : patternKind === "night" ? -0.08 : patternKind === "morning" ? -0.05 : 0;
 
   for (const s of picked) {
     const startMin = _rnd(s.earliest, s.latest);
-    const isLong   = !s.forceShort && Math.random() < longChance;
-    const isMicro = !isLong && Math.random() < (_cfg.microOnlineChance || 0.15);
-    const isIdle  = !isLong && !isMicro && Math.random() < (_cfg.idleOnlineChance || 0.20);
+    const isLong   = !s.forceShort && Math.random() < Math.max(0.05, Math.min(0.9, longChance + patternLongBoost));
+    const isMicro = !isLong && Math.random() < (_cfg.microOnlineChance || 0.15) * (patternKind === "night" ? 1.35 : 1.0);
+    const isIdle  = !isLong && !isMicro && Math.random() < (_cfg.idleOnlineChance || 0.20) * (threadCount > 20 ? 1.1 : 1.0);
 
     let durMin;
     if (isMicro) {
@@ -206,6 +221,9 @@ function _buildDaySchedule() {
 
   sessions.sort((a, b) => a.startMs - b.startMs);
   _todaySessions = sessions;
+  _dayPatternKey = patternKey;
+  _dayPatternHistory.unshift({ ts: new Date().toISOString(), key: patternKey, sessions: sessions.length, threadCount });
+  if (_dayPatternHistory.length > 14) _dayPatternHistory.pop();
 
   _log(`Daily schedule built (${weekend ? "WEEKEND" : "weekday"}) — ${sessions.length} session(s): ${
     sessions.map(s => {
@@ -410,6 +428,17 @@ async function _goOnline(session) {
     _simulateIdleTyping().catch(() => {});
   }, typingDelay2);
 
+  if (session.isIdle) {
+    const idlePulseMs = Math.round(session.durationMs * _rndF(0.45, 0.75));
+    setTimeout(() => {
+      if (!_online) return;
+      try {
+        const sim = require("./HumanActivitySimulator");
+        if (typeof sim.recordRealActivity === "function" && Math.random() < 0.3) sim.recordRealActivity();
+      } catch (_) {}
+    }, idlePulseMs);
+  }
+
   // Schedule going offline at end of session
   _currentTimer = setTimeout(() => {
     _goOffline(session.durationMs);
@@ -510,11 +539,13 @@ function getStatus() {
     pendingQueue:   _pendingSeenQ.length,
     todayRemaining: _todaySessions.length,
     isWeekend:      _isWeekend(),
+    dayPatternKey:  _dayPatternKey,
     coolingUntil:   _coolingUntil > Date.now() ? new Date(_coolingUntil).toISOString() : null,
     nextSession:    _todaySessions[0]
       ? new Date(_todaySessions[0].startMs).toISOString()
       : null,
-    recentChanges:  _statusLog.slice(0, 5)
+    recentChanges:  _statusLog.slice(0, 5),
+    dayPatternHistory: _dayPatternHistory.slice(0, 5)
   };
 }
 

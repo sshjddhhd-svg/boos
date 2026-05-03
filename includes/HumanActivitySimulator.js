@@ -115,6 +115,10 @@ let _lastActionTypes     = new Set(); // last ≤5 action types for variety enfo
 let _consecutiveErrors   = 0;      // consecutive action errors (any type)
 let _errorBackoffUntil   = 0;      // timestamp — skip cycles until this passes
 let _lastBurstTs         = 0;      // timestamp of most recent burst trigger
+let _lastDayPatternKey   = "";
+let _sessionPatternLog   = [];
+let _activityPressure    = 0;
+let _lastRealThreadHint  = "";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function _log(msg, verbose) {
@@ -166,6 +170,28 @@ function _sample(arr, n) {
 function _recordAction(type, detail, ok) {
   _actionLog.unshift({ ts: new Date().toISOString(), type, detail: detail || "", ok: !!ok });
   if (_actionLog.length > 30) _actionLog.pop();
+}
+
+function _getThreadStats() {
+  const td = global.data && global.data.threadInfo;
+  const count = td && typeof td.size === "number" ? td.size : 0;
+  const recent = count > 0 ? [...td.keys()].slice(0, 10).map(String) : [];
+  return { count, recent };
+}
+
+function _todayPatternKey() {
+  const d = new Date();
+  const hour = d.getHours();
+  const kind = hour < 6 ? "late" : hour < 10 ? "morning" : hour < 17 ? "day" : hour < 22 ? "evening" : "night";
+  return `${d.getDay()}:${kind}:${_isWeekend() ? "w" : "d"}`;
+}
+
+function _deriveBurstWindow() {
+  const threadStats = _getThreadStats();
+  const base = threadStats.count > 25 ? 0.45 : threadStats.count > 10 ? 0.65 : 0.85;
+  const pressure = Math.max(0, Math.min(1, _activityPressure));
+  const gap = Math.max(8, Math.round(18 + (base * 10) - (pressure * 6)));
+  return { gap, threadStats };
 }
 
 function _loadSettings() {
@@ -799,7 +825,7 @@ function _pickActions(n, isBurst, onlineNow) {
   const totalWeight = weighted.reduce((s, a) => s + a.weight, 0);
   const picked      = [];
   // Relax variety enforcement when the eligible pool is small to avoid empty picks
-  const relaxVariety = eligible.length < 8;
+  const relaxVariety = eligible.length < 8 || (_activityPressure > 0.75 && !isBurst);
   const usedTypes    = relaxVariety ? new Set() : new Set(_lastActionTypes);
 
   for (let attempt = 0; attempt < n * 16 && picked.length < n; attempt++) {
@@ -837,6 +863,23 @@ async function _runCycle(isBurst) {
   }
 
   const onlineNow = _isOnline();
+  const dayPatternKey = _todayPatternKey();
+  if (_lastDayPatternKey !== dayPatternKey) {
+    _lastDayPatternKey = dayPatternKey;
+    _sessionPatternLog.unshift({
+      ts: new Date().toISOString(),
+      key: dayPatternKey,
+      threadCount: _getThreadStats().count
+    });
+    if (_sessionPatternLog.length > 12) _sessionPatternLog.pop();
+  }
+
+  const { threadStats } = _getThreadStats();
+  _activityPressure = Math.max(0, Math.min(1, (
+    (threadStats.count > 30 ? 0.35 : threadStats.count > 12 ? 0.2 : 0.05) +
+    (_consecutiveErrors > 0 ? Math.min(0.4, _consecutiveErrors * 0.1) : 0) +
+    (_burstPending ? 0.15 : 0)
+  )));
 
   const gap = Date.now() - _lastRealMsgTs;
   if (!isBurst && _lastRealMsgTs > 0 && gap < _min(_cfg.realActivityGapMin)) {
@@ -875,6 +918,7 @@ async function _runCycle(isBurst) {
   const pauseScale = (tod === "late" || tod === "night") ? 2.0 : (tod === "morning" ? 1.3 : 1.0);
   const pauseMin   = (isBurst ? _cfg.burstInterActionMin : _cfg.interActionMinSec) * pauseScale;
   const pauseMax   = (isBurst ? _cfg.burstInterActionMax : _cfg.interActionMaxSec) * pauseScale;
+  const threadBoost = threadStats.count > 40 ? 1.45 : threadStats.count > 20 ? 1.2 : 1.0;
 
   for (let i = 0; i < selected.length; i++) {
     const action = selected[i];
@@ -893,6 +937,7 @@ async function _runCycle(isBurst) {
         if (!isBurst) {
           _recordActionCooldown(action.type);
         }
+        _lastRealThreadHint = threadStats.recent[0] || _lastRealThreadHint;
         _recordAction(action.type, typeof result === "string" ? result : "", true);
       }
     } catch (err) {
@@ -908,7 +953,7 @@ async function _runCycle(isBurst) {
     }
 
     if (i < selected.length - 1) {
-      await _sleep(_ms(_rndF(pauseMin, pauseMax)));
+      await _sleep(_ms(_rndF(pauseMin, pauseMax) * threadBoost));
     }
   }
 }
@@ -983,6 +1028,7 @@ function triggerBurst() {
   _lastBurstTs = Date.now();
 
   _burstPending = true;
+  _activityPressure = Math.min(1, _activityPressure + 0.1);
   _log("Burst mode triggered by OnlinePresenceEngine — firing on next tick.");
 
   if (_timer) { clearTimeout(_timer); _timer = null; }
@@ -1000,6 +1046,7 @@ function triggerBurst() {
 /** Called by OnlinePresenceEngine when bot goes offline */
 function onPresenceOffline() {
   _offlineSince = Date.now();
+  _activityPressure = Math.max(0, _activityPressure - 0.15);
   _log("Presence went offline — switching to background-sync mode.");
   if (_timer) { clearTimeout(_timer); _timer = null; }
   _scheduleNext();
@@ -1007,6 +1054,7 @@ function onPresenceOffline() {
 
 function recordRealActivity() {
   _lastRealMsgTs = Date.now();
+  _activityPressure = Math.min(1, _activityPressure + 0.08);
 }
 
 function getStatus() {
