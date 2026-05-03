@@ -1,0 +1,139 @@
+You are a senior Node.js architect and security engineer tasked with refactoring and upgrading a production chatbot system.
+
+## 📁 Project Context
+
+The main project is **ZAO bot**, and inside it there is a secondary directory: `/white`, which contains another bot with additional features and systems.
+
+Your mission is to **analyze both codebases deeply** and transform ZAO into a significantly more advanced, stable, and secure system by leveraging everything valuable from `/white`.
+
+---
+
+## 🎯 Core Objectives
+
+### 1. Panel System Upgrade (Dev Center)
+
+* Perform a **feature-by-feature comparison** between ZAO panel and `/white` panel.
+* Extract and integrate **ALL missing features** from `/white` into ZAO’s panel.
+* This includes (but is NOT limited to):
+
+  * Advanced tools (e.g. assistants like “مستشار”)
+  * Admin utilities
+  * UX/UI improvements
+  * Command management systems
+* Do NOT blindly copy — **adapt and refactor** to match ZAO’s architecture and style.
+* Ensure:
+
+  * Clean structure
+  * Modular design
+  * Scalability
+  * No duplicated or conflicting logic
+
+---
+
+### 2. Security System Integration
+
+* Identify all **security mechanisms** implemented in `/white` but missing in ZAO.
+* Examples include (but are not limited to):
+
+  * Fake admin detection/prevention
+  * Permission validation layers
+  * Anti-abuse systems
+  * Command injection protection
+* Integrate these systems into ZAO with:
+
+  * Proper abstraction
+  * Centralized security handling (middleware if possible)
+* Ensure:
+
+  * No performance degradation
+  * No bypass vulnerabilities
+  * Compatibility with existing permission logic
+
+---
+
+### 3. End-to-End Encryption (E2EE) Audit & Enhancement
+
+* Fully analyze the current E2EE implementation in ZAO:
+
+  * Key generation
+  * Encryption/decryption flow
+  * Storage (if any)
+* Verify:
+
+  * No plaintext leaks
+  * No weak cryptographic practices
+* If flawed or incomplete:
+
+  * Redesign the system using **secure, modern standards**
+* Ensure:
+
+  * Data integrity
+  * Proper error handling
+  * Safe fallback mechanisms
+* Optimize for both **security and performance**
+
+---
+
+### 4. Deep Codebase Audit & Stability Hardening
+
+Perform a **full static + logical analysis** of the entire ZAO codebase:
+
+#### Fix:
+
+* Syntax errors
+* Runtime crashes
+* Unhandled promises / async issues
+* Memory leaks
+* Invalid imports / module resolution issues
+* Dependency conflicts
+
+#### Improve:
+
+* Error handling (no silent failures)
+* Logging system (clear, structured logs)
+* File structure and organization
+* Code readability and maintainability
+
+#### Validate:
+
+* Long-running stability (bot should NOT crash after hours/days)
+* Edge cases across all commands
+* Consistency in coding patterns
+
+---
+
+## ⚙️ Technical Standards
+
+* Follow clean architecture principles
+* Prefer modular, reusable components
+* Avoid global state unless necessary
+* Ensure backward compatibility where possible
+* Document major changes clearly in comments
+
+---
+
+## 🚨 Constraints
+
+* DO NOT remove existing ZAO features unless they are broken or redundant
+* DO NOT introduce breaking changes without handling compatibility
+* DO NOT blindly merge — always refactor and optimize
+
+---
+
+## ✅ Final Deliverable
+
+* Fully upgraded ZAO bot with:
+
+  * Enhanced panel system
+  * Stronger security layer
+  * Verified and improved E2EE
+  * Zero critical bugs or crashes
+* Codebase must be:
+
+  * Clean
+  * Stable
+  * Production-ready
+
+---
+
+Think like a systems architect, not just a coder. Every decision must improve reliability, scalability, and security.
