@@ -35,7 +35,7 @@ body::after{content:'';position:fixed;inset:0;background-image:linear-gradient(v
 .layout{display:flex;height:100vh;overflow:hidden;position:relative;z-index:1}
 
 /* ══ SIDEBAR ══ */
-.sidebar{width:228px;min-width:228px;background:linear-gradient(180deg,rgba(10,13,26,.98) 0%,rgba(8,10,20,.98) 100%);border-right:1px solid var(--bdr);display:flex;flex-direction:column;overflow:hidden;position:relative;flex-shrink:0;backdrop-filter:blur(20px)}
+.sidebar{width:228px;min-width:228px;background:linear-gradient(180deg,rgba(10,13,26,.98) 0%,rgba(8,10,20,.98) 100%);border-right:1px solid var(--bdr);display:flex;flex-direction:column;overflow:hidden;position:relative;flex-shrink:0}
 .sidebar::after{content:'';position:absolute;top:0;right:0;width:1px;height:100%;background:linear-gradient(180deg,transparent 0%,var(--c) 30%,var(--p) 70%,transparent 100%);opacity:.15}
 
 /* Brand */
@@ -340,12 +340,11 @@ select option{background:var(--bg3)}
     transform:translateX(-100%);transition:transform .28s cubic-bezier(.4,0,.2,1);
     width:80%;max-width:280px;min-width:220px;overflow-y:auto;
     -webkit-overflow-scrolling:touch;
-    backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
     background:rgba(6,9,18,.99)!important;
     isolation:auto!important
   }
   .sidebar.open{transform:translateX(0)}
-  .sidebar-overlay{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;touch-action:auto}
+  .sidebar-overlay{touch-action:auto}
   .sidebar .nav-item{touch-action:manipulation;-webkit-tap-highlight-color:rgba(0,212,255,.12);cursor:pointer}
   .sidebar .nav-item:active{background:rgba(0,212,255,.12)!important}
   .main{flex:1;display:flex;flex-direction:column;height:auto;min-height:0}
@@ -353,7 +352,7 @@ select option{background:var(--bg3)}
   .tab-panel{position:static;overflow-y:visible;padding:14px;display:none;animation:fadeIn .2s ease}
   .tab-panel.active{display:block}
   .fab-wheel{display:flex}
-  .topbar{padding:0 12px;gap:8px;backdrop-filter:blur(16px);background:rgba(6,9,18,.97);position:sticky;top:0;z-index:50}
+  .topbar{padding:0 12px;gap:8px;background:rgba(6,9,18,.99);backdrop-filter:none;-webkit-backdrop-filter:none;position:sticky;top:0;z-index:50}
   .topbar-right{gap:6px}
   .uptime-chip{display:none}
   .stats-strip{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch}

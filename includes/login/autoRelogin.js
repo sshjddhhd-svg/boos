@@ -345,6 +345,13 @@ async function forceTierSwitch(api, reason) {
     notifyAdmins(api,
       `✅ HEALTH MONITOR: switched to Tier ${tierInfo.tier} successfully.\nBot restarting...`
     );
+    // Auto-warmup: notify warmup manager of fresh tier session before restart
+    try {
+      const warmup = require('../SessionWarmupManager');
+      if (typeof warmup.notifyTierSwitch === 'function') {
+        warmup.notifyTierSwitch(newApi, tierInfo.tier);
+      }
+    } catch (_) {}
     // Lock the flag so no new relogin attempt can start during the exit window
     isAttempting = true;
     setTimeout(() => process.exit(0), RESTART_DELAY);

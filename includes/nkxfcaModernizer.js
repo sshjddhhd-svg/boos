@@ -266,6 +266,12 @@ module.exports = function modernizeNkxApi(api) {
             if (err && cfg.postSafeGuard && classifyAuthError(err) && typeof global._triggerAutoRelogin === "function") {
               global._triggerAutoRelogin(err);
             }
+            // ── Send-failure detector (white/accountRotator pattern) ─────────
+            try {
+              const sfd = require('./sendFailureDetector');
+              if (err) sfd.onSendFailure(err);
+              else     sfd.onSendSuccess();
+            } catch (_) {}
             if (err) return reject(err);
             resolve(info);
           }, replyToMessage);

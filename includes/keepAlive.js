@@ -162,6 +162,18 @@ function isLoginPage(html, responseUrl) {
   );
 }
 
+function isSpamBlocked(html) {
+  const body = String(html || '').toLowerCase();
+  return (
+    body.includes('checkpoint') ||
+    body.includes('your account has been temporarily locked') ||
+    body.includes('we noticed unusual activity') ||
+    body.includes('confirm your identity') ||
+    body.includes('account is disabled') ||
+    body.includes('suspended')
+  );
+}
+
 function isMqttRecentlyAlive() {
   const ts = Number(global.lastMqttActivity) || 0;
   if (!ts) return false;
@@ -187,6 +199,9 @@ async function doPing() {
       const resUrl = String((r.request && r.request.res && r.request.res.responseUrl) || (r.config && r.config.url) || '');
       if (isLoginPage(html, resUrl)) {
         primaryWasLoginPage = true;
+      } else if (isSpamBlocked(html)) {
+        log('warn', `Ping ${endpoint.label} → spam/checkpoint page detected`);
+        try { require('./sendFailureDetector').onPingDetectedBlock('keepAlive ping hit checkpoint/spam page'); } catch (_) {}
       } else {
         success = true;
         log('info', `Ping ${endpoint.label} ✓ — session alive`);
