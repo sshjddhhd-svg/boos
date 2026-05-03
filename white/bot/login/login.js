@@ -584,6 +584,10 @@ async function startBot(_0x3cad9e) {
     login({
       'appState': _0x812929
     }, global.GoatBot.config.optionsFca, async function (_0x3f689f, _0x4d5048) {
+      if (_0x3f689f || !_0x4d5048) {
+        log.err("LOGIN FACEBOOK", "Login failed: " + (_0x3f689f ? (_0x3f689f.message || JSON.stringify(_0x3f689f)) : "API object is undefined"));
+        return;
+      }
       global.GoatBot.fcaApi = _0x4d5048;
       global.GoatBot.botID = _0x4d5048.getCurrentUserID();
       log.info("LOGIN FACEBOOK", getText("login", 'loginSuccess'));

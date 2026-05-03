@@ -49,12 +49,25 @@ The application follows a modular architecture with clear separation of concerns
 - **Live Logs**: `/logs` page polls `/api/logs/json` every 5 seconds via AJAX (no page reload)
 - **Quick Send**: `/send` page lets admin send messages to any bot thread directly from the panel
 - **RAM Monitor**: Status page shows live memory (RSS MB) updated every 15 seconds
-- **DevHub**: AI multi-agent code assistant with GitHub push (Node.js copy, no rsync needed)
+- **DevHub V3 (Major Upgrade)**:
+  - **Auto Bot Context**: AI automatically reads all bot files (config, cmds list, events list, package.json, Goat.js) — no manual file selection needed
+  - **Unified Chat with 4 tabs**: الوكلاء الثلاثة | Claude AI | سريع | مرشد المبتدئين
+  - **Quick Actions panel**: Pre-built prompts for common tasks (add cmd, fix error, explain code, new event, list cmds, admin mgmt, protect bot)
+  - **File Tree Browser**: Visual file tree of all bot files with search, click-to-open, click-to-edit
+  - **In-browser File Editor**: Full inline editor — click file, edit, save directly; send to AI for analysis
+  - **Improved ZIP upload**: adm-zip properly extracts ZIP files with directory preview; drag-and-drop support
+  - **Auto-analyze uploaded files**: Option to analyze any uploaded file with Claude AI
+  - **Bot Stats Bar**: Shows live cmd count, events count, prefix, version at top of DevHub
+  - **Guide Page (/devhub/guide)**: Beginner-friendly help page with visual cards
+  - **Keyboard shortcut**: Ctrl+Enter to send in any chat tab
+  - **Apply from Chat**: 💾 button saves last code block from AI directly to a file
 - **GitHub Push**: DevHub push-all uses pure Node.js recursive copy → git init → force push
 - **Hot-Reload Config**: Saving admin/settings via panel immediately syncs `global.GoatBot.config` — no restart needed
 - **Hot-Reload Cookies**: Saving AppState calls `global.GoatBot.reLoginBot()` if available (hot reconnect), else graceful process exit so watchdog restarts automatically
 - **restartBot()**: Defined in server.js — prefers `reLoginBot()` hot-reload, falls back to `process.exit(0)` for watchdog restart
-- **Claude AI**: Added as 4th AI agent in DevHub — dedicated chat section + inline button + pipeline support via Pollinations free API (no key needed)
+- **Claude AI**: 4th AI agent — dedicated chat tab + pipeline support via Pollinations free API (no key needed)
+- **GitHub Token**: Saved to `webpanel/devhub-config.json` (base64 encoded) for castrolmocro/New-white-e2ee-v2
+- **adm-zip**: Installed for proper ZIP extraction
 - **moment-timezone**: Installed and verified working
 
 ## External Integrations

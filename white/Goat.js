@@ -267,6 +267,17 @@ if (config.autoRestart) {
         }
 }
 
+// ─── Admin Web Panel — start immediately, independent of login ────────────────
+try {
+        if (!global._panelStarted) {
+                global._panelStarted = true;
+                const startPanel = require("./webpanel/server.js");
+                startPanel();
+        }
+} catch (e) {
+        log.warn("PANEL", "Failed to start admin panel: " + e.message);
+}
+
 (async () => {
         // ———————————————————— LOGIN ———————————————————— //
         require(`./bot/login/login${NODE_ENV === 'development' ? '.dev.js' : '.js'}`);
