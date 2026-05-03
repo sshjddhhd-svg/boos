@@ -224,9 +224,27 @@ module.exports = function modernizeNkxApi(api) {
     try { return require("./antiSuspension").globalAntiSuspension; } catch (_) { return null; }
   })();
 
+  const _msgHashGuard = (() => {
+    try { return require("./messageHashGuard"); } catch (_) { return null; }
+  })();
+
   if (original.sendMessage) {
     api.sendMessage = function patchedSendMessage(form, threadID, callback, replyToMessage) {
       const run = async () => {
+        // ── Duplicate-message dedup check ──────────────────────────────────────
+        if (_msgHashGuard) {
+          try {
+            const msgText = form && (typeof form === "string" ? form : (form.body || ""));
+            if (msgText) {
+              const mhgResult = _msgHashGuard.checkOutbound(threadID, msgText);
+              if (!mhgResult.allow) {
+                log(`[MHG] Skipped duplicate outbound to ${threadID}: ${mhgResult.reason}`, "yellow");
+                return null;
+              }
+            }
+          } catch (_) {}
+        }
+
         if (customAntiSuspension) {
           try { await customAntiSuspension.prepareBeforeMessage(threadID, form); } catch (_) {}
         }
@@ -238,6 +256,12 @@ module.exports = function modernizeNkxApi(api) {
           original.sendMessage(form, threadID, (err, info) => {
             if (err && customAntiSuspension) {
               try { customAntiSuspension.checkAccountHealth(err); } catch (_) {}
+            }
+            if (!err && _msgHashGuard) {
+              try {
+                const msgText = form && (typeof form === "string" ? form : (form.body || ""));
+                if (msgText) _msgHashGuard.recordOutboundSuccess(threadID, msgText);
+              } catch (_) {}
             }
             if (err && cfg.postSafeGuard && classifyAuthError(err) && typeof global._triggerAutoRelogin === "function") {
               global._triggerAutoRelogin(err);

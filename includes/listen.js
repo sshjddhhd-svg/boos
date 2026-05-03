@@ -25,6 +25,10 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
    let _liveStats = null;
    try { _liveStats     = require("./liveStats"); }              catch (_) {}
 
+  // ── Message hash guard (inbound flood / spam detection) ─────────────────
+  let _msgHashGuard = null;
+  try { _msgHashGuard = require("./messageHashGuard"); } catch (_) {}
+
    // Auto cleanup setup
   const cacheDirectory = __dirname + '/../SCRIPTS/ZAO-CMDS/cache';
   const autoClean = [".jpg", ".gif", ".mp4", ".mp3", ".png", ".m4a"];
@@ -223,6 +227,18 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
         chalk.bold.hex("#ff9900")("[RAW] ") +
         chalk.hex("#cccccc")(`type=${event.type} isGroup=${event.isGroup} senderID=${_sid} threadID=${_tid}`)
       );
+    }
+    // ── Inbound flood / spam guard ──────────────────────────────────────────
+    if (_msgHashGuard && event.senderID && event.threadID &&
+        (event.type === "message" || event.type === "message_reply")) {
+      const mhgIn = _msgHashGuard.checkInbound(event.threadID, event.senderID, event.body || "");
+      if (!mhgIn.allow) {
+        // Log the flood/spam event — autoLockGuard handles hard blocking
+        console.log(chalk.bold.hex("#ff3366")("[MHG] ") +
+          chalk.hex("#ffaa00")(`Inbound flagged [${mhgIn.type}]: sender=${_sid} thread=${_tid} — ${mhgIn.reason}`));
+        // For thread floods, drop immediately without processing
+        if (mhgIn.type === "thread_flood") return;
+      }
     }
   } catch (_) {}
 

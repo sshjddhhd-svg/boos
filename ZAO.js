@@ -1524,7 +1524,13 @@ async function onBot({ models }) {
             };
           } catch (e) { out.keepAlive = { error: e.message }; }
 
-          // Overall health score (0–9)
+          // 10 · Message hash guard
+          try {
+            const mhg = require('./includes/messageHashGuard');
+            out.messageHashGuard = mhg.getStats();
+          } catch (e) { out.messageHashGuard = { error: e.message }; }
+
+          // Overall health score (0–10)
           let healthy = 0;
           try { if (!out.mqttHealth?.restartCount || out.mqttHealth.restartCount < 3) healthy++; } catch (_) {}
           try { if (out.networkProbe?.reachable) healthy++; } catch (_) {}
@@ -1535,7 +1541,8 @@ async function onBot({ models }) {
           try { if (!out.sandbox?.totalOffenders) healthy++; } catch (_) {}
           try { if ((out.disk?.cwd?.usedPct || 0) < 80) healthy++; } catch (_) {}
           try { if (out.keepAlive?.sessionAlive) healthy++; } catch (_) {}
-          out._score = { healthy, total: 9, pct: Math.round((healthy / 9) * 100) };
+          try { if (!out.messageHashGuard?.threadsCooled && !out.messageHashGuard?.sendersCooled) healthy++; } catch (_) {}
+          out._score = { healthy, total: 10, pct: Math.round((healthy / 10) * 100) };
 
           return _json(res, out);
         }
