@@ -232,13 +232,60 @@ select option{background:var(--bg3)}
 .show-pw{cursor:pointer;font-size:11px;color:var(--sub);float:right;margin-top:-1px}
 .show-pw:hover{color:var(--c)}
 .cookies-note{font-size:11px;color:var(--sub);margin-top:6px;line-height:1.6;padding:10px 12px;background:rgba(255,193,7,.04);border:1px solid rgba(255,193,7,.15);border-radius:8px}
+
+/* ── Hamburger ── */
+.hamburger{display:none;flex-direction:column;justify-content:center;gap:5px;width:36px;height:36px;padding:6px;cursor:pointer;background:var(--bg3);border:1px solid var(--bdr2);border-radius:8px;flex-shrink:0}
+.hamburger span{display:block;height:2px;background:var(--text);border-radius:2px;transition:all .25s}
+
+/* ── Sidebar overlay ── */
+.sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99;backdrop-filter:blur(2px)}
+.sidebar-overlay.open{display:block}
+
+/* ── Mobile responsive ── */
+@media(max-width:768px){
+  html,body{overflow:auto}
+  .layout{flex-direction:column;height:auto;min-height:100vh}
+  .sidebar{
+    position:fixed;top:0;left:0;bottom:0;z-index:100;
+    transform:translateX(-100%);transition:transform .28s cubic-bezier(.4,0,.2,1);
+    width:260px;min-width:260px;overflow-y:auto
+  }
+  .sidebar.open{transform:translateX(0)}
+  .main{height:100vh;display:flex;flex-direction:column}
+  .hamburger{display:flex}
+  .topbar{padding:0 12px;gap:8px}
+  .topbar-right{gap:6px}
+  .uptime-chip{display:none}
+  .btn.btn-warn.btn-sm span.btn-label{display:none}
+  .stats-strip{overflow-x:auto;flex-wrap:nowrap}
+  .stats-strip .stat-item{min-width:90px;padding:6px 10px}
+  .stat-label{font-size:9px}
+  .stat-value{font-size:12px}
+  .tab-panel{padding:14px}
+  #log-terminal{height:calc(100vh - 260px)}
+  .row2{grid-template-columns:1fr}
+  .row3{grid-template-columns:1fr}
+  .tier-grid{grid-template-columns:1fr}
+  .section-grid{grid-template-columns:1fr}
+  .health-grid{grid-template-columns:repeat(2,1fr)}
+  .cmd-grid{grid-template-columns:1fr}
+  .page-title{font-size:13px}
+  .restart-btn{padding:5px 10px;font-size:11px}
+  #config-editor{min-height:300px}
+}
+@media(max-width:480px){
+  .health-grid{grid-template-columns:1fr}
+  .stats-strip .stat-item{min-width:70px;padding:5px 8px}
+  .topbar-right .btn{padding:5px 8px;font-size:11px}
+}
 </style>
 </head>
 <body>
+<div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
 <div class="layout">
 
   <!-- ── Sidebar ── -->
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar">
     <div class="brand">
       <div class="brand-logo">
         <div class="brand-icon">⚡</div>
@@ -280,6 +327,9 @@ select option{background:var(--bg3)}
 
     <!-- Topbar -->
     <div class="topbar">
+      <button class="hamburger" onclick="toggleSidebar()" aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
       <div class="page-title" id="page-title">📡 Listener</div>
       <div class="topbar-right">
         <span class="uptime-chip" id="uptime-display"></span>
@@ -688,6 +738,18 @@ function toast(msg, type) {
   t._t = setTimeout(() => t.className = '', 3200);
 }
 
+// ─── Sidebar toggle (mobile) ────────────────────────────────
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  const ov = document.getElementById('sidebar-overlay');
+  const open = sb.classList.toggle('open');
+  ov.classList.toggle('open', open);
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebar-overlay').classList.remove('open');
+}
+
 // ─── Tab navigation ─────────────────────────────────────────
 const tabTitles = {
   listener:   '📡 Listener',
@@ -720,6 +782,7 @@ document.querySelectorAll('.nav-item').forEach(el => {
     if (tab === 'checkpoint')  { loadCheckpoint(); }
     if (tab === 'guards')      { loadGuards(); }
     if (tab === 'crashes')     { loadCrashes(); }
+    closeSidebar();
   });
 });
 
@@ -1358,17 +1421,25 @@ async function loadHealth() {
 }
 
 // ─── Restart ─────────────────────────────────────────────────
-function restartBot() {
+async function restartBot() {
   if (!confirm('Restart the ZAO bot? It will reconnect automatically.')) return;
-  fetch('/api/bot/restart', { method: 'POST' }).catch(() => {});
-  toast('Restart signal sent…', 'warn');
+  try {
+    const r = await fetch('/api/restart', { method: 'POST' });
+    const d = await r.json();
+    if (d.ok) toast('Restart signal sent ✓', 'warn');
+    else toast('Restart failed: ' + (d.error || 'unknown'), 'err');
+  } catch (_) { toast('Could not reach server', 'err'); }
 }
 
 // ─── Shutdown ────────────────────────────────────────────────
-function shutdownBot() {
+async function shutdownBot() {
   if (!confirm('Shutdown ZAO completely? Main.js watchdog will be stopped. You must restart the workflow manually.')) return;
-  fetch('/api/bot/shutdown', { method: 'POST' }).catch(() => {});
-  toast('Shutdown signal sent…', 'err');
+  try {
+    const r = await fetch('/api/shutdown', { method: 'POST' });
+    const d = await r.json();
+    if (d.ok) toast('Shutdown signal sent ✓', 'err');
+    else toast('Shutdown failed: ' + (d.error || 'unknown'), 'err');
+  } catch (_) { toast('Shutdown sent (connection closed)', 'err'); }
 }
 
 // ─── Stats Tab ───────────────────────────────────────────────

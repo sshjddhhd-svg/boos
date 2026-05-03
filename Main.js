@@ -367,6 +367,24 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    if (pathname === '/api/restart' && method === 'POST') {
+      log('PANEL', 'Restart requested via panel');
+      appendLog('[PANEL] Restart requested via panel UI');
+      jsonRes(res, { ok: true, message: 'Restart signal sent' });
+      if (botChild) {
+        try { botChild.kill('SIGTERM'); } catch (_) {}
+      }
+      return;
+    }
+
+    if (pathname === '/api/shutdown' && method === 'POST') {
+      log('PANEL', 'Shutdown requested via panel');
+      appendLog('[PANEL] Shutdown requested via panel UI');
+      jsonRes(res, { ok: true, message: 'Shutdown signal sent' });
+      setTimeout(() => shutdown('PANEL'), 500);
+      return;
+    }
+
     if (pathname.startsWith('/api/bot/')) {
       const botPath = pathname.replace('/api', '');
       const body = (method === 'POST' || method === 'PUT') ? await readBody(req) : null;
