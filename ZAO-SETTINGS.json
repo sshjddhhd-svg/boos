@@ -10,27 +10,27 @@
 
     "humanTyping": {
         "enable": true,
-        "minDelay": 800,
-        "maxDelay": 4200,
-        "charsPerSecond": 12,
-        "jitterPercent": 30,
-        "nightModeMultiplier": 2.2,
-        "thinkingPauseChance": 0.18,
-        "thinkingPauseMs": 1800,
-        "_note": "محاكاة الطباعة البشرية. nightModeMultiplier يضرب التأخير ليلاً. thinkingPauseChance احتمال توقف مؤقت بين 0-1."
+        "minDelay": 1400,
+        "maxDelay": 6500,
+        "charsPerSecond": 9,
+        "jitterPercent": 35,
+        "nightModeMultiplier": 2.8,
+        "thinkingPauseChance": 0.28,
+        "thinkingPauseMs": 2400,
+        "_note": "v2 TUNED — slower, more human typing. charsPerSecond lowered 12→9 (avg human). minDelay 800→1400ms, maxDelay 4200→6500ms. thinkingPauseChance raised 0.18→0.28. nightModeMultiplier raised 2.2→2.8. These values reduce the \"instant-reply\" bot detection signal."
     },
 
     "humanSim": {
         "enable": true,
-        "firstCycleMinMin": 8,
-        "firstCycleMaxMin": 15,
-        "cycleMinMin": 20,
-        "cycleMaxMin": 38,
-        "jitterMin": 4,
-        "maxActionsPerCycle": 3,
-        "interActionMinSec": 6,
-        "interActionMaxSec": 28,
-        "realActivityGapMin": 3,
+        "firstCycleMinMin": 12,
+        "firstCycleMaxMin": 22,
+        "cycleMinMin": 28,
+        "cycleMaxMin": 58,
+        "jitterMin": 6,
+        "maxActionsPerCycle": 2,
+        "interActionMinSec": 12,
+        "interActionMaxSec": 45,
+        "realActivityGapMin": 5,
         "browsing": true,
         "stories": true,
         "search": true,
@@ -40,7 +40,7 @@
         "nightMode": true,
         "logVerbose": false,
         "searchTerms": [],
-        "_note": "Human Activity Simulator v2.0. Performs 17 realistic FB actions (newsfeed browse, reels, stories, search, profile visits, marketplace, groups, GraphQL feed scroll, inbox read, etc.) during idle periods. searchTerms: override the built-in Arabic+English pool. nightMode: max 1 action between 00:00-06:00. logVerbose: log every action detail."
+        "_note": "Human Activity Simulator v4 TUNED — more conservative for old accounts. firstCycle raised to 12-22min (cold start buffer). cycleMin/Max raised to 28-58min (longer between activity bursts). maxActionsPerCycle reduced 3→2. interAction delays widened to 12-45s. These settings reduce the pattern-regularity detection signal."
     },
 
     "mqttHealthCheck": {
@@ -170,7 +170,7 @@
     "PASSWORD": "Yassin_2026",
     "FCAOption": {
         "forceLogin": false,
-        "online": true,
+        "online": false,
         "listenEvents": true,
         "selfListen": false,
         "autoMarkRead": false,
@@ -179,13 +179,13 @@
         "simulateTyping": true,
         "randomUserAgent": false,
         "persona": "desktop",
-        "maxConcurrentRequests": 2,
-        "maxRequestsPerMinute": 20,
-        "requestCooldownMs": 60000,
+        "maxConcurrentRequests": 1,
+        "maxRequestsPerMinute": 14,
+        "requestCooldownMs": 90000,
         "errorCacheTtlMs": 300000,
         "logging": false,
-        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-        "_note": "Tuned to match the long-lived Holo/White profile. autoMarkRead/autoMarkDelivery=false drastically reduces FB API surface (each incoming msg used to spawn an extra read-receipt request — major detection vector). randomUserAgent=false because we already pin a fixed UA."
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36",
+        "_note": "TUNED for anti-detection on old (2011) account. online=false — OnlinePresenceEngine controls online state instead (prevents 24/7 datacenter-online signal). userAgent updated Chrome/124→Chrome/135 (current). maxConcurrentRequests 2→1 (sequential = less bot-like). maxRequestsPerMinute 20→14. requestCooldownMs 60s→90s. UA is also overridden at runtime by stealthEngine fingerprint sync in listen.js."
     },
     "nkxModern": {
         "enabled": true,
@@ -228,13 +228,15 @@
         "nightModeEnd": 6,
         "nightModeSlowdown": true,
         "burstProtection": true,
-        "burstThreshold": 5,
-        "burstCooldownMs": 8000,
+        "burstThreshold": 4,
+        "burstWindowMs": 30000,
+        "burstCooldownMs": 14000,
         "rotateUserAgentOnReconnect": true,
         "diversePingEndpoints": true,
         "randomizeReadReceipts": true,
-        "readReceiptDelay": 1500,
-        "_note": "Custom stealth engine. nightMode slows responses 1am-6am. burstProtection throttles rapid incoming messages."
+        "readReceiptDelay": 2500,
+        "mirrorReactions": false,
+        "_note": "TUNED v2 — burstThreshold lowered 5→4 (trips sooner). burstWindowMs explicit (30s). burstCooldownMs raised 8000→14000ms (longer cooldown after burst). readReceiptDelay raised 1500→2500ms (more human). mirrorReactions explicit false (was a known ban vector)."
     },
     "version": "1.2.14",
     "help": {

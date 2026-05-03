@@ -139,6 +139,14 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
   try {
     const { globalStealthEngine } = require('./stealthEngine');
     global._stealthEngine = globalStealthEngine;
+    // Sync the stealth engine's locked fingerprint UA to the FCA API so
+    // the HTTP layer and the stealth fingerprint agree on the same UA string.
+    try {
+      const fp = globalStealthEngine.getFingerprint();
+      if (fp && fp.ua && typeof api.setOptions === 'function') {
+        api.setOptions({ userAgent: fp.ua });
+      }
+    } catch (_) {}
   } catch (_) {}
 
   // ── Shared context object passed to all handler factories ────
