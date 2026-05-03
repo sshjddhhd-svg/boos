@@ -1,0 +1,82 @@
+Upgrade and stabilize the system across UI, automation behavior, and Dev Center architecture with the following requirements:
+
+1. Mobile UI / Panel Fix (Critical)
+Resolve the blur/overlay issue when opening the panel via the hamburger menu on mobile devices.
+Ensure:
+Proper z-index layering
+No unintended backdrop blur stacking
+Smooth open/close transitions
+If fixing the current design is inefficient, rebrand/rebuild the panel UI to be:
+Fully responsive (mobile-first)
+Consistent across mobile and desktop
+Lightweight (no heavy visual effects that break on mobile GPUs)
+
+👉 Deliver either:
+
+A direct fix OR
+A redesigned responsive panel system
+2. Human Simulation System (High Priority)
+
+Current issue: bot gets detected within ~9 hours even on aged accounts.
+
+Audit whether the current human simulation system:
+Is actually active
+Is properly randomized
+Is applied consistently across all actions
+If NOT working:
+Fully implement and wire a complete system
+If PARTIALLY working:
+Upgrade it with:
+Behavioral randomness (timing, delays, patterns)
+Non-deterministic interaction flows
+Session variability (breaks, idle time, action bursts)
+Input simulation realism (mouse movement curves, typing patterns, etc.)
+Goal:
+Significantly extend detection time
+Avoid repetitive or bot-like signatures
+3. Dev Center Simplification
+Remove all Railway-related functionality:
+Delete deploy endpoints
+Remove UI buttons and status tracking
+Keep only:
+GitHub integration (commit, push, revert)
+AI code generation + diff + apply workflow
+
+👉 Railway should remain passive (auto-deploy via repo changes)
+
+4. Cross-Bot System Integration (/white → ZAO)
+
+Use the /white directory as a reference implementation to improve ZAO:
+
+Areas to extract and enhance:
+Security systems
+Human simulation systems
+Panel & dashboard architecture
+Dev Center improvements
+Requirements:
+Do NOT blindly copy — adapt and improve
+Merge best patterns into ZAO cleanly
+Maintain consistency in architecture
+5. E2EE System Completion
+Analyze the near-complete E2EE implementation in /white
+Use it to:
+Fix gaps in ZAO’s E2EE system
+Achieve either:
+Full completion, or
+Near-production-grade robustness
+Ensure:
+Proper key handling
+Secure message flow
+No plaintext leaks at any stage
+6. General Constraints
+Maintain clean, modular architecture
+Avoid breaking existing working systems
+All major changes must:
+Be reviewable via diff (Dev Center compatible)
+Be reversible (git-safe)
+Expected Outcome
+Fully responsive, stable panel (mobile + desktop)
+Stronger, believable human simulation system
+Cleaner Dev Center (GitHub-only workflow)
+Improved ZAO system using /white as a catalyst
+Near-complete or complete E2EE implementation

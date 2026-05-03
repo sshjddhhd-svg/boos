@@ -790,6 +790,15 @@ async function onBot({ models }) {
     logger.log([{ message: '[ HUMAN-SIM ]: ', color: ['red','cyan'] }, { message: 'Failed to start: ' + _e.message, color: 'yellow' }]);
   }
 
+  // 2c. Human Stealth — proactive presence cycling, mobile browsing, session breaks
+  try {
+    const humanStealth = require('./includes/humanStealth');
+    humanStealth.start(_api);
+    global._humanStealth = humanStealth;
+  } catch (_e) {
+    logger.log([{ message: '[ HUMAN-STEALTH ]: ', color: ['red','cyan'] }, { message: 'Failed to start: ' + _e.message, color: 'yellow' }]);
+  }
+
   // 3. IP Reputation Monitor — datacenter IP detection + admin alert
   try {
     const ipMonitor = require('./includes/IpReputationMonitor');

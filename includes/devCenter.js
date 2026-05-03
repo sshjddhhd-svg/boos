@@ -10,9 +10,7 @@ const CONFIG_PATH = path.join(ROOT, 'devcenter.config.json');
 const DEFAULT_CONFIG = {
   openrouterModel : 'anthropic/claude-3.5-sonnet',
   githubRepo      : '',
-  githubBranch    : 'main',
-  railwayProjectId: '',
-  railwayServiceId: ''
+  githubBranch    : 'main'
 };
 
 // ─── Config ──────────────────────────────────────────────────
@@ -36,10 +34,7 @@ function configStatus(cfg) {
     openrouterApiKeySet: !!(process.env.OPENROUTER_API_KEY || cfg.openrouterApiKey),
     githubRepo        : cfg.githubRepo   || '',
     githubBranch      : cfg.githubBranch || 'main',
-    githubTokenSet    : !!(process.env.GITHUB_TOKEN  || cfg.githubToken),
-    railwayProjectId  : cfg.railwayProjectId || '',
-    railwayServiceId  : cfg.railwayServiceId || '',
-    railwayTokenSet   : !!(process.env.RAILWAY_TOKEN || cfg.railwayToken)
+    githubTokenSet    : !!(process.env.GITHUB_TOKEN  || cfg.githubToken)
   };
 }
 
@@ -352,30 +347,9 @@ function gitRevert() {
   } catch (e) { return { ok: false, error: e.message }; }
 }
 
-// ─── Railway ─────────────────────────────────────────────────
-
-async function triggerRailwayDeploy(cfg) {
-  const token     = process.env.RAILWAY_TOKEN || cfg.railwayToken || '';
-  const projectId = cfg.railwayProjectId || '';
-  const serviceId = cfg.railwayServiceId || '';
-  if (!token)     throw new Error('Railway token not configured');
-  if (!projectId || !serviceId) throw new Error('Railway project ID and service ID are required');
-
-  const axios = require('axios');
-  const query = `mutation { deploymentCreate(input: { projectId: "${projectId}", serviceId: "${serviceId}" }) { id status } }`;
-  const res = await axios.post('https://backboard.railway.app/graphql/v2', { query }, {
-    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-    timeout: 30000
-  });
-  if (res.data.errors) throw new Error(res.data.errors.map(e => e.message).join('; '));
-  const dep = res.data.data && res.data.data.deploymentCreate;
-  return { ok: true, deploymentId: dep && dep.id, status: dep && dep.status };
-}
-
 module.exports = {
   readConfig, saveConfig, configStatus,
   loadContextFiles, callOpenRouter,
   prepareChangesWithDiff, applyChanges,
-  gitStatus, gitCommitAndPush, gitRevert,
-  triggerRailwayDeploy
+  gitStatus, gitCommitAndPush, gitRevert
 };

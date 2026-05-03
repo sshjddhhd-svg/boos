@@ -243,26 +243,43 @@ select option{background:var(--bg3)}
 
 /* ── Mobile responsive ── */
 @media(max-width:768px){
-  html,body{overflow:auto}
+  html,body{overflow-x:hidden;overflow-y:auto;height:auto}
   .layout{flex-direction:column;height:auto;min-height:100vh}
   .sidebar{
     position:fixed;top:0;left:0;bottom:0;z-index:100;
     transform:translateX(-100%);transition:transform .28s cubic-bezier(.4,0,.2,1);
-    width:260px;min-width:260px;overflow-y:auto
+    width:80%;max-width:280px;min-width:220px;overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+    backdrop-filter:none;-webkit-backdrop-filter:none
   }
   .sidebar.open{transform:translateX(0)}
-  .main{height:100vh;display:flex;flex-direction:column}
+  .sidebar-overlay{
+    -webkit-tap-highlight-color:transparent;
+    backdrop-filter:none;-webkit-backdrop-filter:none
+  }
+  .main{flex:1;display:flex;flex-direction:column;height:auto;min-height:0}
+  /* On mobile tabs are normal flow — not absolutely positioned */
+  .content{overflow:visible;position:static;flex:unset}
+  .tab-panel{
+    position:static;overflow-y:visible;
+    padding:14px;display:none;animation:fadeIn .2s ease
+  }
+  .tab-panel.active{display:block}
   .hamburger{display:flex}
-  .topbar{padding:0 12px;gap:8px;backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(13,16,32,.97)}
+  .topbar{
+    padding:0 12px;gap:8px;
+    backdrop-filter:none;-webkit-backdrop-filter:none;
+    background:rgba(13,16,32,.97);
+    position:sticky;top:0;z-index:50
+  }
   .topbar-right{gap:6px}
   .uptime-chip{display:none}
   .btn.btn-warn.btn-sm span.btn-label{display:none}
-  .stats-strip{overflow-x:auto;flex-wrap:nowrap}
+  .stats-strip{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch}
   .stats-strip .stat-item{min-width:90px;padding:6px 10px}
   .stat-label{font-size:9px}
   .stat-value{font-size:12px}
-  .tab-panel{padding:14px}
-  #log-terminal{height:calc(100vh - 260px)}
+  #log-terminal{height:60vh;min-height:260px}
   .row2{grid-template-columns:1fr}
   .row3{grid-template-columns:1fr}
   .tier-grid{grid-template-columns:1fr}
@@ -277,6 +294,7 @@ select option{background:var(--bg3)}
   .health-grid{grid-template-columns:1fr}
   .stats-strip .stat-item{min-width:70px;padding:5px 8px}
   .topbar-right .btn{padding:5px 8px;font-size:11px}
+  .sidebar{width:88%;max-width:none}
 }
 
 /* ── Dev Center ── */
@@ -794,22 +812,8 @@ select option{background:var(--bg3)}
               </div>
             </div>
             <div>
-              <div class="field">
-                <label>Railway Token</label>
-                <div class="dc-key-row">
-                  <input type="password" id="dc-rw-token" placeholder="Railway API token…"/>
-                  <span class="dc-key-badge dc-key-unset" id="dc-rw-status">Not set</span>
-                </div>
-              </div>
-              <div class="field">
-                <label>Railway Project ID</label>
-                <input type="text" id="dc-rw-project" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/>
-              </div>
-              <div class="field">
-                <label>Railway Service ID</label>
-                <input type="text" id="dc-rw-service" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/>
-              </div>
               <div class="dc-note">🔒 Secrets (tokens &amp; API keys) are stored server-side only and are never sent to the browser.</div>
+              <div class="dc-note" style="margin-top:8px">🚀 Deployment is handled automatically by Railway when you push to GitHub. Use <strong>Commit &amp; Push</strong> below to trigger a new deploy.</div>
             </div>
           </div>
           <div id="dc-config-msg" class="fmsg" style="margin-top:10px"></div>
@@ -843,7 +847,7 @@ select option{background:var(--bg3)}
 
         <!-- Git & Deploy -->
         <div class="card">
-          <div class="card-title"><span class="ti">🔀</span> Git &amp; Deploy
+          <div class="card-title"><span class="ti">🔀</span> Git &amp; GitHub
             <button class="btn btn-ghost btn-xs ml-auto" onclick="dcLoadGitStatus()">↺ Refresh</button>
           </div>
           <div id="dc-git-status-box" class="dc-git-box" style="margin-bottom:14px;color:var(--sub)">Click Refresh to load git status…</div>
@@ -853,7 +857,6 @@ select option{background:var(--bg3)}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn btn-success" onclick="dcCommit()">📤 Commit &amp; Push to GitHub</button>
-            <button class="btn btn-purple" onclick="dcDeploy()">🚀 Deploy to Railway</button>
             <button class="btn btn-danger btn-sm" onclick="dcRevert()">⏪ Revert Last Commit</button>
           </div>
           <div id="dc-deploy-msg" class="dc-deploy-msg"></div>
@@ -2228,13 +2231,10 @@ async function dcLoadConfig() {
 function _dcApplyStatus(s) {
   _dcSetBadge('dc-or-status', s.openrouterApiKeySet);
   _dcSetBadge('dc-gh-status', s.githubTokenSet);
-  _dcSetBadge('dc-rw-status', s.railwayTokenSet);
   const mdl = document.getElementById('dc-model');
   if (mdl && s.openrouterModel) mdl.value = s.openrouterModel;
   _dcVal('dc-gh-repo',    s.githubRepo    || '');
   _dcVal('dc-gh-branch',  s.githubBranch  || 'main');
-  _dcVal('dc-rw-project', s.railwayProjectId || '');
-  _dcVal('dc-rw-service', s.railwayServiceId || '');
 }
 
 function _dcSetBadge(id, isSet) {
@@ -2256,10 +2256,7 @@ async function dcSaveConfig() {
     openrouterApiKey : document.getElementById('dc-or-key').value,
     githubToken      : document.getElementById('dc-gh-token').value,
     githubRepo       : document.getElementById('dc-gh-repo').value.trim(),
-    githubBranch     : document.getElementById('dc-gh-branch').value.trim() || 'main',
-    railwayToken     : document.getElementById('dc-rw-token').value,
-    railwayProjectId : document.getElementById('dc-rw-project').value.trim(),
-    railwayServiceId : document.getElementById('dc-rw-service').value.trim()
+    githubBranch     : document.getElementById('dc-gh-branch').value.trim() || 'main'
   };
   try {
     const r = await fetch('/api/devcenter/config', {
@@ -2269,7 +2266,7 @@ async function dcSaveConfig() {
     if (r.ok) {
       _dcApplyStatus(r.status);
       // Clear password fields after save
-      ['dc-or-key','dc-gh-token','dc-rw-token'].forEach(id => _dcVal(id, ''));
+      ['dc-or-key','dc-gh-token'].forEach(id => _dcVal(id, ''));
       msg.className = 'fmsg ok'; msg.textContent = '✓ Config saved!'; msg.style.display = 'block';
       toast('Config saved', 'ok');
     } else {
@@ -2460,20 +2457,6 @@ async function dcCommit() {
       dcLoadGitStatus();
     } else throw new Error(r.error || 'Commit failed');
   } catch (e) { _dcDeployStatus(deploy, 'err', '✗ ' + e.message); toast('Push failed', 'err'); }
-}
-
-// ── Deploy ───────────────────────────────────────────────────
-async function dcDeploy() {
-  const deploy = document.getElementById('dc-deploy-msg');
-  if (!confirm('Deploy to Railway?\n\nThis will trigger a new deployment using the latest pushed commit.')) return;
-  _dcDeployStatus(deploy, 'pending', '⏳ Triggering Railway deployment…');
-  try {
-    const r = await fetch('/api/devcenter/deploy', { method: 'POST' }).then(r => r.json());
-    if (r.ok) {
-      _dcDeployStatus(deploy, 'ok', `✓ Deployment triggered! ID: ${r.deploymentId || '—'} · Status: ${r.status || 'queued'}`);
-      toast('Deployment triggered ✓', 'ok');
-    } else throw new Error(r.error || 'Deploy failed');
-  } catch (e) { _dcDeployStatus(deploy, 'err', '✗ ' + e.message); toast('Deploy failed', 'err'); }
 }
 
 // ── Revert ───────────────────────────────────────────────────

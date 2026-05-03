@@ -379,7 +379,7 @@ const server = http.createServer(async (req, res) => {
 
       if (sub === 'config' && method === 'POST') {
         const body = JSON.parse(await readBody(req));
-        const SECRET_FIELDS = ['openrouterApiKey', 'githubToken', 'railwayToken'];
+        const SECRET_FIELDS = ['openrouterApiKey', 'githubToken'];
         const current = dc.readConfig();
         const next = { ...current };
         Object.entries(body).forEach(([k, v]) => {
@@ -427,12 +427,6 @@ const server = http.createServer(async (req, res) => {
       if (sub === 'revert' && method === 'POST') {
         const result = dc.gitRevert();
         if (result.ok) log('DEVCENTER', `Reverted to: ${result.lastCommit}`);
-        return jsonRes(res, result);
-      }
-
-      if (sub === 'deploy' && method === 'POST') {
-        const cfg = dc.readConfig();
-        const result = await dc.triggerRailwayDeploy(cfg);
         return jsonRes(res, result);
       }
 
