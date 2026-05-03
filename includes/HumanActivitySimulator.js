@@ -194,6 +194,33 @@ function _deriveBurstWindow() {
   return { gap, threadStats };
 }
 
+function _getRelationshipWeight(threadID) {
+  const id = String(threadID || "");
+  if (!id) return 1;
+  const recent = _sessionPatternLog.slice(0, 12).filter(x => x && String(x.threadID || x.thread || "") === id).length;
+  const hintMatch = _lastRealThreadHint && _lastRealThreadHint === id ? 2 : 0;
+  return 1 + Math.min(3, recent + hintMatch) * 0.25;
+}
+
+function _applyMoodDrift(action) {
+  const tod = _timeOfDay();
+  if (tod === "late" || tod === "night") {
+    action.baseWeight *= 0.85;
+  } else if (tod === "morning") {
+    action.baseWeight *= 1.08;
+  } else if (tod === "evening") {
+    action.baseWeight *= 1.12;
+  }
+  if (_activityPressure > 0.7) action.baseWeight *= 0.88;
+  return action;
+}
+
+function _shouldSlowForPressure(actionType) {
+  const exempt = new Set(["motor", "motor2", "nicknames", "nm"]);
+  if (exempt.has(actionType)) return false;
+  return _activityPressure >= 0.6 || _consecutiveErrors >= 2;
+}
+
 function _loadSettings() {
   try {
     const cfg = JSON.parse(require("fs").readFileSync("ZAO-SETTINGS.json", "utf8"));
@@ -818,7 +845,7 @@ function _pickActions(n, isBurst, onlineNow) {
   if (!eligible.length) return [];
 
   const weighted = eligible.map(a => ({
-    ...a,
+    ..._applyMoodDrift({ ...a }),
     weight: _todWeight(a.type, a.baseWeight)
   }));
 
@@ -939,6 +966,8 @@ async function _runCycle(isBurst) {
         }
         _lastRealThreadHint = threadStats.recent[0] || _lastRealThreadHint;
         _recordAction(action.type, typeof result === "string" ? result : "", true);
+      } else if (_shouldSlowForPressure(action.type)) {
+        await _sleep(_ms(_rndF(45, 120)));
       }
     } catch (err) {
       _consecutiveErrors++;
