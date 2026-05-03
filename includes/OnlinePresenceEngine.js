@@ -188,11 +188,16 @@ function _buildDaySchedule() {
   for (const s of picked) {
     const startMin = _rnd(s.earliest, s.latest);
     const isLong   = !s.forceShort && Math.random() < Math.max(0.05, Math.min(0.9, longChance + patternLongBoost));
-    const isMicro = !isLong && Math.random() < (_cfg.microOnlineChance || 0.15) * (patternKind === "night" ? 1.35 : 1.0);
-    const isIdle  = !isLong && !isMicro && Math.random() < (_cfg.idleOnlineChance || 0.20) * (threadCount > 20 ? 1.1 : 1.0);
+    const isMicro  = !isLong && Math.random() < (_cfg.microOnlineChance || 0.15) * (patternKind === "night" ? 1.35 : 1.0);
+    const isIdle   = !isLong && !isMicro && Math.random() < (_cfg.idleOnlineChance || 0.20) * (threadCount > 20 ? 1.1 : 1.0);
+    // Seen-only: brief online just to mark messages seen — no actions, no bursts
+    const seenOnlyChance = _cfg.seenOnlyChance || 0.12;
+    const isSeen   = !isLong && !isMicro && !isIdle && Math.random() < seenOnlyChance;
 
     let durMin;
-    if (isMicro) {
+    if (isSeen) {
+      durMin = _rnd(1, 3);  // 1-3 minutes — just enough to mark seen and leave
+    } else if (isMicro) {
       durMin = _rnd((_cfg.microOnlineDuration && _cfg.microOnlineDuration[0]) || 1,
                     (_cfg.microOnlineDuration && _cfg.microOnlineDuration[1]) || 3);
     } else if (isIdle) {
@@ -214,7 +219,8 @@ function _buildDaySchedule() {
         durationMs,
         isLong,
         isMicro,
-        isIdle
+        isIdle,
+        isSeen
       });
     }
   }
@@ -228,7 +234,7 @@ function _buildDaySchedule() {
   _log(`Daily schedule built (${weekend ? "WEEKEND" : "weekday"}) — ${sessions.length} session(s): ${
     sessions.map(s => {
       const d = new Date(s.startMs);
-      const tag = s.isMicro ? "[MICRO]" : (s.isIdle ? "[IDLE]" : (s.isLong ? "[LONG]" : ""));
+      const tag = s.isSeen ? "[SEEN]" : (s.isMicro ? "[MICRO]" : (s.isIdle ? "[IDLE]" : (s.isLong ? "[LONG]" : "")));
       return `${d.getHours().toString().padStart(2,"0")}:${d.getMinutes().toString().padStart(2,"0")}(${Math.round(s.durationMs/60000)}m)${tag}`;
     }).join(", ")
   }`);
@@ -376,10 +382,20 @@ async function _goOnline(session) {
   global._botOnline     = true;
   _sessionCount++;
 
-  const tag = session.isMicro ? " [MICRO]" : (session.isIdle ? " [IDLE]" : (session.isLong ? " [LONG]" : ""));
-  const modeTag = session.isMicro ? ' [MICRO]' : (session.isIdle ? ' [IDLE]' : (session.isLong ? ' [LONG]' : ''));
+  const modeTag = session.isSeen ? " [SEEN]" : (session.isMicro ? " [MICRO]" : (session.isIdle ? " [IDLE]" : (session.isLong ? " [LONG]" : "")));
   _log(`Going ONLINE — session "${session.label}" (${Math.round(session.durationMs / 60000)} min)${modeTag}`);
   _recordStatus("online", session.label);
+
+  // ── Seen-only session: mark everything read then leave — no bursts, no typing ──
+  if (session.isSeen) {
+    await _markQueuedSeen();
+    _log(`Seen-only session "${session.label}" — marked seen, going offline shortly.`, true);
+    _currentTimer = setTimeout(() => {
+      _goOffline(session.durationMs);
+    }, session.durationMs);
+    if (typeof _currentTimer.unref === "function") _currentTimer.unref();
+    return;
+  }
 
   // First burst — simulate "just opened the app" activity (skip for idle-online)
   if (!session.isIdle) {

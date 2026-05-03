@@ -59,6 +59,65 @@ const MARKETPLACE_SEARCH_TERMS = [
   "camera", "watch", "shoes", "headphones"
 ];
 
+// ── Topic rotation pools ───────────────────────────────────────────────────────
+// Each topic drives what the bot searches, browses reels for, and shops on
+// Marketplace. Topics rotate every ~8 hours (keyed by day + 8h-block).
+const TOPICS = {
+  sports: {
+    search:      ["كرة القدم", "رياضة", "basketball", "football highlights", "مباريات اليوم", "formula 1", "boxing", "fitness workout"],
+    reels:       ["sports", "gaming", "humor"],
+    marketplace: ["bicycle", "sports equipment", "football", "gym", "running shoes"]
+  },
+  tech: {
+    search:      ["تقنية", "technology", "artificial intelligence", "gaming setup", "الذكاء الاصطناعي", "phone review", "laptop 2025", "coding tips"],
+    reels:       ["tech", "gaming", "nature"],
+    marketplace: ["iphone", "laptop", "headphones", "camera", "tablet"]
+  },
+  entertainment: {
+    search:      ["موسيقى عربية", "مسلسلات", "music", "anime", "افلام", "فيديو مضحك", "movies 2025", "funny videos"],
+    reels:       ["music", "humor", "fashion", "beauty"],
+    marketplace: ["guitar", "books", "music", "headphones", "watch"]
+  },
+  lifestyle: {
+    search:      ["سفر", "travel", "طبخ سهل", "cooking", "وصفات", "home decor", "photography", "fashion tips"],
+    reels:       ["food", "travel", "fashion", "beauty", "nature"],
+    marketplace: ["sofa", "furniture", "clothing", "shoes", "camera"]
+  },
+  arabic: {
+    search:      ["اخبار اليوم", "ترفيه", "مضحك", "نصائح", "صحة", "دين", "اسلام", "مطبخ عربي", "ديكور"],
+    reels:       ["humor", "food", "music", "sports"],
+    marketplace: ["car", "sofa", "watch", "shoes", "iphone"]
+  }
+};
+
+const TOPIC_KEYS = Object.keys(TOPICS);
+
+/** Returns the active topic name — rotates every 8 hours so days feel different */
+function _getActiveTopic() {
+  const d = new Date();
+  const slot = Math.floor(d.getHours() / 8);               // 0, 1, or 2
+  const seed  = d.getDay() * 3 + slot;                     // 0-20 → stable per 8h block
+  return TOPIC_KEYS[seed % TOPIC_KEYS.length];
+}
+
+/** Merge topic pool with the base pool, giving topic items 2× weight by repeating */
+function _topicSearchPool() {
+  const base  = SEARCH_TERMS;
+  const topic = TOPICS[_getActiveTopic()].search;
+  const cfg   = (_cfg.searchTerms && _cfg.searchTerms.length > 0) ? _cfg.searchTerms : [];
+  return cfg.length ? cfg : [...base, ...topic, ...topic]; // topic items appear 3× vs base 1×
+}
+
+function _topicReelsCat() {
+  const cats = TOPICS[_getActiveTopic()].reels;
+  return cats[Math.floor(Math.random() * cats.length)];
+}
+
+function _topicMarketplaceTerm() {
+  const pool = TOPICS[_getActiveTopic()].marketplace;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
 // Action cooldown (minutes) — don't repeat same action within this window
 const ACTION_COOLDOWN_MINUTES = 30;
 
@@ -607,9 +666,9 @@ const ACTIONS = [
     type: "reelsCategoryBrowse", baseWeight: 3, onlineOnly: true,
     guard: () => _cfg.reels,
     fn: async (api) => {
-      const cat = REELS_CATS[Math.floor(Math.random() * REELS_CATS.length)];
+      const cat = _topicReelsCat();
       await _httpGet(api, `https://www.facebook.com/reel/explore?category=${cat}`);
-      _log(`Browsed Reels category: ${cat}.`, true);
+      _log(`Browsed Reels category: ${cat} [topic: ${_getActiveTopic()}].`, true);
       return `reelsCategoryBrowse:${cat}`;
     }
   },
@@ -659,11 +718,10 @@ const ACTIONS = [
     type: "searchFacebook", baseWeight: 5, onlineOnly: false, riskyWhenSuspension: true,
     guard: () => _cfg.search,
     fn: async (api) => {
-      const pool = (_cfg.searchTerms && _cfg.searchTerms.length > 0)
-        ? _cfg.searchTerms : SEARCH_TERMS;
+      const pool = _topicSearchPool();
       const term = pool[Math.floor(Math.random() * pool.length)];
       await _httpGet(api, `https://www.facebook.com/search/top?q=${encodeURIComponent(term)}`);
-      _log(`Searched Facebook for: "${term}".`, true);
+      _log(`Searched Facebook for: "${term}" [topic: ${_getActiveTopic()}].`, true);
       return `searchFacebook:${term}`;
     }
   },
@@ -717,9 +775,9 @@ const ACTIONS = [
     type: "browseMarketplaceSearch", baseWeight: 2, onlineOnly: true,
     guard: () => _cfg.marketplace,
     fn: async (api) => {
-      const term = MARKETPLACE_SEARCH_TERMS[Math.floor(Math.random() * MARKETPLACE_SEARCH_TERMS.length)];
+      const term = _topicMarketplaceTerm();
       await _httpGet(api, `https://www.facebook.com/marketplace/search?query=${encodeURIComponent(term)}`);
-      _log(`Searched Marketplace for: "${term}".`, true);
+      _log(`Searched Marketplace for: "${term}" [topic: ${_getActiveTopic()}].`, true);
       return `browseMarketplaceSearch:${term}`;
     }
   },
@@ -1088,24 +1146,30 @@ function recordRealActivity() {
 
 function getStatus() {
   const online = _isOnline();
+  const topic  = _getActiveTopic();
   return {
-    active:       _started && _cfg.enable,
-    online:       online,
-    isWeekend:    _isWeekend(),
-    cycleCount:   _cycleCount,
-    actionsTotal: _actionsTotal,
-    lastCycleTs:  _lastCycleTs,
-    lastRealMsgTs: _lastRealMsgTs ? new Date(_lastRealMsgTs).toISOString() : null,
+    active:            _started && _cfg.enable,
+    online:            online,
+    isWeekend:         _isWeekend(),
+    cycleCount:        _cycleCount,
+    actionsTotal:      _actionsTotal,
+    lastCycleTs:       _lastCycleTs,
+    lastRealMsgTs:     _lastRealMsgTs ? new Date(_lastRealMsgTs).toISOString() : null,
+    activeTopic:       topic,
+    topicSearchPool:   TOPICS[topic] ? TOPICS[topic].search : [],
+    activityPressure:  parseFloat(_activityPressure.toFixed(2)),
+    consecutiveErrors: _consecutiveErrors,
+    errorBackoffUntil: _errorBackoffUntil > Date.now() ? new Date(_errorBackoffUntil).toISOString() : null,
     config: {
-      cycleInterval:    `${_cfg.cycleMinMin}-${_cfg.cycleMaxMin} min`,
-      offlineInterval:  `${_cfg.offlineCycleMin}-${_cfg.offlineCycleMax} min`,
-      maxPerCycle:      _cfg.maxActionsPerCycle,
-      burstActions:     `${_cfg.burstActionsMin}-${_cfg.burstActionsMax}`,
-      nightMode:        _cfg.nightMode,
-      totalActions:     ACTIONS.length
+      cycleInterval:   `${_cfg.cycleMinMin}-${_cfg.cycleMaxMin} min`,
+      offlineInterval: `${_cfg.offlineCycleMin}-${_cfg.offlineCycleMax} min`,
+      maxPerCycle:     _cfg.maxActionsPerCycle,
+      burstActions:    `${_cfg.burstActionsMin}-${_cfg.burstActionsMax}`,
+      nightMode:       _cfg.nightMode,
+      totalActions:    ACTIONS.length
     },
     recentActions: _actionLog.slice(0, 15)
   };
 }
 
-module.exports = { start, triggerBurst, onPresenceOffline, recordRealActivity, getStatus };
+module.exports = { start, triggerBurst, onPresenceOffline, recordRealActivity, getStatus, getActiveTopic: _getActiveTopic };
