@@ -771,6 +771,122 @@ const server = http.createServer(async (req, res) => {
       } catch (e) { return jsonRes(res, { error: e.message }, 404); }
     }
 
+    // ── DevHub File Write ─────────────────────────────────────────────────
+    if (pathname === '/api/devhub/file/write' && method === 'POST') {
+      const { path: filePath, content } = JSON.parse(await readBody(req));
+      if (!filePath) return jsonRes(res, { error: 'path required' }, 400);
+      const abs = path.join(__dir, filePath);
+      if (!abs.startsWith(__dir)) return jsonRes(res, { error: 'invalid path' }, 403);
+      try {
+        fs.mkdirSync(path.dirname(abs), { recursive: true });
+        atomicWriteFileSync(abs, content || '', 'utf-8');
+        return jsonRes(res, { ok: true, path: filePath, bytes: (content || '').length });
+      } catch (e) { return jsonRes(res, { ok: false, error: e.message }, 500); }
+    }
+
+    // ── DevHub File Tree ──────────────────────────────────────────────────
+    if (pathname === '/api/devhub/file/tree' && method === 'GET') {
+      const SCAN_DIRS = ['SCRIPTS/ZAO-CMDS', 'SCRIPTS/ZAO-EVTS', 'includes', 'includes/protection', 'includes/labyrinth', 'includes/handle', 'panel', 'utils'];
+      const SCAN_ROOT = ['ZAO-SETTINGS.json', 'ZAO.js', 'Main.js', 'package.json'];
+      const SCAN_EXTS = new Set(['.js', '.json', '.md', '.txt', '.yaml', '.yml']);
+      const SKIP_DIRS = new Set(['node_modules', '.git', '.cache', '.local', 'nodemodules', 'assets']);
+      const filesByDir = {};
+
+      function scanDir(relDir, depth) {
+        if (depth > 3) return;
+        const abs = path.join(__dir, relDir);
+        try {
+          const items = fs.readdirSync(abs, { withFileTypes: true });
+          for (const it of items) {
+            const relPath = relDir + '/' + it.name;
+            if (it.isDirectory()) {
+              if (!SKIP_DIRS.has(it.name)) scanDir(relPath, depth + 1);
+            } else if (SCAN_EXTS.has(path.extname(it.name))) {
+              const dir = relDir;
+              if (!filesByDir[dir]) filesByDir[dir] = [];
+              filesByDir[dir].push({ name: it.name, path: relPath });
+            }
+          }
+        } catch (_) {}
+      }
+
+      // Root files
+      filesByDir['root'] = [];
+      for (const f of SCAN_ROOT) {
+        if (fs.existsSync(path.join(__dir, f))) filesByDir['root'].push({ name: f, path: f });
+      }
+
+      for (const dir of SCAN_DIRS) scanDir(dir, 0);
+      return jsonRes(res, { ok: true, tree: filesByDir });
+    }
+
+    // ── DevHub AI: Advisor (read-only analysis, no code) ─────────────────
+    if (pathname === '/api/devhub/ai/advisor' && method === 'POST') {
+      const { message, history, files } = JSON.parse(await readBody(req));
+      if (!message) return jsonRes(res, { error: 'message required' }, 400);
+      const sysPrompt = `أنت مستشار بوتات فيسبوك. دورك: تحليل الكود وإجابة الأسئلة واقتراح أفكار — بالعربية البسيطة فقط. لا تكتب كوداً كاملاً. كن موجزاً وودياً.`;
+      const messages = [{ role: 'system', content: sysPrompt }];
+      if (Array.isArray(history)) messages.push(...history.slice(-6));
+      if (files && files.length) {
+        const ctx = files.map(f => `// ${f.path}:\n${(f.content||'').slice(0,3000)}`).join('\n---\n');
+        messages.push({ role: 'user', content: `السياق:\n\`\`\`\n${ctx}\n\`\`\`` });
+      }
+      messages.push({ role: 'user', content: message });
+      try {
+        const reply = await _pollinationsChat(messages, 'openai');
+        return jsonRes(res, { ok: true, reply });
+      } catch (e) { return jsonRes(res, { ok: false, error: e.message }, 500); }
+    }
+
+    // ── DevHub AI: Guide (beginner-friendly explainer) ───────────────────
+    if (pathname === '/api/devhub/ai/guide' && method === 'POST') {
+      const { message, history } = JSON.parse(await readBody(req));
+      if (!message) return jsonRes(res, { error: 'message required' }, 400);
+      const sysPrompt = `أنت مرشد تقني ودود لأشخاص مبتدئين يريدون تطوير بوتات فيسبوك. اشرح بخطوات بسيطة بالعربية. كن مشجعاً ولا تستخدم مصطلحات تقنية معقدة.`;
+      const messages = [{ role: 'system', content: sysPrompt }];
+      if (Array.isArray(history)) messages.push(...history.slice(-6));
+      messages.push({ role: 'user', content: message });
+      try {
+        const reply = await _pollinationsChat(messages, 'llama');
+        return jsonRes(res, { ok: true, reply });
+      } catch (e) { return jsonRes(res, { ok: false, error: e.message }, 500); }
+    }
+
+    // ── DevHub Smart Deploy — Create Snapshot ─────────────────────────────
+    if (pathname === '/api/devhub/smart-deploy/create' && method === 'POST') {
+      const { label } = JSON.parse(await readBody(req));
+      const VERSIONS_F = path.join(__dir, 'panel', 'smart-versions.json');
+      let versions = [];
+      try { versions = JSON.parse(fs.readFileSync(VERSIONS_F, 'utf-8')); } catch (_) {}
+
+      // Capture current state of key files
+      const KEY_FILES = ['ZAO-SETTINGS.json', 'ZAO.js', 'Main.js', 'includes/protection/antispam.js', 'includes/protection/rateLimit.js'];
+      const snapshot = {};
+      for (const f of KEY_FILES) {
+        try { snapshot[f] = fs.readFileSync(path.join(__dir, f), 'utf-8').slice(0, 10000); } catch (_) {}
+      }
+
+      const version = {
+        id: Date.now(),
+        label: label || `Snapshot ${new Date().toLocaleString()}`,
+        date: new Date().toISOString(),
+        files: Object.keys(snapshot),
+        snapshot
+      };
+      versions.push(version);
+      while (versions.length > 30) versions.shift();
+      try { fs.mkdirSync(path.dirname(VERSIONS_F), { recursive: true }); fs.writeFileSync(VERSIONS_F, JSON.stringify(versions, null, 2)); } catch (_) {}
+      return jsonRes(res, { ok: true, id: version.id, label: version.label, fileCount: version.files.length });
+    }
+
+    // ── DevHub Smart Deploy — Status ──────────────────────────────────────
+    if (pathname === '/api/devhub/smart-deploy/status' && method === 'GET') {
+      const VERSIONS_F = path.join(__dir, 'panel', 'smart-versions.json');
+      let versions = [];
+      try { versions = JSON.parse(fs.readFileSync(VERSIONS_F, 'utf-8')); } catch (_) {}
+      return jsonRes(res, { ok: true, versions: versions.slice(-20).reverse().map(v => ({ id: v.id, label: v.label, date: v.date, fileCount: (v.files||[]).length })) });
+    }
+
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end('Not found');
   } catch (e) {

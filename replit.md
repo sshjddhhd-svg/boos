@@ -50,8 +50,29 @@ Various bot states, such as motor schedules, group name locks, nickname locks, a
 - **Primary Database**: SQLite, managed via Sequelize, stores core data models like Users, Threads, and Currencies in `DB/data/data.sqlite`.
 - **Secondary Database**: Optional MongoDB, connected via Mongoose, for additional data storage if configured.
 
-### Web Panel (ZAO V3.1 Panel)
-The web panel, served by `Main.js` on port 5000, offers a responsive SPA interface. It provides REST API endpoints for bot status, SSE live logs, AppState/settings management, and bot control. It uses cookie-based authentication with a configurable password. The panel incorporates a DevHub AI for multi-agent code generation and a comprehensive security dashboard.
+### Web Panel (ZAO V3.2 Panel)
+The web panel, served by `Main.js` on port 5000, offers a responsive SPA interface with a mobile-first bottom navigation bar. It provides REST API endpoints for bot status, SSE live logs, AppState/settings management, and bot control. Uses cookie-based authentication with a configurable password (`zao2024` default).
+
+**Panel Pages:**
+- Dashboard, Live Logs, Account & Cookies, Settings, Commands, Send Message
+- Security System, Stealth Engine V2, JSON Config Editor
+- **AI Dev Center (DevHub)**: Multi-agent pipeline (Analyst→Developer→Reviewer), Claude AI direct chat, AI Code Generator with diff viewer, GitHub commit/push/revert
+- **AI Hub (new)**: Advisor AI (read-only analysis, Arabic, no code) + Guide AI (beginner-friendly explainer, Llama)
+- **File Explorer (new)**: Browse/read/edit any bot file with a Monaco-style code editor; Ctrl+S to save
+- **Smart Deploy (new)**: Create and browse version snapshots of key bot files
+
+**New Backend API routes (added this session):**
+- `GET /api/devhub/file/tree` — returns file tree grouped by directory
+- `POST /api/devhub/file/write` — write/save any bot file
+- `POST /api/devhub/ai/advisor` — advisor AI (analysis + suggestions)
+- `POST /api/devhub/ai/guide` — guide AI (beginner explainer via Llama)
+- `POST /api/devhub/smart-deploy/create` — create a version snapshot
+- `GET /api/devhub/smart-deploy/status` — list version snapshots
+
+**Mobile UX (new):**
+- Fixed mobile bottom nav bar (Dashboard, Logs, Files, Security, AI Hub)
+- `env(safe-area-inset-bottom)` padding for iOS notch support
+- Responsive grid adjustments for <720px screens
 
 ### Security Features
 - **Auto-Lock Guard**: `autoLockGuard.js` automatically restricts non-admin command usage if a rate threshold is exceeded.
@@ -72,11 +93,16 @@ Ported and adapted from /white security codebase. Activated on every incoming me
 - **`rateLimit.js`** — Centralized sliding-window rate limiter shared by all protection modules. Supports per-key event tracking, warned-state tracking, and automatic cleanup every 5 minutes.
 - **`antispam.js`** — Per-user message frequency tracking. Issues a warning on first breach (6 msgs / 8s default), then kicks on second breach. Admins (`ADMINBOT`) are always exempt. Configured via `ZAO-SETTINGS.json → antispam`.
 
+### ZAO Protection Commands (`SCRIPTS/ZAO-CMDS/`)
+
+- **`badwords.js`** — Per-group blocked word list. Admins manage the list via `/badwords add|del|list|on|off|unwarn`. Uses ZAO's `handleEvent` hook to passively scan every message. 1st violation → warning; 2nd violation → kick. Violator state resets after a kick. Admins (ADMINBOT) are always exempt.
+
 ### ZAO Protection Events (`SCRIPTS/ZAO-EVTS/`)
 
 - **`antiflood.js`** — Detects rapid repeated identical messages (flood/raid pattern). Deletes flood messages and notifies the group; optionally kicks the user. Fires on `event.type = "message"/"message_reply"` via the new message-event dispatch loop in `listen.js`. Configured via `ZAO-SETTINGS.json → antiflood`.
 - **`antiImpersonation.js`** — Fires on `log:user-nickname` and `log:subscribe`. Detects authority-impersonating nicknames (`[ADMIN]`, `[BOT]`, `[OWNER]`, Arabic equivalents, etc.). Reverts the nickname via `api.changeNickname` and warns the group. Configured via `ZAO-SETTINGS.json → antiImpersonation`.
 - **`groupLocks.js`** — Fires on `log:user-nickname`. Enforces protected nicknames per thread (stored in thread data under `groupLocks.protectedNicks`). Bot-admins can freely update protected nicks; regular users have changes reverted with a 1.5s delay.
+- **`extremismFilter.js`** — Fires on `message`, `log:thread-name`, and `log:subscribe`. Scans messages and group names for known extremist/threat trigger phrases (configurable via `ZAO-SETTINGS.json → extremismFilter.triggers`). On detection, bot leaves the group immediately via `api.removeUserFromGroup(botID, threadID)`. Also triggers when bot is added to a group whose name contains a trigger phrase.
 
 ### Event Dispatch Enhancement (`includes/listen.js`)
 Added a message-event ZAO-EVTS dispatch loop in the `case "message"/"message_reply"` branch. Events that declare `eventType: ["message", "message_reply"]` (e.g. `antiflood`) are now fired for all incoming messages, using the same sandboxed pattern as the log-event dispatch in `handleEvent.js`.

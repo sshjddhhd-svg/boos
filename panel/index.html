@@ -187,6 +187,42 @@ tr:hover td{background:rgba(255,255,255,.02)}
 /* ── Two-col ── */
 .two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 
+/* ── File Explorer ── */
+.fe-wrap{display:grid;grid-template-columns:240px 1fr;gap:14px;min-height:520px}
+.fe-tree{background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.fe-tree-header{padding:10px 13px;font-size:.78rem;font-weight:700;color:var(--text3);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.fe-tree-body{flex:1;overflow-y:auto;padding:6px 0}
+.fe-dir{padding:5px 13px 2px;font-size:.7rem;font-weight:700;color:var(--pink);letter-spacing:.04em;text-transform:uppercase;cursor:pointer;user-select:none}
+.fe-file{padding:4px 18px;font-size:.77rem;color:var(--text2);cursor:pointer;border-radius:5px;margin:1px 6px;transition:.12s;display:flex;align-items:center;gap:5px}
+.fe-file:hover{background:var(--bg4);color:var(--text)}
+.fe-file.active{background:rgba(247,37,133,.12);color:var(--pink);border-left:2px solid var(--pink)}
+.fe-editor{background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.fe-editor-header{padding:10px 13px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fe-editor-path{font-size:.77rem;font-family:'Fira Code',monospace;color:var(--pink);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fe-editor-actions{display:flex;gap:7px;flex-shrink:0}
+.fe-code{flex:1;width:100%;padding:13px;background:#030712;border:none;outline:none;font-family:'Fira Code','Cascadia Code',monospace;font-size:.76rem;line-height:1.65;color:#c9d1d9;resize:none;min-height:430px;tab-size:2}
+.fe-empty{display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:.85rem;flex-direction:column;gap:10px;height:100%}
+@media(max-width:640px){.fe-wrap{grid-template-columns:1fr}.fe-tree{max-height:200px}}
+
+/* ── Smart Deploy ── */
+.sd-snap{background:var(--bg4);border:1px solid var(--border);border-radius:9px;padding:11px 14px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sd-snap-label{font-size:.83rem;font-weight:700;color:var(--text)}
+.sd-snap-meta{font-size:.72rem;color:var(--text3)}
+
+/* ── AI Tabs ── */
+.ai-tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.ai-tab{padding:7px 14px;border-radius:8px;font-size:.78rem;font-weight:700;cursor:pointer;border:1px solid var(--border);color:var(--text3);background:var(--bg4);transition:.15s}
+.ai-tab.active{background:rgba(247,37,133,.15);border-color:rgba(247,37,133,.4);color:var(--pink)}
+.ai-tab-panel{display:none}.ai-tab-panel.active{display:block}
+
+/* ── Mobile Bottom Nav ── */
+#mobileBottomNav{display:none;position:fixed;bottom:0;left:0;right:0;background:var(--bg2);border-top:1px solid var(--border);z-index:200;flex-direction:row;justify-content:space-around;align-items:stretch;padding-bottom:env(safe-area-inset-bottom)}
+.mbn-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:7px 6px;cursor:pointer;border-radius:0;transition:.15s;color:var(--text3);flex:1;min-width:0}
+.mbn-item.active{color:var(--pink)}
+.mbn-item .mbn-icon{font-size:1.2rem;line-height:1}
+.mbn-item .mbn-label{font-size:.55rem;font-weight:700;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:52px;text-align:center}
+@media(max-width:720px){#mobileBottomNav{display:flex}body{padding-bottom:calc(56px + env(safe-area-inset-bottom))}.agent-grid{grid-template-columns:repeat(2,1fr)}}
+
 /* ── Git status box ── */
 .git-status-box{background:#030712;border:1px solid var(--border);border-radius:8px;padding:12px;font-family:'Fira Code',monospace;font-size:.73rem;color:var(--text2);white-space:pre-wrap;max-height:160px;overflow-y:auto;margin-bottom:10px}
 
@@ -238,6 +274,8 @@ tr:hover td{background:rgba(255,255,255,.02)}
 
     <div class="nav-section" data-t="secDev">التطوير</div>
     <div class="nav-item" onclick="showPage('devhub')"><span class="icon">🤖</span><span data-t="navDev">مركز الذكاء الاصطناعي</span></div>
+    <div class="nav-item" onclick="showPage('fileexplorer')"><span class="icon">🗂️</span><span data-t="navFileExp">File Explorer</span></div>
+    <div class="nav-item" onclick="showPage('smartdeploy')"><span class="icon">🚀</span><span data-t="navSmartDeploy">Smart Deploy</span></div>
   </nav>
   <div class="sidebar-footer">
     <button onclick="restartBot()">🔄 <span data-t="restartBot">إعادة تشغيل البوت</span></button>
@@ -574,6 +612,36 @@ tr:hover td{background:rgba(255,255,255,.02)}
         </div>
       </div>
 
+      <!-- ── AI Advisor & Guide Tabs ── -->
+      <div class="card" style="border-color:rgba(147,51,234,.22)">
+        <div class="card-header">
+          <div class="card-title" style="color:#a78bfa">🧠 <span data-t="aiHubTitle">AI Hub — مساعد ومرشد</span></div>
+        </div>
+        <div class="ai-tabs">
+          <div class="ai-tab active" onclick="switchAiTab('advisor',this)" data-t="tabAdvisor">🧑‍💼 المستشار</div>
+          <div class="ai-tab" onclick="switchAiTab('guide',this)" data-t="tabGuide">📚 المرشد المبتدئ</div>
+        </div>
+        <!-- Advisor -->
+        <div class="ai-tab-panel active" id="atp-advisor">
+          <div class="chat-box" id="advisorChatBox" style="border-color:rgba(147,51,234,.14);min-height:200px;max-height:300px"></div>
+          <div class="chat-input-area">
+            <textarea id="advisorInput" class="form-control" rows="2" style="border-color:rgba(147,51,234,.28)" placeholder="اسأل المستشار عن تحليل الكود أو اقتراح أفكار..."></textarea>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <button class="btn btn-primary" onclick="sendToAdvisor()" style="height:46px;padding:0 14px;background:rgba(147,51,234,.8)">🧠</button>
+              <button class="btn btn-outline btn-sm" onclick="clearAdvisorChat()">🗑️</button>
+            </div>
+          </div>
+        </div>
+        <!-- Guide -->
+        <div class="ai-tab-panel" id="atp-guide">
+          <div class="chat-box" id="guideChatBox" style="border-color:rgba(34,197,94,.14);min-height:200px;max-height:300px"></div>
+          <div class="chat-input-area">
+            <textarea id="guideInput" class="form-control" rows="2" style="border-color:rgba(34,197,94,.28)" placeholder="اسأل المرشد عن أي شيء... حتى لو كنت مبتدئاً!"></textarea>
+            <button class="btn btn-success" onclick="sendToGuide()" style="height:72px;padding:0 14px;white-space:nowrap">📚<br>إرسال</button>
+          </div>
+        </div>
+      </div>
+
       <!-- ── GitHub ── -->
       <div class="card" style="border-color:rgba(16,185,129,.22)">
         <div class="card-header">
@@ -625,10 +693,90 @@ tr:hover td{background:rgba(255,255,255,.02)}
 
     </div><!-- /devhub -->
 
+    <!-- ══════════ FILE EXPLORER ══════════ -->
+    <div class="page" id="page-fileexplorer">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🗂️ <span data-t="navFileExp">File Explorer</span></div>
+          <div style="display:flex;gap:7px">
+            <button class="btn btn-outline btn-sm" onclick="feLoadTree()">🔁 Refresh</button>
+            <button class="btn btn-primary btn-sm" onclick="feSaveFile()">💾 Save</button>
+          </div>
+        </div>
+        <div class="fe-wrap">
+          <div class="fe-tree">
+            <div class="fe-tree-header">
+              <span>📁 Files</span>
+              <span id="feTreeCount" style="color:var(--text3)">—</span>
+            </div>
+            <div class="fe-tree-body" id="feTreeBody">
+              <div class="fe-empty" style="padding:24px;text-align:center;color:var(--text3);font-size:.8rem">Loading tree...</div>
+            </div>
+          </div>
+          <div class="fe-editor">
+            <div class="fe-editor-header">
+              <span class="fe-editor-path" id="feEditorPath">— No file open —</span>
+              <div class="fe-editor-actions">
+                <span id="feSaveStatus" style="font-size:.72rem;color:var(--text3)"></span>
+                <button class="btn btn-outline btn-sm" onclick="feCopyContent()">📋 Copy</button>
+                <button class="btn btn-primary btn-sm" onclick="feSaveFile()">💾 Save</button>
+              </div>
+            </div>
+            <div id="feEditorEmpty" class="fe-empty">
+              <div style="font-size:2rem">🗂️</div>
+              <div>Select a file from the tree to edit it</div>
+            </div>
+            <textarea class="fe-code" id="feCode" style="display:none" spellcheck="false"></textarea>
+          </div>
+        </div>
+      </div>
+    </div><!-- /fileexplorer -->
+
+    <!-- ══════════ SMART DEPLOY ══════════ -->
+    <div class="page" id="page-smartdeploy">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🚀 <span data-t="navSmartDeploy">Smart Deploy</span></div>
+          <button class="btn btn-outline btn-sm" onclick="loadSnapshots()">🔁 Refresh</button>
+        </div>
+        <div style="margin-bottom:16px">
+          <p style="font-size:.83rem;color:var(--text2);margin-bottom:12px">Create and manage version snapshots of your bot's key files. Use these to track changes and restore states.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <input type="text" id="sdLabel" class="form-control" style="max-width:340px" placeholder="Snapshot label (optional)"/>
+            <button class="btn btn-primary" onclick="createSnapshot()">📸 Create Snapshot</button>
+          </div>
+        </div>
+        <div id="sdResult" style="margin-bottom:14px;font-size:.82rem"></div>
+        <div class="card-title" style="margin-bottom:10px;font-size:.85rem">📚 Version History</div>
+        <div id="sdSnaps">
+          <div style="color:var(--text3);text-align:center;padding:20px;font-size:.83rem">Loading snapshots...</div>
+        </div>
+      </div>
+    </div><!-- /smartdeploy -->
+
   </div><!-- /content -->
 </div><!-- /main -->
 
 <div id="toast-container"></div>
+
+<!-- ── Mobile Bottom Nav ── -->
+<div id="mobileBottomNav">
+  <div class="mbn-item active" id="mbn-dashboard" onclick="showPage('dashboard');updateMbn('dashboard')">
+    <div class="mbn-icon">📊</div><div class="mbn-label">Home</div>
+  </div>
+  <div class="mbn-item" id="mbn-logs" onclick="showPage('logs');updateMbn('logs')">
+    <div class="mbn-icon">📋</div><div class="mbn-label">Logs</div>
+  </div>
+  <div class="mbn-item" id="mbn-fileexplorer" onclick="showPage('fileexplorer');updateMbn('fileexplorer')">
+    <div class="mbn-icon">🗂️</div><div class="mbn-label">Files</div>
+  </div>
+  <div class="mbn-item" id="mbn-security" onclick="showPage('security');updateMbn('security')">
+    <div class="mbn-icon">🛡️</div><div class="mbn-label">Security</div>
+  </div>
+  <div class="mbn-item" id="mbn-devhub" onclick="showPage('devhub');updateMbn('devhub')">
+    <div class="mbn-icon">🤖</div><div class="mbn-label">AI Hub</div>
+  </div>
+</div>
 
 <script>
 'use strict';
@@ -674,7 +822,9 @@ const STRINGS = {
     gitTitle:'GitHub — نشر الكود',gitRefresh:'فحص',
     commitMsg:'رسالة الـ Commit',gitPush:'Commit & Push',gitRevert:'Revert آخر Commit',
     applyChanges:'تطبيق التعديلات',applySelected:'تطبيق المختارة',copyCode:'نسخ',
-    diffAdded:'إضافة',diffRemoved:'حذف',noChanges:'لا توجد تعديلات'
+    diffAdded:'إضافة',diffRemoved:'حذف',noChanges:'لا توجد تعديلات',
+    navFileExp:'مستعرض الملفات',navSmartDeploy:'النشر الذكي',
+    aiHubTitle:'مركز الذكاء — مستشار ومرشد',tabAdvisor:'🧑‍💼 المستشار',tabGuide:'📚 المرشد المبتدئ'
   },
   en:{
     logoSub:'Advanced Control Panel — v3.2',checking:'Checking...',
@@ -712,7 +862,9 @@ const STRINGS = {
     gitTitle:'GitHub — Deploy Code',gitRefresh:'Check',
     commitMsg:'Commit Message',gitPush:'Commit & Push',gitRevert:'Revert Last Commit',
     applyChanges:'Apply Changes',applySelected:'Apply Selected',copyCode:'Copy',
-    diffAdded:'added',diffRemoved:'removed',noChanges:'No changes'
+    diffAdded:'added',diffRemoved:'removed',noChanges:'No changes',
+    navFileExp:'File Explorer',navSmartDeploy:'Smart Deploy',
+    aiHubTitle:'AI Hub — Advisor & Guide',tabAdvisor:'🧑‍💼 Advisor',tabGuide:'📚 Beginner Guide'
   }
 };
 let _lang = localStorage.getItem('zao_lang') || 'ar';
@@ -739,7 +891,8 @@ const PAGE_TITLE_KEYS = {
   dashboard:'navDash',logs:'navLogs',account:'navAccount',
   config:'navConfig',commands:'navCmds',send:'navSend',
   security:'navSec',devhub:'navDev',
-  stealth:'navStealth',jsonconfig:'navJsonCfg'
+  stealth:'navStealth',jsonconfig:'navJsonCfg',
+  fileexplorer:'navFileExp',smartdeploy:'navSmartDeploy'
 };
 
 // ── Sidebar ──────────────────────────────────────────
@@ -772,6 +925,9 @@ function showPage(name) {
   else if (name === 'devhub') initDevHub();
   else if (name === 'stealth') loadStealthV2();
   else if (name === 'jsonconfig') loadJsonConfig();
+  else if (name === 'fileexplorer') initFileExplorer();
+  else if (name === 'smartdeploy') loadSnapshots();
+  updateMbn(name);
 }
 
 // ── Toast ────────────────────────────────────────────
@@ -1592,9 +1748,184 @@ async function doGitRevert() {
   } catch (e) { res.innerHTML = `<div style="color:var(--red)">❌ ${esc(e.message)}</div>`; }
 }
 
+// ── AI Tabs (Advisor / Guide) ──────────────────────────
+let _advisorHist = [], _guideHist = [];
+
+function switchAiTab(name, el) {
+  document.querySelectorAll('.ai-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.ai-tab-panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  const panel = document.getElementById('atp-' + name);
+  if (panel) panel.classList.add('active');
+}
+
+async function sendToAdvisor() {
+  const inp = document.getElementById('advisorInput');
+  const msg = inp.value.trim();
+  if (!msg) return showToast('Enter your question', 'error');
+  inp.value = '';
+  appendChat('advisorChatBox', '👤', '#94a3b8', msg);
+  const th = document.createElement('div'); th.id = 'adv-thinking'; th.className = 'chat-msg';
+  th.style.color = 'var(--text3)'; th.textContent = '🧠 Advisor thinking...';
+  document.getElementById('advisorChatBox').appendChild(th);
+  document.getElementById('advisorChatBox').scrollTop = 99999;
+  _advisorHist.push({ role: 'user', content: msg });
+  try {
+    const d = await api('/api/devhub/ai/advisor', { message: msg, history: _advisorHist.slice(-6) });
+    document.getElementById('adv-thinking')?.remove();
+    if (d.ok) { _advisorHist.push({ role: 'assistant', content: d.reply }); appendChat('advisorChatBox', '🧠 Advisor', '#a78bfa', d.reply); }
+    else appendChat('advisorChatBox', '❌ Error', '#f87171', d.error || 'Failed');
+  } catch (e) { document.getElementById('adv-thinking')?.remove(); appendChat('advisorChatBox', '❌ Error', '#f87171', e.message); }
+}
+function clearAdvisorChat() { document.getElementById('advisorChatBox').innerHTML = ''; _advisorHist = []; }
+
+async function sendToGuide() {
+  const inp = document.getElementById('guideInput');
+  const msg = inp.value.trim();
+  if (!msg) return showToast('Enter your question', 'error');
+  inp.value = '';
+  appendChat('guideChatBox', '👤', '#94a3b8', msg);
+  const th = document.createElement('div'); th.id = 'gui-thinking'; th.className = 'chat-msg';
+  th.style.color = 'var(--text3)'; th.textContent = '📚 Guide thinking...';
+  document.getElementById('guideChatBox').appendChild(th);
+  document.getElementById('guideChatBox').scrollTop = 99999;
+  _guideHist.push({ role: 'user', content: msg });
+  try {
+    const d = await api('/api/devhub/ai/guide', { message: msg, history: _guideHist.slice(-6) });
+    document.getElementById('gui-thinking')?.remove();
+    if (d.ok) { _guideHist.push({ role: 'assistant', content: d.reply }); appendChat('guideChatBox', '📚 Guide', '#4ade80', d.reply); }
+    else appendChat('guideChatBox', '❌ Error', '#f87171', d.error || 'Failed');
+  } catch (e) { document.getElementById('gui-thinking')?.remove(); appendChat('guideChatBox', '❌ Error', '#f87171', e.message); }
+}
+
+// ── File Explorer ──────────────────────────────────────
+let _feCurrentPath = null;
+let _feTreeLoaded = false;
+
+async function initFileExplorer() {
+  if (!_feTreeLoaded) await feLoadTree();
+}
+
+async function feLoadTree() {
+  const body = document.getElementById('feTreeBody');
+  body.innerHTML = '<div style="padding:14px;color:var(--text3);font-size:.78rem">Loading...</div>';
+  try {
+    const d = await api('/api/devhub/file/tree');
+    if (!d.ok) { body.innerHTML = '<div style="padding:12px;color:var(--red)">❌ Failed to load tree</div>'; return; }
+    const tree = d.tree || {};
+    const dirs = Object.keys(tree).sort();
+    let totalCount = 0;
+    body.innerHTML = dirs.map(dir => {
+      const files = tree[dir] || [];
+      totalCount += files.length;
+      const label = dir === 'root' ? '/ (root)' : dir;
+      const icon = dir.includes('CMDS') ? '🧩' : dir.includes('EVTS') ? '⚡' : dir.includes('includes') ? '📦' : dir === 'root' ? '🏠' : '📁';
+      return `<div class="fe-dir" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">${icon} ${esc(label)}</div>
+        <div>${files.map(f => `<div class="fe-file${f.path===_feCurrentPath?' active':''}" onclick="feSelectFile('${esc(f.path)}','${esc(f.name)}')" title="${esc(f.path)}"><span style="font-size:.8rem">📄</span>${esc(f.name)}</div>`).join('')}</div>`;
+    }).join('');
+    document.getElementById('feTreeCount').textContent = totalCount + ' files';
+    _feTreeLoaded = true;
+  } catch (e) { body.innerHTML = `<div style="padding:12px;color:var(--red)">❌ ${esc(e.message)}</div>`; }
+}
+
+async function feSelectFile(filePath, fileName) {
+  _feCurrentPath = filePath;
+  document.getElementById('feEditorPath').textContent = filePath;
+  document.getElementById('feSaveStatus').textContent = '';
+  const code = document.getElementById('feCode');
+  const empty = document.getElementById('feEditorEmpty');
+  code.style.display = 'none';
+  empty.style.display = 'flex';
+  empty.innerHTML = '<div style="font-size:1.5rem">⏳</div><div>Loading ' + esc(fileName) + '...</div>';
+  try {
+    const d = await api('/api/devhub/file?path=' + encodeURIComponent(filePath));
+    if (!d.ok && !d.content) { empty.innerHTML = `<div style="color:var(--red)">❌ ${esc(d.error||'Failed')}</div>`; return; }
+    empty.style.display = 'none';
+    code.style.display = 'block';
+    code.value = d.content || '';
+    document.getElementById('feSaveStatus').textContent = 'Loaded';
+    document.querySelectorAll('.fe-file').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.fe-file').forEach(el => { if (el.getAttribute('onclick')?.includes(filePath)) el.classList.add('active'); });
+  } catch (e) { empty.innerHTML = `<div style="color:var(--red)">❌ ${esc(e.message)}</div>`; }
+}
+
+async function feSaveFile() {
+  if (!_feCurrentPath) return showToast('No file open', 'error');
+  const content = document.getElementById('feCode').value;
+  const st = document.getElementById('feSaveStatus');
+  st.textContent = 'Saving...';
+  try {
+    const d = await api('/api/devhub/file/write', { path: _feCurrentPath, content }, 'POST');
+    if (d.ok) { st.textContent = '✅ Saved (' + d.bytes + ' bytes)'; showToast('✅ File saved', 'success'); }
+    else { st.textContent = '❌ ' + (d.error||'failed'); showToast('❌ ' + (d.error||'Save failed'), 'error'); }
+  } catch (e) { st.textContent = '❌ ' + e.message; showToast('❌ ' + e.message, 'error'); }
+}
+
+function feCopyContent() {
+  const v = document.getElementById('feCode').value;
+  if (!v) return showToast('No content', 'error');
+  navigator.clipboard.writeText(v).then(() => showToast('📋 Copied', 'success')).catch(() => {});
+}
+
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+    if (_feCurrentPath && document.getElementById('page-fileexplorer').classList.contains('active')) {
+      e.preventDefault(); feSaveFile();
+    }
+  }
+});
+
+// ── Smart Deploy Snapshots ─────────────────────────────
+async function loadSnapshots() {
+  const box = document.getElementById('sdSnaps');
+  box.innerHTML = '<div style="color:var(--text3);text-align:center;padding:20px;font-size:.83rem">Loading...</div>';
+  try {
+    const d = await api('/api/devhub/smart-deploy/status');
+    const snaps = d.versions || [];
+    if (!snaps.length) {
+      box.innerHTML = '<div style="color:var(--text3);text-align:center;padding:20px;font-size:.83rem">No snapshots yet. Create your first one above!</div>';
+      return;
+    }
+    box.innerHTML = snaps.map(v => `
+      <div class="sd-snap">
+        <div>
+          <div class="sd-snap-label">${esc(v.label)}</div>
+          <div class="sd-snap-meta">${new Date(v.date).toLocaleString()} &nbsp;·&nbsp; ${v.fileCount} files</div>
+        </div>
+        <span class="badge badge-green">✅ v${v.id.toString().slice(-5)}</span>
+      </div>`).join('');
+  } catch (e) { box.innerHTML = `<div style="color:var(--red)">❌ ${esc(e.message)}</div>`; }
+}
+
+async function createSnapshot() {
+  const label = document.getElementById('sdLabel').value.trim() || '';
+  const res = document.getElementById('sdResult');
+  res.innerHTML = '<span class="spinner"></span> Creating snapshot...';
+  try {
+    const d = await api('/api/devhub/smart-deploy/create', { label }, 'POST');
+    if (d.ok) {
+      res.innerHTML = `<div style="color:var(--green)">✅ Snapshot created: <b>${esc(d.label)}</b> (${d.fileCount} files)</div>`;
+      showToast('📸 Snapshot saved', 'success');
+      document.getElementById('sdLabel').value = '';
+      await loadSnapshots();
+    } else {
+      res.innerHTML = `<div style="color:var(--red)">❌ ${esc(d.error||'failed')}</div>`;
+    }
+  } catch (e) { res.innerHTML = `<div style="color:var(--red)">❌ ${esc(e.message)}</div>`; }
+}
+
+// ── Mobile Bottom Nav ──────────────────────────────────
+function updateMbn(pageName) {
+  document.querySelectorAll('.mbn-item').forEach(el => el.classList.remove('active'));
+  const target = document.getElementById('mbn-' + pageName);
+  if (target) target.classList.add('active');
+}
+
 // ── Keyboard shortcuts ────────────────────────────────
 document.getElementById('agentInput').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendToAgents(); });
 document.getElementById('claudeInput').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendToClaude(); });
+document.getElementById('advisorInput')?.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendToAdvisor(); });
+document.getElementById('guideInput')?.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendToGuide(); });
 
 // ── Utils ─────────────────────────────────────────────
 function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }

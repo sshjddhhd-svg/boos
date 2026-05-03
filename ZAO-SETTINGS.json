@@ -448,5 +448,16 @@
 
     "groupLocks": {
         "_note": "Group nick locks are controlled per-thread via the grouplock command. Protected nicknames are stored in thread data under groupLocks.protectedNicks."
+    },
+
+    "extremismFilter": {
+        "enable": true,
+        "_note": "Auto-leave groups that contain extremist/threat trigger phrases in messages or group names.",
+        "triggers": []
+    },
+
+    "badwords": {
+        "_note": "Bad words filter — per-group settings stored in thread data. Use /badwords commands to manage. This section is for global defaults.",
+        "globalEnable": false
     }
 }
