@@ -1,0 +1,153 @@
+You are a senior-level software auditor, security engineer, and system architect.
+
+This is the **FINAL PASS** on a production chatbot system.
+Your task is to perform a **complete, deep, and uncompromising audit + optimization** of the entire codebase.
+
+---
+
+## 🔥 MISSION: “FINAL STABILIZATION & PERFECTION PASS”
+
+You must analyze, validate, fix, and optimize **EVERYTHING** in the system.
+
+No assumptions. No shortcuts. No skipped files.
+
+---
+
+## 🧠 1. FULL ERROR SCAN & AUTO-FIX
+
+Perform a deep scan across the entire codebase:
+
+### Detect & Fix:
+
+* Syntax errors
+* Runtime crashes
+* Unhandled exceptions / promise rejections
+* Invalid imports / missing modules
+* Circular dependencies
+* Async/await misuse
+* Memory leaks
+* Event listener overflows
+* File/path resolution issues
+
+### Enforce:
+
+* Consistent coding standards
+* Clean, readable structure
+* Proper error handling (no silent failures)
+
+---
+
+## 🔐 2. SECURITY & SYSTEM HARDENING
+
+Audit ALL systems and enforce strict protection:
+
+### Validate:
+
+* Permission systems
+* Role checks (admin, mod, user)
+* Command execution safety
+* Input sanitization
+
+### Detect & Eliminate:
+
+* Fake admin exploits
+* Privilege escalation paths
+* Injection vulnerabilities
+* Unsafe eval/dynamic execution
+* Logic bypasses
+
+### Improve:
+
+* Centralized security middleware
+* Rate limiting / anti-spam protection
+* Safe fallback mechanisms
+
+---
+
+## 🔒 3. E2EE (END-TO-END ENCRYPTION) VERIFICATION
+
+Deeply analyze the encryption system:
+
+### Check:
+
+* Key generation & storage
+* Encryption/decryption flow
+* Data exposure risks
+
+### Ensure:
+
+* No plaintext leaks
+* Strong cryptographic practices
+* Secure error handling
+
+### Upgrade if needed:
+
+* Replace weak logic with modern, secure standards
+* Optimize for performance without weakening security
+
+---
+
+## ⚙️ 4. SYSTEM INTEGRITY & PERFORMANCE
+
+Ensure the bot can run **24/7 without failure**:
+
+### Optimize:
+
+* Memory usage
+* Event handling
+* Command execution flow
+
+### Validate:
+
+* No infinite loops
+* No blocking operations
+* Stable long-term runtime
+
+---
+
+## 🧩 5. FEATURE CONSISTENCY CHECK
+
+* Ensure all systems (panel, commands, security, E2EE) work together without conflict
+* Remove duplicate logic
+* Normalize architecture across modules
+
+---
+
+## 📊 6. FINAL VALIDATION
+
+After all fixes:
+
+* Simulate real-world usage mentally
+* Test edge cases
+* Confirm:
+
+  * No crashes
+  * No security gaps
+  * No broken commands
+  * No unstable behavior
+
+---
+
+## 🚨 STRICT RULES
+
+* Do NOT ignore any file
+* Do NOT leave “TODO” or incomplete fixes
+* Do NOT break existing working features
+* Every change must improve stability, security, or performance
+
+---
+
+## ✅ FINAL RESULT
+
+The system must be:
+
+* Fully stable
+* Secure against abuse
+* Clean and maintainable
+* Optimized for long-term execution
+* Free of critical bugs and hidden failures
+
+---
+
+This is the **last step before production**.
+Act like failure is not an option.

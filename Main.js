@@ -774,49 +774,63 @@ const server = http.createServer(async (req, res) => {
     // ── DevHub File Write ─────────────────────────────────────────────────
     if (pathname === '/api/devhub/file/write' && method === 'POST') {
       const { path: filePath, content } = JSON.parse(await readBody(req));
-      if (!filePath) return jsonRes(res, { error: 'path required' }, 400);
-      const abs = path.join(__dir, filePath);
-      if (!abs.startsWith(__dir)) return jsonRes(res, { error: 'invalid path' }, 403);
+      if (!filePath || typeof filePath !== 'string') return jsonRes(res, { error: 'path required' }, 400);
+      // Null-byte injection guard + path traversal prevention via path.resolve
+      if (filePath.includes('\0')) return jsonRes(res, { error: 'invalid path' }, 400);
+      const abs = path.resolve(__dir, filePath);
+      if (!abs.startsWith(__dir + path.sep) && abs !== __dir) return jsonRes(res, { error: 'path outside project root' }, 403);
+      // Block writes to critical runtime files from the panel (they need deliberate restarts)
+      const PROTECTED = new Set(['ZAO-STATE.json', 'alt.json', 'ZAO-STATEX.json', 'altx.json', 'ZAO-STATEV.json', 'altv.json']);
+      if (PROTECTED.has(path.basename(abs))) return jsonRes(res, { error: 'this file is write-protected — use the Account page' }, 403);
       try {
         fs.mkdirSync(path.dirname(abs), { recursive: true });
-        atomicWriteFileSync(abs, content || '', 'utf-8');
+        atomicWriteFileSync(abs, typeof content === 'string' ? content : '', 'utf-8');
         return jsonRes(res, { ok: true, path: filePath, bytes: (content || '').length });
       } catch (e) { return jsonRes(res, { ok: false, error: e.message }, 500); }
     }
 
     // ── DevHub File Tree ──────────────────────────────────────────────────
     if (pathname === '/api/devhub/file/tree' && method === 'GET') {
-      const SCAN_DIRS = ['SCRIPTS/ZAO-CMDS', 'SCRIPTS/ZAO-EVTS', 'includes', 'includes/protection', 'includes/labyrinth', 'includes/handle', 'panel', 'utils'];
+      // Only top-level dirs — the recursive scanner finds all nested files automatically.
+      // Do NOT list sub-dirs explicitly here or files will appear twice.
+      const SCAN_DIRS = ['SCRIPTS/ZAO-CMDS', 'SCRIPTS/ZAO-EVTS', 'includes', 'utils'];
       const SCAN_ROOT = ['ZAO-SETTINGS.json', 'ZAO.js', 'Main.js', 'package.json'];
       const SCAN_EXTS = new Set(['.js', '.json', '.md', '.txt', '.yaml', '.yml']);
-      const SKIP_DIRS = new Set(['node_modules', '.git', '.cache', '.local', 'nodemodules', 'assets']);
+      const SKIP_DIRS = new Set(['node_modules', '.git', '.cache', '.local', 'nodemodules', 'assets', 'panel']);
       const filesByDir = {};
+      // Track seen paths to prevent duplicates from recursive + explicit listing
+      const seen = new Set();
 
       function scanDir(relDir, depth) {
-        if (depth > 3) return;
-        const abs = path.join(__dir, relDir);
+        if (depth > 4) return;
+        const absDir = path.join(__dir, relDir);
         try {
-          const items = fs.readdirSync(abs, { withFileTypes: true });
+          const items = fs.readdirSync(absDir, { withFileTypes: true });
           for (const it of items) {
             const relPath = relDir + '/' + it.name;
             if (it.isDirectory()) {
               if (!SKIP_DIRS.has(it.name)) scanDir(relPath, depth + 1);
-            } else if (SCAN_EXTS.has(path.extname(it.name))) {
-              const dir = relDir;
-              if (!filesByDir[dir]) filesByDir[dir] = [];
-              filesByDir[dir].push({ name: it.name, path: relPath });
+            } else if (SCAN_EXTS.has(path.extname(it.name)) && !seen.has(relPath)) {
+              seen.add(relPath);
+              if (!filesByDir[relDir]) filesByDir[relDir] = [];
+              filesByDir[relDir].push({ name: it.name, path: relPath });
             }
           }
         } catch (_) {}
       }
 
-      // Root files
+      // Root-level files
       filesByDir['root'] = [];
       for (const f of SCAN_ROOT) {
-        if (fs.existsSync(path.join(__dir, f))) filesByDir['root'].push({ name: f, path: f });
+        if (fs.existsSync(path.join(__dir, f)) && !seen.has(f)) {
+          seen.add(f);
+          filesByDir['root'].push({ name: f, path: f });
+        }
       }
 
       for (const dir of SCAN_DIRS) scanDir(dir, 0);
+      // Remove empty buckets
+      for (const k of Object.keys(filesByDir)) { if (!filesByDir[k].length) delete filesByDir[k]; }
       return jsonRes(res, { ok: true, tree: filesByDir });
     }
 

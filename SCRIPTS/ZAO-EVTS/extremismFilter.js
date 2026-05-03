@@ -55,8 +55,13 @@ module.exports.run = async ({ api, event }) => {
     const cfg = _getConfig();
     if (!cfg.enable) return;
 
-    let botID;
-    try { botID = String(api.getCurrentUserID()); } catch (_) { return; }
+    // Prefer the cached global ID set at bot startup (ZAO.js line 313)
+    const botID = String(
+      global.botUserID ||
+      (typeof api.getCurrentUserID === 'function' ? api.getCurrentUserID() : '') ||
+      ''
+    );
+    if (!botID) return;
 
     // ── Message check ────────────────────────────────────────────────────────
     if (event.type === 'message' || event.type === 'message_reply') {

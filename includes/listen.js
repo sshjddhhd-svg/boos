@@ -418,15 +418,18 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
 
           // ── Dispatch to ZAO-EVTS events that subscribe to message events ──────
           // (handleEvent.js only fires for case "event". This covers ZAO-EVTS
-          //  with eventType: ['message', 'message_reply'] e.g. antiflood)
+          //  with eventType: ['message', 'message_reply'] e.g. antiflood, extremismFilter)
           try {
             const _msgEvtType = event.type;
             for (const [, _evtMod] of (global.client?.events || new Map()).entries()) {
               const _types = _evtMod?.config?.eventType;
               if (!Array.isArray(_types) || !_types.includes(_msgEvtType)) continue;
-              Promise.resolve().then(() =>
-                _evtMod.run({ api, event, Users, Threads, Currencies, models, usersData, threadsData, message })
-              ).catch(() => {});
+              const _evtName = _evtMod?.config?.name || 'unknown';
+              Promise.resolve()
+                .then(() => _evtMod.run({ api, event, Users, Threads, Currencies, models, usersData, threadsData, message }))
+                .catch(e => {
+                  try { console.error(`[EVTS:${_evtName}] Error in message dispatch:`, e?.message || e); } catch (_) {}
+                });
             }
           } catch (_) {}
 

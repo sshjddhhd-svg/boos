@@ -143,6 +143,8 @@ module.exports = {
   // ── Passive message scanner ──────────────────────────────────────────────
   handleEvent: async function ({ api, event, Threads }) {
     try {
+      // Only act on real text messages — skip log events, reactions, etc.
+      if (event.type !== 'message' && event.type !== 'message_reply') return;
       if (!event.body || !event.threadID || !event.isGroup) return;
       const { threadID, senderID, body } = event;
 

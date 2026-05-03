@@ -1820,8 +1820,9 @@ async function feLoadTree() {
       totalCount += files.length;
       const label = dir === 'root' ? '/ (root)' : dir;
       const icon = dir.includes('CMDS') ? '🧩' : dir.includes('EVTS') ? '⚡' : dir.includes('includes') ? '📦' : dir === 'root' ? '🏠' : '📁';
+      // Use data-attributes for path/name to avoid single-quote injection in onclick handlers
       return `<div class="fe-dir" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">${icon} ${esc(label)}</div>
-        <div>${files.map(f => `<div class="fe-file${f.path===_feCurrentPath?' active':''}" onclick="feSelectFile('${esc(f.path)}','${esc(f.name)}')" title="${esc(f.path)}"><span style="font-size:.8rem">📄</span>${esc(f.name)}</div>`).join('')}</div>`;
+        <div>${files.map(f => `<div class="fe-file${f.path===_feCurrentPath?' active':''}" data-path="${esc(f.path)}" data-name="${esc(f.name)}" onclick="feSelectFile(this.dataset.path,this.dataset.name)" title="${esc(f.path)}"><span style="font-size:.8rem">📄</span>${esc(f.name)}</div>`).join('')}</div>`;
     }).join('');
     document.getElementById('feTreeCount').textContent = totalCount + ' files';
     _feTreeLoaded = true;
