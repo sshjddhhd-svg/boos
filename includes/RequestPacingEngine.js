@@ -176,7 +176,8 @@ function _loadSettings() {
     const raw = require('fs').readFileSync('ZAO-SETTINGS.json', 'utf-8');
     const cfg = JSON.parse(raw);
     if (cfg && cfg.requestPacing) return cfg.requestPacing;
-  } catch (_) { return {}; }
+  } catch (_) {}
+  return {};
 }
 
 /**

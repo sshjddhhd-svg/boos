@@ -459,7 +459,7 @@ function startKeepAlive() {
   log('info', `priming ping in ${Math.round(primingMs / 1000)}s.`);
 
   schedulePing();
-  scheduleNotificationVisit();
+  _scheduleNotificationVisit();
   _scheduleSave();
   _scheduleDtsg();
 }

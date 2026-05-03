@@ -167,20 +167,64 @@ async function _triggerSwitch(api, reason) {
   _log(`Triggering tier switch — ${reason}`);
   try {
     await autoRelogin.forceTierSwitch(api, reason);
-      return;
-    }
+    return;
   } catch (_) {}
-  console.log("[HEALTH]", msg);
 }
 
-function _isAuthError(errStr) {
-  const s = errStr.toLowerCase();
-  return AUTH_KEYWORDS.some(k => s.includes(k));
-}
+/**
+ * Start the health monitor — idempotent, safe to call multiple times.
+ */
+function start(api) {
+  if (_started) return;
+  _started = true;
 
-function _isSendBlockedError(errStr) {
-  const s = errStr.toLowerCase();
-  return SEND_BLOCKED_PATTERNS.some(p => s.includes(p));
+  // ── Wrap api.sendMessage to track send failures ────────────────────────
+  if (api && typeof api.sendMessage === "function" && !api.__healthPatched) {
+    api.__healthPatched = true;
+    const _orig = api.sendMessage.bind(api);
+    api.sendMessage = function (msg, threadID, cb, msgID) {
+      const wrapped = typeof cb === "function" ? function (err, info) {
+        if (err) {
+          const errStr = String(err.message || err || "");
+          if (!_isAuthError(errStr)) {
+            const count = _recordSendFailure(err);
+            if (_isSendBlockedError(errStr) && count >= SEND_FAIL_THRESHOLD) {
+              _triggerSwitch(api, `Send-blocked (${count} failures): ${errStr.slice(0, 60)}`);
+            }
+          }
+        }
+        cb(err, info);
+      } : cb;
+      return _orig(msg, threadID, wrapped, msgID);
+    };
+  }
+
+  // ── Schedule periodic cookie health scans ─────────────────────────────
+  function _scheduleScan() {
+    const jitter = Math.floor(Math.random() * CHECK_JITTER_MS * 2) - CHECK_JITTER_MS;
+    const delay  = Math.max(5 * 60 * 1000, CHECK_INTERVAL_MS + jitter);
+    _checkTimer  = setTimeout(async () => {
+      try {
+        if (autoRelogin._isReloginInFlight && autoRelogin._isReloginInFlight()) {
+          _log("Relogin in flight — skipping cookie scan.");
+        } else {
+          const result = await checkLiveCookie(api);
+          _lastCookieScan = { result: result ? "alive" : "dead", ts: Date.now() };
+          if (!result) {
+            _log("Cookie scan: DEAD — triggering auto-relogin.");
+            await autoRelogin.autoRelogin(api).catch(() => {});
+          }
+        }
+      } catch (scanErr) {
+        _lastCookieScan = { result: "error", ts: Date.now() };
+        _log(`Cookie scan error: ${scanErr.message || scanErr}`);
+      }
+      _scheduleScan();
+    }, delay);
+    if (_checkTimer && typeof _checkTimer.unref === "function") _checkTimer.unref();
+  }
+  _scheduleScan();
+
   process.once("SIGTERM", _stop);
 }
 

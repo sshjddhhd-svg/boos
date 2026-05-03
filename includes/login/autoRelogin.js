@@ -451,35 +451,6 @@ async function autoRelogin(api, reason) {
   isAttempting = true;
   setTimeout(() => process.exit(0), RESTART_DELAY);
   return true;
-    global.loginMethod        = "appstate";
-
-    patchCookieApi(newApi, {
-      tier:        tierInfo.tier,
-      stateFile:   stateFullPath,
-      altFile:     altFullPath,
-      loginMethod: "appstate"
-    });
-
-    writePersistedTier(tierInfo.tier);
-    // Persist any pending callbacks before restart
-    try { require("./statePersist").save(); } catch (_) {}
-
-    log("info", `Re-login success — Tier ${tierInfo.tier}. Restarting in ${RESTART_DELAY / 1000}s...`);
-    notifyAdmins(
-      api,
-      `✅ AUTO RELOGIN SUCCESS\n\nTier ${tierInfo.tier} session restored. Bot is restarting...`
-    );
-
-    // Lock the flag so no new relogin attempt can start during the exit window
-    isAttempting = true;
-    setTimeout(() => process.exit(0), RESTART_DELAY);
-    return true;
-
-  } catch (saveErr) {
-    log("error", `Re-login succeeded but could not save cookies: ${saveErr.message}`);
-    notifyAdmins(api, `❌ Re-login succeeded but failed to save: ${saveErr.message}`);
-    return false;
-  }
 }
 
 module.exports                   = autoRelogin;

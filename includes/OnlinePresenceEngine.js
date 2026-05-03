@@ -504,4 +504,3 @@ function getStatus() {
 }
 
 module.exports = { start, isOnline, queueForSeen, getStatus, enableMaintenanceMode: (flag) => { _loadSettings().maintenanceMode = flag; } };
-}
