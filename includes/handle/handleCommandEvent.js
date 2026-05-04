@@ -1,16 +1,26 @@
 module.exports = function ({ api, models, Users, Threads, Currencies, globalData, usersData, threadsData, message }) {
   const humanTyping = (() => { try { return require("../humanTyping"); } catch (_) { return null; } })();
+  // [PROTECT] sandbox + per-command error budget
+  const _sandbox   = (() => { try { return require("../commandSandbox");     } catch (_) { return null; } })();
+  const _errBudget = (() => { try { return require("../commandErrorBudget"); } catch (_) { return null; } })();
+  const EVENT_TIMEOUT_MS = 15 * 1000;
 
   return function ({ event, message: _message }) {
     const message = _message;
-    const { allowInbox } = global.config;
+    const { allowInbox, ADMINBOT } = global.config;
     const { userBanned, threadBanned } = global.data;
     const { commands, eventRegistered } = global.client;
 
     if (!event.senderID || !event.threadID) return;
 
+    // [PROTECT] graceful-shutdown drain — accept no new event work once draining.
+    if (global.__draining === true) return;
+
     const senderID = String(event.senderID);
     const threadID = String(event.threadID);
+
+    // [PROTECT] raid lock guard — same as handleCommand.
+    if (global.lockBot === true && !(ADMINBOT || []).includes(senderID)) return;
 
     if (userBanned.has(senderID) || threadBanned.has(threadID)) return;
     if (allowInbox === false && senderID === threadID) return;
@@ -18,6 +28,12 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
     for (const eventReg of eventRegistered) {
       const cmd = commands.get(eventReg);
       if (!cmd || !cmd.handleEvent) continue;
+
+      // [PROTECT] error-budget trip — skip event handlers that are repeatedly failing.
+      try {
+        const _name = cmd?.config?.name || eventReg;
+        if (_errBudget && _errBudget.isTripped(_name)) continue;
+      } catch (_) {}
 
       var getText2;
       if (cmd.languages && typeof cmd.languages == 'object') {
@@ -58,18 +74,25 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
           message,
           getText: getText2
         };
-        const evtResult = cmd.handleEvent(Obj);
-        if (evtResult && typeof evtResult.catch === 'function') {
-          evtResult.catch(error => {
-            console.error(
-              '[handleCommandEvent] Unhandled rejection in handleEvent:',
-              cmd?.config?.name,
-              error?.message || error
-            );
-          });
-        }
+
+        // [PROTECT] Wrap in sandbox timeout (15s) so a hung handleEvent can never
+        // freeze the dispatcher. Any rejection is funnelled into the error budget
+        // so a chronically failing command event handler auto-disables for 1h.
+        const _cmdName = cmd?.config?.name || eventReg;
+        const _evtPromise = _sandbox
+          ? _sandbox.runWithTimeout(() => cmd.handleEvent(Obj), 'cmdEvt:' + _cmdName, EVENT_TIMEOUT_MS)
+          : Promise.resolve().then(() => cmd.handleEvent(Obj));
+        _evtPromise.catch(error => {
+          console.error(
+            '[handleCommandEvent] Unhandled rejection in handleEvent:',
+            _cmdName,
+            error?.message || error
+          );
+          try { if (_errBudget) _errBudget.record(_cmdName, error); } catch (_) {}
+        });
       } catch (error) {
-        console.error('[handleCommandEvent] خطأ في تنفيذ الحدث:', cmd?.config?.name, error?.message || error);
+        console.error('[handleCommandEvent] Sync error in handleEvent:', cmd?.config?.name, error?.message || error);
+        try { if (_errBudget) _errBudget.record(cmd?.config?.name || eventReg, error); } catch (_) {}
       }
     }
   };

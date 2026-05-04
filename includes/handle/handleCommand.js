@@ -168,6 +168,11 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
 
     var command = commands.get(commandName);
     if (!command) {
+      // [PROTECT] Bail out before the O(n×len²) similarity search if the
+      // "command" word is absurdly long — no real command name exceeds 50 chars.
+      // Without this a user can craft a 4096-char word (after sanitizeInput's
+      // cap) and cause a very expensive findBestMatch() on every message.
+      if (commandName.length > 50) return;
       var allCommandName = [];
       const commandValues = commands["keys"]();
       for (const cmd of commandValues) allCommandName.push(cmd);

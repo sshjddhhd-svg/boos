@@ -5,6 +5,8 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
 
   return function ({ event, message: _message }) {
     const message = _message;
+    // [PROTECT] graceful-shutdown drain — accept no new reaction work once draining.
+    if (global.__draining === true) return;
     const { handleReaction, commands } = global.client;
     const { messageID, threadID } = event;
     if (!handleReaction || handleReaction.length === 0) return;

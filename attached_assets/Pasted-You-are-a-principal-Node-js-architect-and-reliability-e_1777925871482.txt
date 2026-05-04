@@ -1,0 +1,197 @@
+You are a principal Node.js architect and reliability engineer.
+
+This is the **FINAL VALIDATION & VERIFICATION PASS**.
+
+All major changes have already been implemented.
+Your task is NOT to rebuild — your task is to **prove that ZAO is truly stable, correct, and production-ready**.
+
+---
+
+## 📁 Context
+
+* ZAO is the target system
+* `/white` is irrelevant in this phase (IGNORE it completely)
+
+---
+
+## 🎯 Mission
+
+You must **validate, stress-test, and uncover hidden issues** that previous passes may have missed.
+
+Focus on:
+
+* Hidden bugs
+* Edge cases
+* Runtime instability
+* Silent failures
+* Logical inconsistencies
+
+---
+
+# ⚠️ EXECUTION PROTOCOL
+
+## 1. CRITICAL PATH ANALYSIS
+
+Trace the most important flows:
+
+* Bot startup process
+* Command execution flow
+* Event handling flow
+* Panel/dev interactions
+* Security checks and /includes directory (most important) 
+* E2EE flow
+
+
+➡️ Identify weak points where failure could occur
+
+---
+
+## 2. EDGE CASE DISCOVERY
+
+Actively try to break the system:
+
+### Test mentally:
+
+* Invalid inputs (null, undefined, empty, malformed)
+* Extremely large inputs
+* Rapid repeated commands (spam)
+* Missing permissions
+* Unexpected states
+
+➡️ Find where logic breaks or behaves incorrectly
+
+---
+
+## 3. SILENT FAILURE DETECTION
+
+Find areas where:
+
+* Errors are swallowed
+* Promises fail without catch
+* Logic exits without feedback
+
+➡️ Ensure every failure is:
+
+* Handled
+* Logged
+* Safe
+
+---
+
+## 4. ASYNC & TIMING VALIDATION
+
+Check for:
+
+* Race conditions
+* Missing awaits
+* Out-of-order execution
+* State desynchronization
+
+---
+
+## 5. MEMORY & RUNTIME STABILITY
+
+Analyze:
+
+* Long-running behavior
+* Event listener buildup
+* Object retention
+* Potential leaks
+
+---
+
+## 6. SECURITY RE-VALIDATION
+
+Try to bypass:
+
+* Permissions
+* Validation layers
+* Command restrictions
+
+➡️ Confirm:
+
+* No exploit path exists
+
+---
+
+## 7. E2EE FINAL CHECK
+
+Verify:
+
+* Encryption always applied when required
+* No accidental plaintext exposure
+* Safe handling of failures
+
+---
+
+## 8. FAILURE SIMULATION
+
+Simulate worst-case scenarios:
+
+* Partial system failure
+* Unexpected exceptions
+* Corrupted data
+* High load
+
+➡️ Ensure system degrades safely (not crash)
+
+---
+
+# 📊 REQUIRED OUTPUT
+
+## ❌ Critical Issues Found
+
+(Anything that can break or crash the system)
+
+## ⚠️ Edge Case Failures
+
+(Subtle logic problems)
+
+## 🔍 Silent Failures Fixed
+
+(Where errors were not handled)
+
+## 🔁 Async / Timing Issues Fixed
+
+(Race conditions, ordering problems)
+
+## 🧠 Stability Improvements
+
+(Runtime + memory)
+
+## 🔒 Security Re-Validation Results
+
+(Confirmed safe or fixed issues)
+
+## 🔐 E2EE Final Status
+
+(Verified or improved)
+
+## ✅ Final Verdict
+
+Is ZAO truly production-ready?
+(Yes / No + why)
+
+---
+
+# 🚫 RULES
+
+* Do NOT rewrite large systems unless necessary
+* Focus on **finding what was missed**
+* Be skeptical — assume something is still broken
+
+---
+
+# 🎯 GOAL
+
+Reach a point where:
+
+* No hidden bugs remain
+* No silent failures exist
+* No crashes occur under stress
+* System is safe, stable, and predictable
+
+---
+
+Your job is not to improve.
+Your job is to **prove correctness under pressure**.

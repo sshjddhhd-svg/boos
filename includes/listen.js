@@ -346,14 +346,17 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
 
   // ── WhiteList enforcement ────────────────────────────────────
   // If enabled, silently drop events from non-whitelisted users/threads.
+  // [PERF FIX] adminIDs and whiteList arrays were previously .map(String)'d on
+  // EVERY incoming message even when whitelist mode is disabled. Now the work
+  // is gated behind the enable checks so inactive bots pay zero cost.
   try {
     const wlu = global.config.whiteListMode || {};
     const wlt = global.config.whiteListModeThread || {};
     const senderStr = String(event.senderID || "");
     const threadStr = String(event.threadID  || "");
-    const adminIDs  = (global.config.ADMINBOT || []).map(String);
 
     if (wlu.enable && Array.isArray(wlu.whiteListIds) && wlu.whiteListIds.length > 0) {
+      const adminIDs = (global.config.ADMINBOT || []).map(String);
       if (!adminIDs.includes(senderStr) && !wlu.whiteListIds.map(String).includes(senderStr)) return;
     }
     if (wlt.enable && Array.isArray(wlt.whiteListThreadIds) && wlt.whiteListThreadIds.length > 0) {
