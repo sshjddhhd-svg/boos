@@ -175,7 +175,9 @@ function isSpamBlocked(html) {
 }
 
 function isMqttRecentlyAlive() {
-  const ts = Number(global.lastMqttActivity) || 0;
+  // Prefer true MQTT-only activity (set by mqttHealthCheck.onMqttActivity)
+  // Fall back to lastMqttActivity for backwards compat
+  const ts = Number(global.lastMqttOnlyActivity) || Number(global.lastMqttActivity) || 0;
   if (!ts) return false;
   return (Date.now() - ts) < MQTT_ALIVE_WINDOW_MS;
 }
@@ -236,7 +238,9 @@ async function doPing() {
     }
 
     if (success) {
-      global.lastMqttActivity = Date.now();
+      // Use lastPingActivity for keepAlive pings — do NOT pollute lastMqttOnlyActivity
+      // (which mqttHealthCheck uses to detect true MQTT silence)
+      global.lastPingActivity = Date.now();
       await doSaveCookies('post-ping');
     }
   } catch (e) {

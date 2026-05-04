@@ -83,6 +83,34 @@ const logBuffer  = [];
 const MAX_BUFFER = 1000;
 const sseClients = new Set();
 
+// ── Message-rate ring buffer ─────────────────────────────────────────────────
+// Tracks inbound bot message count per minute for the stats page chart.
+// Resolution: 1 bucket per minute, rolling window of 60 minutes.
+const _msgRateBuckets = []; // [{ts (minute epoch), count}]
+let   _msgRateCurrentMinute = Math.floor(Date.now() / 60000);
+let   _msgRateCurrentCount  = 0;
+
+function _bumpMsgRate() {
+  const m = Math.floor(Date.now() / 60000);
+  if (m !== _msgRateCurrentMinute) {
+    // Flush completed bucket
+    _msgRateBuckets.push({ ts: _msgRateCurrentMinute * 60000, rate: _msgRateCurrentCount });
+    while (_msgRateBuckets.length > 60) _msgRateBuckets.shift();
+    _msgRateCurrentMinute = m;
+    _msgRateCurrentCount  = 0;
+  }
+  _msgRateCurrentCount++;
+}
+
+function _getMsgRateHistory() {
+  const history = [..._msgRateBuckets];
+  // Include current (in-progress) minute
+  if (_msgRateCurrentCount > 0) {
+    history.push({ ts: _msgRateCurrentMinute * 60000, rate: _msgRateCurrentCount });
+  }
+  return history;
+}
+
 // [SECURITY FIX] — netmon remote killswitch call removed.
 // netmon.js has been replaced with a no-op stub; this call is kept only
 // so the require() path remains valid, but start() does nothing.
@@ -101,11 +129,16 @@ function appendLog(line) {
   const entry = { ts: new Date().toISOString(), text: line };
   logBuffer.push(entry);
   if (logBuffer.length > MAX_BUFFER) logBuffer.shift();
+
+  // ── Rate tracking: count lines that look like inbound user messages ──────
+  // Matches patterns like "[MSG]", "[MESSAGE]", "[RECV]", "[IN]", "New message"
+  if (/\[(MSG|MESSAGE|RECV|IN)\]|new message/i.test(line)) {
+    _bumpMsgRate();
+  }
+
   const payload = `data: ${JSON.stringify(entry)}\n\n`;
-  // [FIX Djamel] — snapshot the Set into an array before iterating so that
-  // delete() inside the catch can never confuse the live iterator. The
-  // previous in-place delete during for…of worked in V8 today but relied on
-  // implementation behaviour and risked dropping fan-out to peer clients.
+  // [FIX] — snapshot the Set into an array before iterating so that
+  // delete() inside the catch can never confuse the live iterator.
   for (const client of Array.from(sseClients)) {
     try { client.write(payload); } catch (_) { sseClients.delete(client); }
   }
@@ -349,17 +382,18 @@ const server = http.createServer(async (req, res) => {
       if (method === 'POST') {
         try {
           const body = await readBody(req);
-          const { email, password, cookies } = JSON.parse(body);
+          // Accept both 'cookies' and 'appstate' field names (panel uses 'cookies')
+          // Also accept optional 'tier' (1=default, 2=STATEX, 3=STATEV) for targeted upload
+          const { email, password, cookies, appstate, tier } = JSON.parse(body);
+          const cookiesData = cookies || appstate;
           const cfg = JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf-8'));
-          if (email !== undefined) cfg.EMAIL = email;
+          if (email    !== undefined) cfg.EMAIL    = email;
           if (password !== undefined) cfg.PASSWORD = password;
           atomicWriteFileSync(SETTINGS_PATH, JSON.stringify(cfg, null, 4), 'utf-8');
-          if (cookies && cookies.trim()) {
-            // [FIX] — validate strictly before overwriting BOTH cookie files.
-            // A bad paste (empty array, wrong shape, plain object, etc.)
-            // used to nuke the live session AND its only backup.
+          if (cookiesData && cookiesData.trim()) {
+            // [FIX] — validate strictly before overwriting cookie files.
             let parsed;
-            try { parsed = JSON.parse(cookies); }
+            try { parsed = JSON.parse(cookiesData); }
             catch (_) { return jsonRes(res, { error: 'Cookies are not valid JSON.' }, 400); }
             if (!Array.isArray(parsed) || parsed.length === 0) {
               return jsonRes(res, { error: 'Cookies must be a non-empty AppState JSON array.' }, 400);
@@ -370,8 +404,16 @@ const server = http.createServer(async (req, res) => {
             if (!looksLikeAppState) {
               return jsonRes(res, { error: 'AppState entries must each have a "key" and "value".' }, 400);
             }
-            atomicWriteFileSync(STATE_PATH, cookies, 'utf-8');
-            atomicWriteFileSync(ALT_PATH, cookies, 'utf-8');
+            // [BUG FIX] — route to the correct tier's state+alt files based on `tier` param
+            const tierFiles = {
+              1: { state: STATE_PATH,                              alt: ALT_PATH },
+              2: { state: path.join(__dir, 'ZAO-STATEX.json'),     alt: path.join(__dir, 'altx.json') },
+              3: { state: path.join(__dir, 'ZAO-STATEV.json'),     alt: path.join(__dir, 'altv.json') },
+            };
+            const target = tierFiles[parseInt(tier) || 1] || tierFiles[1];
+            atomicWriteFileSync(target.state, cookiesData, 'utf-8');
+            atomicWriteFileSync(target.alt,   cookiesData, 'utf-8');
+            log('PANEL', `AppState written to Tier ${parseInt(tier)||1} (${path.basename(target.state)})`);
           }
           return jsonRes(res, { ok: true });
         } catch (e) { return jsonRes(res, { error: e.message }, 400); }
@@ -439,6 +481,10 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/stats' && method === 'GET') {
       return proxyToBot('GET', '/bot/stats', null, res);
+    }
+
+    if (pathname === '/api/message-rate' && method === 'GET') {
+      return jsonRes(res, { ok: true, history: _getMsgRateHistory() });
     }
 
 

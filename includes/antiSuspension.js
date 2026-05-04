@@ -356,8 +356,14 @@ class AntiSuspension {
 
     detectSuspensionSignal(text) {
         if (!text || typeof text !== 'string') return false;
-        const lower = text.toLowerCase();
-        const found = SUSPENSION_SIGNALS.some(signal => lower.includes(signal));
+        // Unicode-normalize: NFC, strip Arabic diacritics, collapse whitespace, lowercase
+        const normalized = text
+            .normalize('NFC')
+            .replace(/[\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+        const found = SUSPENSION_SIGNALS.some(signal => normalized.includes(signal));
         if (found) this._onSuspensionSignalDetected();
         return found;
     }

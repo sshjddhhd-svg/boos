@@ -153,6 +153,31 @@ tr:hover td{background:rgba(255,255,255,.02)}
 .diff-stats{font-size:.75rem;display:flex;gap:12px;align-items:center}
 .diff-stat-add{color:var(--green)}.diff-stat-rem{color:var(--red)}
 
+/* ── Groups page ── */
+.group-card{background:var(--bg4);border:1px solid var(--border);border-radius:10px;padding:13px 15px;margin-bottom:9px;display:flex;align-items:center;gap:12px;transition:.15s;cursor:pointer}
+.group-card:hover{border-color:rgba(247,37,133,.3);background:rgba(247,37,133,.04)}
+.group-card.selected{border-color:rgba(247,37,133,.5);background:rgba(247,37,133,.07)}
+.group-avatar{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,var(--pink),var(--blue));display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;color:#fff;font-weight:800}
+.group-info{flex:1;min-width:0}
+.group-name{font-size:.87rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.group-meta{font-size:.71rem;color:var(--text3);margin-top:2px}
+.group-actions{display:flex;gap:6px;flex-shrink:0}
+/* ── Sparkline chart ── */
+.spark-wrap{display:flex;align-items:flex-end;gap:2px;height:48px}
+.spark-bar{flex:1;background:linear-gradient(180deg,var(--pink),rgba(247,37,133,.3));border-radius:2px 2px 0 0;min-height:2px;transition:.3s}
+.chart-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:15px}
+.chart-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:.85rem;font-weight:700}
+/* ── Stats gauges ── */
+.gauge-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.gauge-label{font-size:.78rem;color:var(--text2);width:80px;flex-shrink:0}
+.gauge-track{flex:1;height:8px;background:var(--bg4);border-radius:99px;overflow:hidden}
+.gauge-fill{height:100%;border-radius:99px;transition:.5s}
+.gauge-val{font-size:.78rem;font-weight:700;min-width:40px;text-align:left}
+/* ── Thread settings modal ── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:500;align-items:center;justify-content:center;backdrop-filter:blur(3px)}
+.modal-overlay.open{display:flex}
+.modal-box{background:var(--bg2);border:1px solid rgba(247,37,133,.3);border-radius:16px;padding:24px;width:min(480px,92vw);max-height:88vh;overflow-y:auto;box-shadow:0 40px 100px rgba(0,0,0,.8)}
+.modal-title{font-size:1rem;font-weight:800;margin-bottom:16px}
 /* ── Security grid ── */
 .sec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:11px;margin-bottom:4px}
 .sec-card{background:var(--bg4);border:1px solid var(--border);border-radius:10px;padding:13px;transition:.18s}
@@ -266,6 +291,8 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <div class="nav-item" onclick="showPage('config')"><span class="icon">⚙️</span><span data-t="navConfig">الإعدادات</span></div>
     <div class="nav-item" onclick="showPage('commands')"><span class="icon">🧩</span><span data-t="navCmds">قائمة الأوامر</span></div>
     <div class="nav-item" onclick="showPage('send')"><span class="icon">📨</span><span data-t="navSend">إرسال رسالة</span></div>
+    <div class="nav-item" onclick="showPage('groups')"><span class="icon">👥</span><span data-t="navGroups">المجموعات</span></div>
+    <div class="nav-item" onclick="showPage('stats')"><span class="icon">📈</span><span data-t="navStats">الإحصائيات</span></div>
 
     <div class="nav-section" data-t="secSec">الحماية</div>
     <div class="nav-item" onclick="showPage('security')"><span class="icon">🛡️</span><span data-t="navSec">منظومة الأمان</span></div>
@@ -664,7 +691,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
             <tbody>
               <tr><td>🔑 Cookie Patcher</td><td>تصحيح وتحديث كوكيز الجلسة وحفظ نسخ احتياطية</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
               <tr><td>⌨️ Human Typing</td><td>تأخير الكتابة بمعدل 9 حرف/ثانية مع jitter 35%</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
-              <tr><td>🔒 Message Hash Guard</td><td>منع الرسائل المكررة بتجزئة SHA256</td><td>v1.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
+              <tr><td>🔒 Message Hash Guard</td><td>منع الرسائل المكررة + كشف الرسائل المتشابهة فازي (≥82%)</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
               <tr><td>🚦 Request Pacing</td><td>45 طلب/دقيقة — حماية burst مع نافذة زمنية</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
               <tr><td>🛡️ Anti-Suspension v2</td><td>circuit breaker + تعليق عند اكتشاف القيود</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
               <tr><td>🌐 Online Presence Engine</td><td>دورات online/idle/offline عشوائية</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
@@ -673,7 +700,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
               <tr><td>👁️ Stealth Engine</td><td>response jitter + burst protection + status reporting</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
               <tr><td>🔧 NKX Modernizer</td><td>وسيط مركزي: cookiePatcher+typing+hashGuard+concurrency</td><td>v3.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
               <tr><td>📸 Cookie Snapshot</td><td>حلقة snapshots — استعادة كوكيز بدون إعادة تسجيل دخول</td><td>v1.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
-              <tr><td>🚨 Auto Lock Guard</td><td>كشف Raid + إيقاف البوت تلقائياً لحماية الحساب</td><td>v1.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
+              <tr><td>🚨 Auto Lock Guard</td><td>كشف Raid + إيقاف تدريجي مع حفظ العداد عبر الإعادات</td><td>v3.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
             </tbody>
           </table>
         </div>
@@ -905,6 +932,155 @@ tr:hover td{background:rgba(255,255,255,.02)}
 
     </div><!-- /devhub -->
 
+    <!-- ══════════ GROUPS ══════════ -->
+    <div class="page" id="page-groups">
+      <!-- Thread settings modal -->
+      <div class="modal-overlay" id="threadModal" onclick="if(event.target===this)closeThreadModal()">
+        <div class="modal-box">
+          <div class="modal-title">⚙️ <span id="modalGroupName">إعدادات المجموعة</span></div>
+          <div id="modalThreadID" style="font-size:.73rem;color:var(--text3);margin-bottom:14px;font-family:'Fira Code',monospace"></div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">رسالة الترحيب</div><div class="toggle-sub">ترحب بالأعضاء الجدد</div></div>
+            <label class="toggle"><input type="checkbox" id="modal-welcome"/><span class="toggle-slider"></span></label>
+          </div>
+          <div class="form-group" style="margin-top:8px;margin-bottom:2px">
+            <label class="form-label">نص رسالة الترحيب</label>
+            <textarea id="modal-welcome-text" class="form-control" rows="3" placeholder="أهلاً وسهلاً {name} في {group}! 🎉"></textarea>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px">
+              <button class="btn btn-outline btn-sm" onclick="insertShortcut('modal-welcome-text','{name}')">📛 name</button>
+              <button class="btn btn-outline btn-sm" onclick="insertShortcut('modal-welcome-text','{group}')">👥 group</button>
+              <button class="btn btn-outline btn-sm" onclick="insertShortcut('modal-welcome-text','{count}')">🔢 count</button>
+            </div>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">رسالة الوداع</div><div class="toggle-sub">تودّع الأعضاء المغادرين</div></div>
+            <label class="toggle"><input type="checkbox" id="modal-leave"/><span class="toggle-slider"></span></label>
+          </div>
+          <div class="form-group" style="margin-top:8px;margin-bottom:2px">
+            <label class="form-label">نص رسالة الوداع</label>
+            <textarea id="modal-leave-text" class="form-control" rows="3" placeholder="وداعاً {name}! نتمنى لك التوفيق 👋"></textarea>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px">
+              <button class="btn btn-outline btn-sm" onclick="insertShortcut('modal-leave-text','{name}')">📛 name</button>
+              <button class="btn btn-outline btn-sm" onclick="insertShortcut('modal-leave-text','{group}')">👥 group</button>
+            </div>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">حماية Antiflood</div><div class="toggle-sub">حماية من الفيضان في هذه المجموعة</div></div>
+            <label class="toggle"><input type="checkbox" id="modal-antiflood"/><span class="toggle-slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">أوامر الأدمن فقط</div><div class="toggle-sub">تقييد الأوامر على الأدمنية في هذه المجموعة</div></div>
+            <label class="toggle"><input type="checkbox" id="modal-adminonly"/><span class="toggle-slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">وضع NSFW</div><div class="toggle-sub">السماح بالمحتوى للبالغين</div></div>
+            <label class="toggle"><input type="checkbox" id="modal-nsfw"/><span class="toggle-slider"></span></label>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap">
+            <button class="btn btn-primary" onclick="saveThreadSettings()">💾 حفظ الإعدادات</button>
+            <button class="btn btn-outline" onclick="closeThreadModal()">إلغاء</button>
+            <button class="btn btn-danger btn-sm" onclick="sendToGroup()">📨 إرسال رسالة</button>
+          </div>
+          <div id="modalResult" style="margin-top:10px;font-size:.81rem"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">👥 <span data-t="navGroups">المجموعات</span></div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input type="text" id="groupSearch" class="form-control btn-sm" placeholder="🔍 بحث..." style="width:160px" oninput="filterGroups()"/>
+            <select id="groupSort" class="form-control btn-sm" style="width:130px" onchange="filterGroups()">
+              <option value="name">ترتيب: الاسم</option>
+              <option value="members">ترتيب: الأعضاء</option>
+              <option value="recent">ترتيب: الأحدث</option>
+            </select>
+            <button class="btn btn-outline btn-sm" onclick="loadGroups()">🔁</button>
+          </div>
+        </div>
+
+        <div class="stats-grid" style="margin-bottom:16px">
+          <div class="stat-card pk"><div class="stat-icon">👥</div><div class="stat-val" id="g-total">—</div><div class="stat-label">إجمالي المجموعات</div></div>
+          <div class="stat-card gr"><div class="stat-icon">👤</div><div class="stat-val" id="g-members">—</div><div class="stat-label">إجمالي الأعضاء</div></div>
+          <div class="stat-card bl"><div class="stat-icon">💬</div><div class="stat-val" id="g-msgs">—</div><div class="stat-label">رسائل اليوم</div></div>
+        </div>
+
+        <div id="groupsList" style="min-height:120px">
+          <div style="text-align:center;padding:28px;color:var(--text3)">اضغط 🔁 لتحميل المجموعات...</div>
+        </div>
+        <div id="groupsEmpty" style="display:none;text-align:center;padding:28px;color:var(--text3)">📭 لا توجد مجموعات مطابقة</div>
+      </div>
+    </div>
+
+    <!-- ══════════ STATS ══════════ -->
+    <div class="page" id="page-stats">
+      <div class="stats-grid">
+        <div class="stat-card pk"><div class="stat-icon">💬</div><div class="stat-val" id="st-msgs">—</div><div class="stat-label">رسائل اليوم</div></div>
+        <div class="stat-card gr"><div class="stat-icon">⚡</div><div class="stat-val" id="st-cmds">—</div><div class="stat-label">أوامر اليوم</div></div>
+        <div class="stat-card bl"><div class="stat-icon">👥</div><div class="stat-val" id="st-groups">—</div><div class="stat-label">المجموعات</div></div>
+        <div class="stat-card re"><div class="stat-icon">👤</div><div class="stat-val" id="st-users">—</div><div class="stat-label">المستخدمون</div></div>
+        <div class="stat-card ye"><div class="stat-icon">💾</div><div class="stat-val" id="st-mem">—</div><div class="stat-label">الذاكرة</div></div>
+        <div class="stat-card cy"><div class="stat-icon">⏱️</div><div class="stat-val" id="st-uptime">—</div><div class="stat-label">وقت التشغيل</div></div>
+      </div>
+
+      <div class="two-col">
+        <!-- Messages/min chart -->
+        <div class="chart-card" style="margin-bottom:18px">
+          <div class="chart-header">
+            <span>📈 معدل الرسائل / دقيقة</span>
+            <span id="msgRateNow" style="color:var(--pink);font-size:.83rem">—</span>
+          </div>
+          <div class="spark-wrap" id="msgRateChart" style="height:60px"></div>
+          <div style="display:flex;justify-content:space-between;font-size:.68rem;color:var(--text3);margin-top:4px">
+            <span>30 دقيقة مضت</span><span>الآن</span>
+          </div>
+        </div>
+
+        <!-- System resources -->
+        <div class="chart-card" style="margin-bottom:18px">
+          <div class="chart-header">🖥️ موارد النظام</div>
+          <div class="gauge-row">
+            <span class="gauge-label">الذاكرة</span>
+            <div class="gauge-track"><div class="gauge-fill" id="g-memFill" style="background:linear-gradient(90deg,var(--blue),var(--cyan))"></div></div>
+            <span class="gauge-val" id="g-memVal">—</span>
+          </div>
+          <div class="gauge-row">
+            <span class="gauge-label">Heap</span>
+            <div class="gauge-track"><div class="gauge-fill" id="g-heapFill" style="background:linear-gradient(90deg,var(--green),var(--cyan))"></div></div>
+            <span class="gauge-val" id="g-heapVal">—</span>
+          </div>
+          <div class="gauge-row">
+            <span class="gauge-label">External</span>
+            <div class="gauge-track"><div class="gauge-fill" id="g-extFill" style="background:linear-gradient(90deg,var(--yellow),var(--red))"></div></div>
+            <span class="gauge-val" id="g-extVal">—</span>
+          </div>
+          <div style="margin-top:8px;font-size:.77rem;color:var(--text3)" id="g-sysDetails">—</div>
+        </div>
+      </div>
+
+      <!-- Detailed stats table -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📊 إحصائيات تفصيلية</div>
+          <button class="btn btn-outline btn-sm" onclick="loadStatsPage()">🔁 تحديث</button>
+        </div>
+        <div id="statsTable" data-t="loading" style="font-size:.83rem;color:var(--text2);line-height:2">جاري التحميل...</div>
+      </div>
+
+      <!-- Message rate history (last 30 min) -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🕐 سجل معدل الرسائل (آخر 30 دقيقة)</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>الوقت</th><th>رسائل / دقيقة</th><th>تصوير بياني</th></tr></thead>
+            <tbody id="rateHistoryTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <!-- ══════════ FILE EXPLORER ══════════ -->
     <div class="page" id="page-fileexplorer">
       <div class="card">
@@ -1034,6 +1210,7 @@ const STRINGS = {
     gitTitle:'GitHub — نشر الكود',gitRefresh:'فحص',
     commitMsg:'رسالة الـ Commit',gitPush:'Commit & Push',gitRevert:'Revert آخر Commit',
     applyChanges:'تطبيق التعديلات',applySelected:'تطبيق المختارة',copyCode:'نسخ',
+    navGroups:'المجموعات',navStats:'الإحصائيات',
     diffAdded:'إضافة',diffRemoved:'حذف',noChanges:'لا توجد تعديلات',
     navFileExp:'مستعرض الملفات',navSmartDeploy:'النشر الذكي',
     aiHubTitle:'مركز الذكاء — مستشار ومرشد',tabAdvisor:'🧑‍💼 المستشار',tabGuide:'📚 المرشد المبتدئ'
@@ -1076,7 +1253,8 @@ const STRINGS = {
     applyChanges:'Apply Changes',applySelected:'Apply Selected',copyCode:'Copy',
     diffAdded:'added',diffRemoved:'removed',noChanges:'No changes',
     navFileExp:'File Explorer',navSmartDeploy:'Smart Deploy',
-    aiHubTitle:'AI Hub — Advisor & Guide',tabAdvisor:'🧑‍💼 Advisor',tabGuide:'📚 Beginner Guide'
+    aiHubTitle:'AI Hub — Advisor & Guide',tabAdvisor:'🧑‍💼 Advisor',tabGuide:'📚 Beginner Guide',
+    navGroups:'Groups',navStats:'Statistics'
   }
 };
 let _lang = localStorage.getItem('zao_lang') || 'ar';
@@ -1104,7 +1282,9 @@ const PAGE_TITLE_KEYS = {
   config:'navConfig',commands:'navCmds',send:'navSend',
   security:'navSec',devhub:'navDev',
   stealth:'navStealth',jsonconfig:'navJsonCfg',
-  fileexplorer:'navFileExp',smartdeploy:'navSmartDeploy'
+  fileexplorer:'navFileExp',smartdeploy:'navSmartDeploy',
+  cmdexec:'navCmds',uisettings:'navConfig',
+  groups:'navGroups',stats:'navStats'
 };
 
 // ── Sidebar ──────────────────────────────────────────
@@ -1141,6 +1321,8 @@ function showPage(name) {
   else if (name === 'smartdeploy') loadSnapshots();
   else if (name === 'cmdexec') loadCmdExecList();
   else if (name === 'uisettings') loadUiSettings();
+  else if (name === 'groups') loadGroups();
+  else if (name === 'stats') loadStatsPage();
   updateMbn(name);
 }
 
@@ -1327,7 +1509,8 @@ async function uploadAppState() {
   try {
     const text = await file.text();
     JSON.parse(text);
-    const d = await api('/api/account', { tier, appstate: text }, 'POST');
+    // BUG FIX: send as `cookies` (the field name the handler reads), with `tier` for routing
+    const d = await api('/api/account', { cookies: text, tier }, 'POST');
     if (d.ok) { res.innerHTML = '<span style="color:var(--green)">✅ AppState uploaded</span>'; showToast('✅ Updated', 'success'); loadAccount(); }
     else res.innerHTML = '<span style="color:var(--red)">❌ ' + esc(d.error || 'Upload failed') + '</span>';
   } catch (e) { res.innerHTML = '<span style="color:var(--red)">❌ ' + esc(e.message) + '</span>'; }
@@ -2357,13 +2540,277 @@ document.getElementById('guideInput')?.addEventListener('keydown', e => { if (e.
 // ── Utils ─────────────────────────────────────────────
 function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function fmtUptime(s) {
-  if (!s) return '0s';
+  s = Math.max(0, Math.floor(Number(s) || 0));
   const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
   return h ? `${h}h ${m}m` : m ? `${m}m ${sec}s` : `${sec}s`;
 }
 function fmtMem(b) { if (!b) return '—'; if (b>1e9) return (b/1e9).toFixed(1)+'GB'; if (b>1e6) return (b/1e6).toFixed(0)+'MB'; return (b/1024).toFixed(0)+'KB'; }
 function fmtSize(b) { if (!b) return '0B'; if (b>1e6) return (b/1e6).toFixed(1)+'MB'; return (b/1024).toFixed(0)+'KB'; }
 function fmtNum(n) { return n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(1)+'K':String(n||0); }
+
+// ── Groups ───────────────────────────────────────────
+let _groups = [];
+let _threadSettings = {};  // threadID → {welcome, leave, antiflood, adminonly, nsfw}
+let _activeThreadID = null;
+
+async function loadGroups() {
+  const box = document.getElementById('groupsList');
+  box.innerHTML = '<div style="text-align:center;padding:28px;color:var(--text3)"><span class="spinner"></span> جاري تحميل المجموعات...</div>';
+  try {
+    const groups = await api('/api/bot/groups');
+    _groups = Array.isArray(groups) ? groups : [];
+
+    // Load per-thread settings from bot
+    try {
+      const ts = await api('/api/bot/thread-settings');
+      if (ts && typeof ts === 'object') _threadSettings = ts;
+    } catch (_) {}
+
+    // Update summary stats
+    const totalMembers = _groups.reduce((s,g) => s + (g.members || 0), 0);
+    const eTotal = document.getElementById('g-total');
+    const eMembers = document.getElementById('g-members');
+    if (eTotal) eTotal.textContent = fmtNum(_groups.length);
+    if (eMembers) eMembers.textContent = fmtNum(totalMembers);
+    try {
+      const stats = await api('/api/stats');
+      const eMsgs = document.getElementById('g-msgs');
+      if (eMsgs) eMsgs.textContent = fmtNum(stats.msgsToday || 0);
+    } catch (_) {}
+
+    filterGroups();
+  } catch (e) {
+    box.innerHTML = `<div style="text-align:center;padding:28px;color:var(--red)">❌ ${esc(e.message)}<br><div style="font-size:.77rem;color:var(--text3);margin-top:8px">تأكد أن البوت متصل</div></div>`;
+  }
+}
+
+function filterGroups() {
+  const q     = (document.getElementById('groupSearch')?.value || '').toLowerCase();
+  const sort  = document.getElementById('groupSort')?.value || 'name';
+  const box   = document.getElementById('groupsList');
+  const empty = document.getElementById('groupsEmpty');
+
+  let list = q ? _groups.filter(g => (g.name||g.threadID||'').toLowerCase().includes(q)) : [..._groups];
+
+  if (sort === 'members') list.sort((a,b) => (b.members||0) - (a.members||0));
+  else if (sort === 'recent') list.sort((a,b) => (b.updatedAt||0) - (a.updatedAt||0));
+  else list.sort((a,b) => (a.name||'').localeCompare(b.name||''));
+
+  if (!list.length) {
+    box.innerHTML = '';
+    if (empty) empty.style.display = 'block';
+    return;
+  }
+  if (empty) empty.style.display = 'none';
+
+  const emojis = ['👥','🌟','💫','✨','🔥','🌈','🎯','🎪','🏆','🎭'];
+  box.innerHTML = list.map((g, i) => {
+    const avatar = emojis[i % emojis.length];
+    const tid = esc(g.threadID || '');
+    const name = esc(g.name || g.threadID || '—');
+    const members = g.members || 0;
+    const hasSettings = !!_threadSettings[g.threadID];
+    return `<div class="group-card" onclick="openThreadModal('${tid}','${name}')">
+      <div class="group-avatar">${avatar}</div>
+      <div class="group-info">
+        <div class="group-name">${name}</div>
+        <div class="group-meta">Thread: ${tid} &nbsp;·&nbsp; ${members} عضو${hasSettings?' &nbsp;·&nbsp; <span style="color:var(--pink)">⚙️ إعدادات مخصصة</span>':''}</div>
+      </div>
+      <div class="group-actions">
+        <button class="btn btn-outline btn-sm" onclick="event.stopPropagation();fillSendThread('${tid}')">📨</button>
+        <button class="btn btn-primary btn-sm" onclick="event.stopPropagation();openThreadModal('${tid}','${name}')">⚙️</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function fillSendThread(tid) {
+  showPage('send');
+  setTimeout(() => {
+    const el = document.getElementById('sendThreadID');
+    if (el) { el.value = tid; el.focus(); }
+  }, 100);
+}
+
+function openThreadModal(tid, name) {
+  _activeThreadID = tid;
+  document.getElementById('modalGroupName').textContent = decodeURIComponent(name || tid);
+  document.getElementById('modalThreadID').textContent = 'Thread ID: ' + tid;
+  document.getElementById('modalResult').textContent = '';
+
+  const s = _threadSettings[tid] || {};
+  const chk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
+  const txt = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+
+  chk('modal-welcome',   s.welcome);
+  txt('modal-welcome-text', s.welcomeText || '');
+  chk('modal-leave',     s.leave);
+  txt('modal-leave-text',  s.leaveText || '');
+  chk('modal-antiflood', s.antiflood !== false);
+  chk('modal-adminonly', !!s.adminonly);
+  chk('modal-nsfw',      !!s.nsfw);
+
+  document.getElementById('threadModal').classList.add('open');
+}
+
+function closeThreadModal() {
+  document.getElementById('threadModal').classList.remove('open');
+  _activeThreadID = null;
+}
+
+async function saveThreadSettings() {
+  if (!_activeThreadID) return;
+  const tid = _activeThreadID;
+  const chkVal = id => { const el = document.getElementById(id); return el ? el.checked : false; };
+  const txtVal = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+
+  const settings = {
+    welcome:     chkVal('modal-welcome'),
+    welcomeText: txtVal('modal-welcome-text'),
+    leave:       chkVal('modal-leave'),
+    leaveText:   txtVal('modal-leave-text'),
+    antiflood:   chkVal('modal-antiflood'),
+    adminonly:   chkVal('modal-adminonly'),
+    nsfw:        chkVal('modal-nsfw'),
+  };
+
+  const res = document.getElementById('modalResult');
+  res.innerHTML = '<span class="spinner"></span> جاري الحفظ...';
+  try {
+    const d = await api('/api/bot/thread-settings', { threadID: tid, settings }, 'POST');
+    if (d && d.ok) {
+      _threadSettings[tid] = settings;
+      res.innerHTML = '<span style="color:var(--green)">✅ تم حفظ الإعدادات</span>';
+      showToast('✅ تم حفظ إعدادات المجموعة', 'success');
+      setTimeout(() => closeThreadModal(), 800);
+    } else {
+      res.innerHTML = `<span style="color:var(--red)">❌ ${esc(d?.error || 'فشل الحفظ')}</span>`;
+    }
+  } catch (e) {
+    res.innerHTML = `<span style="color:var(--red)">❌ ${esc(e.message)}</span>`;
+  }
+}
+
+function sendToGroup() {
+  if (!_activeThreadID) return;
+  const tid = _activeThreadID;
+  closeThreadModal();
+  fillSendThread(tid);
+}
+
+function insertShortcut(textareaId, shortcut) {
+  const el = document.getElementById(textareaId);
+  if (!el) return;
+  const start = el.selectionStart, end = el.selectionEnd;
+  el.value = el.value.slice(0, start) + shortcut + el.value.slice(end);
+  el.selectionStart = el.selectionEnd = start + shortcut.length;
+  el.focus();
+}
+
+// ── Stats Page ────────────────────────────────────────
+const _msgRateHistory = []; // [{ts, rate}]
+let _statsInterval = null;
+
+async function loadStatsPage() {
+  try {
+    const [statsRes, healthRes, rateRes] = await Promise.allSettled([
+      api('/api/stats'),
+      api('/api/health'),
+      api('/api/message-rate')
+    ]);
+
+    const stats  = statsRes.value  || {};
+    const health = healthRes.value || {};
+    const rateD  = rateRes.value   || {};
+
+    // Top stat cards
+    const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setEl('st-msgs',   fmtNum(stats.msgsToday    || 0));
+    setEl('st-cmds',   fmtNum(stats.cmdsToday    || 0));
+    setEl('st-groups', fmtNum(stats.groupCount   || 0));
+    setEl('st-users',  fmtNum(stats.userCount    || 0));
+    setEl('st-uptime', fmtUptime((health.bot && health.bot.uptime) || 0));
+
+    // Memory
+    const bot = (health.bot || {});
+    const memRss  = bot.memRss   || bot.memory  || 0;
+    const memHeap = bot.memHeap  || 0;
+    const memExt  = bot.memExt   || 0;
+    const memMax  = 512 * 1024 * 1024; // 512 MB baseline
+    setEl('st-mem', fmtMem(memRss));
+
+    const fillGauge = (fillId, valId, bytes, max, color) => {
+      const pct = Math.min(100, Math.round((bytes / max) * 100));
+      const fill = document.getElementById(fillId);
+      const val  = document.getElementById(valId);
+      if (fill) { fill.style.width = pct + '%'; fill.style.background = color || 'var(--blue)'; }
+      if (val)  val.textContent = fmtMem(bytes);
+    };
+    fillGauge('g-memFill',  'g-memVal',  memRss,  memMax,        'linear-gradient(90deg,var(--blue),var(--cyan))');
+    fillGauge('g-heapFill', 'g-heapVal', memHeap, memMax * 0.8,  'linear-gradient(90deg,var(--green),var(--cyan))');
+    fillGauge('g-extFill',  'g-extVal',  memExt,  50 * 1024*1024,'linear-gradient(90deg,var(--yellow),var(--red))');
+
+    const sysEl = document.getElementById('g-sysDetails');
+    if (sysEl) sysEl.textContent = `PID: ${bot.pid || '—'} · Tier: ${bot.tier || bot.activeTier || '—'} · MQTT: ${bot.mqtt?.connected ? '✅' : '❌'}`;
+
+    // Message rate chart
+    if (rateD.history) {
+      for (const r of rateD.history) {
+        if (!_msgRateHistory.find(x => x.ts === r.ts)) _msgRateHistory.push(r);
+      }
+      while (_msgRateHistory.length > 30) _msgRateHistory.shift();
+    }
+    renderMsgRateChart();
+
+    // Detailed stats table
+    const tableEl = document.getElementById('statsTable');
+    if (tableEl && stats && Object.keys(stats).length) {
+      tableEl.innerHTML = Object.entries(stats).map(([k, v]) =>
+        `<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:7px 0">
+          <span style="color:var(--text3)">${esc(k)}</span>
+          <b style="color:var(--text)">${esc(String(v))}</b>
+        </div>`
+      ).join('');
+    }
+  } catch (e) {
+    showToast('❌ ' + e.message, 'error');
+  }
+}
+
+function renderMsgRateChart() {
+  const chartEl = document.getElementById('msgRateChart');
+  const rateNow = document.getElementById('msgRateNow');
+  const tbody   = document.getElementById('rateHistoryTbody');
+  if (!chartEl) return;
+
+  const data = _msgRateHistory.slice(-30);
+  const maxRate = Math.max(1, ...data.map(r => r.rate || 0));
+  const current = data.length ? (data[data.length - 1].rate || 0) : 0;
+  if (rateNow) rateNow.textContent = current.toFixed(1) + ' msg/min';
+
+  chartEl.innerHTML = data.map(r => {
+    const pct = Math.max(2, Math.round((r.rate / maxRate) * 100));
+    const col = r.rate > maxRate * 0.7 ? 'var(--red)' : r.rate > maxRate * 0.4 ? 'var(--yellow)' : 'var(--pink)';
+    return `<div class="spark-bar" style="height:${pct}%;background:linear-gradient(180deg,${col},rgba(247,37,133,.15))" title="${r.rate?.toFixed(1)||0} msg/min @ ${new Date(r.ts).toLocaleTimeString()}"></div>`;
+  }).join('') || '<div style="color:var(--text3);font-size:.77rem;align-self:center;padding:8px">لا توجد بيانات بعد — ستظهر مع نشاط البوت</div>';
+
+  if (tbody) {
+    tbody.innerHTML = [...data].reverse().slice(0, 10).map(r => {
+      const bar = Math.round((r.rate / maxRate) * 20);
+      return `<tr>
+        <td style="color:var(--text3);font-size:.77rem">${new Date(r.ts).toLocaleTimeString()}</td>
+        <td><b style="color:var(--pink)">${(r.rate||0).toFixed(1)}</b></td>
+        <td><div style="background:linear-gradient(90deg,var(--pink),transparent);height:8px;border-radius:4px;width:${Math.max(4, bar * 5)}px"></div></td>
+      </tr>`;
+    }).join('');
+  }
+}
+
+// Poll stats+rate every 60s when stats page is visible
+setInterval(() => {
+  const pg = document.getElementById('page-stats');
+  if (pg && pg.classList.contains('active')) loadStatsPage();
+}, 60000);
 
 // ── Init ──────────────────────────────────────────────
 loadDashboard();

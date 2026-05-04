@@ -1,30 +1,90 @@
 'use strict';
 /**
- * autoLockGuard.js  v2 — UPGRADED
+ * autoLockGuard.js  v3 — Persistent Escalation
  *
  * Anti-raid / anti-spam auto-locker.
  *
- * Upgrades:
- * - Per-sender rate limiting: a single user spamming 10 commands in 20 s
- *   gets individually throttled before the global lock even triggers.
- * - Progressive global lockout durations:
- *     1st lock  → configured unlockAfterMinutes (default 10 min)
- *     2nd lock  → 2× that
- *     3rd+ lock → 4× that (max 60 min)
- * - Global lock count persisted across the session (not across restarts —
- *   a restart is a natural "reset" signal per admin intent).
- * - Distinct senders reported in the trigger log so admins can identify raiders.
- * - Admin DM via api.sendMessage (if available) in addition to notiWhenListenError.
+ * v3 upgrades over v2:
+ * - Lock escalation counter (_lockCount) now persisted to disk and survives
+ *   bot restarts. A restart no longer resets progressive lockout durations —
+ *   only an explicit manual unlock resets the counter.
+ * - State file: data/auto-lock-state.json
+ * - Atomic write with debounce (same pattern as antiSuspension.js)
+ * - All v2 features preserved: per-sender rate limiting, progressive durations,
+ *   admin DM notifications, distinct sender tracking.
  */
+
+const _fs   = require('fs');
+const _path = require('path');
+const _atomic = (() => {
+  try { return require('../utils/atomicWrite').atomicWriteFileSync; }
+  catch (_) { return _fs.writeFileSync.bind(_fs); }
+})();
+
+const STATE_FILE       = _path.join(process.cwd(), 'data', 'auto-lock-state.json');
+const SAVE_DEBOUNCE_MS = 3000;
 
 const _attempts      = [];  // { ts, sender }
 let   _lockedAt      = 0;
 let   _unlockTimer   = null;
-let   _lockCount     = 0;   // progressive escalation counter
+let   _lockCount     = 0;   // progressive escalation — persisted
+let   _saveTimer     = null;
 
 // Per-sender throttle: sender → number[] (timestamps)
 const _senderHistory = new Map();
-const _senderWarned  = new Set();  // already warned this session
+const _senderWarned  = new Set();
+
+// ── Persistence ──────────────────────────────────────────────────────────────
+
+function _loadState() {
+  try {
+    if (!_fs.existsSync(STATE_FILE)) return;
+    const raw = _fs.readFileSync(STATE_FILE, 'utf-8').trim();
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (Number.isFinite(s.lockCount) && s.lockCount > 0) {
+      _lockCount = s.lockCount;
+      // If there was an active lock when we shut down, restore locked state
+      // only if it hasn't timed out yet.
+      if (s.lockedAt && s.unlockDurationMs) {
+        const elapsed = Date.now() - Number(s.lockedAt);
+        const remaining = Number(s.unlockDurationMs) - elapsed;
+        if (remaining > 0) {
+          global.lockBot = true;
+          _lockedAt = Number(s.lockedAt);
+          _scheduleUnlockMs(remaining);
+        }
+      }
+    }
+  } catch (_) {}
+}
+
+function _markDirty() {
+  if (_saveTimer) return;
+  _saveTimer = setTimeout(() => {
+    _saveTimer = null;
+    _flushState();
+  }, SAVE_DEBOUNCE_MS);
+}
+
+function _flushState(unlockDurationMs) {
+  if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
+  try {
+    const dir = _path.dirname(STATE_FILE);
+    if (!_fs.existsSync(dir)) _fs.mkdirSync(dir, { recursive: true });
+    _atomic(STATE_FILE, JSON.stringify({
+      savedAt:          Date.now(),
+      lockCount:        _lockCount,
+      lockedAt:         _lockedAt || null,
+      unlockDurationMs: unlockDurationMs || null
+    }, null, 2), 'utf-8');
+  } catch (_) {}
+}
+
+// Load persisted state immediately on module load
+_loadState();
+
+// ── Config ──────────────────────────────────────────────────────────────────
 
 function _cfg() {
   const c = (global.config && global.config.autoLock) || {};
@@ -34,7 +94,6 @@ function _cfg() {
     windowSeconds:       Number.isFinite(c.windowSeconds)      ? c.windowSeconds      : 30,
     unlockAfterMinutes:  Number.isFinite(c.unlockAfterMinutes) ? c.unlockAfterMinutes : 10,
     notifyAdmins:        c.notifyAdmins !== false,
-    // Per-sender sub-limits (sensible hardcoded defaults; override via config)
     senderMaxCmds:       Number.isFinite(c.senderMaxCmds)      ? c.senderMaxCmds      : 10,
     senderWindowSeconds: Number.isFinite(c.senderWindowSeconds)? c.senderWindowSeconds: 20
   };
@@ -84,19 +143,24 @@ function _sendAdminDM(msg) {
   } catch (_) {}
 }
 
-function _scheduleUnlock(durationMinutes) {
+function _scheduleUnlockMs(ms) {
   if (_unlockTimer) { try { clearTimeout(_unlockTimer); } catch (_) {} _unlockTimer = null; }
-  if (durationMinutes <= 0) return;
+  if (ms <= 0) return;
   _unlockTimer = setTimeout(() => {
     if (global.lockBot === true && _lockedAt > 0) {
       global.lockBot = false;
       _lockedAt = 0;
       _attempts.length = 0;
-      _log(`Auto-unlocked after ${durationMinutes} min — bot is open again.`, 'green');
+      _log(`Auto-unlocked — bot is open again.`, 'green');
+      _flushState();
     }
     _unlockTimer = null;
-  }, durationMinutes * 60 * 1000);
+  }, ms);
   if (_unlockTimer && typeof _unlockTimer.unref === 'function') _unlockTimer.unref();
+}
+
+function _scheduleUnlock(durationMinutes) {
+  _scheduleUnlockMs(durationMinutes > 0 ? durationMinutes * 60 * 1000 : 0);
 }
 
 function _trigger(cfg, count) {
@@ -112,9 +176,9 @@ function _trigger(cfg, count) {
   _lockedAt = Date.now();
 
   const durMin = _progressiveDuration(cfg);
+  const durMs  = durMin > 0 ? durMin * 60 * 1000 : 0;
   _attempts.length = 0;
 
-  // Collect distinct senders from recent history for the log
   const distinctSenders = [...new Set(
     _senderHistory.size
       ? [..._senderHistory.entries()]
@@ -123,14 +187,15 @@ function _trigger(cfg, count) {
       : []
   )].slice(0, 5);
 
-  const tail = durMin > 0
-    ? `auto-unlock in ${durMin} min`
-    : 'manual unlock required';
+  const tail = durMin > 0 ? `auto-unlock in ${durMin} min` : 'manual unlock required';
   _log(
     `LOCKED #${_lockCount} — ${count} non-admin cmds in ${cfg.windowSeconds}s — ${tail}` +
     (distinctSenders.length ? ` — senders: ${distinctSenders.join(', ')}` : ''),
     'red'
   );
+
+  // Persist immediately (including unlock duration so restart can restore)
+  _flushState(durMs);
 
   if (cfg.notifyAdmins) {
     const dmMsg =
@@ -148,12 +213,11 @@ function _trigger(cfg, count) {
     } catch (_) {}
   }
 
-  _scheduleUnlock(durMin);
+  _scheduleUnlockMs(durMs);
 }
 
 /**
  * Check per-sender rate and warn/note if a single user is hammering.
- * Returns true if this sender has exceeded their personal sub-limit.
  */
 function _checkSenderRate(senderID, cfg) {
   const windowMs = cfg.senderWindowSeconds * 1000;
@@ -181,7 +245,6 @@ function record(senderID) {
   const now      = Date.now();
   const windowMs = cfg.windowSeconds * 1000;
 
-  // Per-sender check (doesn't lock globally — just logs a warning)
   if (senderID) _checkSenderRate(String(senderID), cfg);
 
   _prune(now, windowMs);
@@ -200,12 +263,14 @@ function setLock(value, reason) {
   if (!v) {
     _attempts.length = 0;
     _lockedAt = 0;
-    _lockCount = 0;
+    _lockCount = 0;  // manual unlock resets progressive escalation
     _senderWarned.clear();
     _log(`Manual UNLOCK${reason ? ` (${reason})` : ''} — bot open. Lock count reset.`, 'green');
+    _flushState();
   } else {
-    _lockedAt = 0; // manual lock
+    _lockedAt = 0;
     _log(`Manual LOCK${reason ? ` (${reason})` : ''}.`, 'yellow');
+    _markDirty();
   }
 }
 

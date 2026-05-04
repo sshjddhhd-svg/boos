@@ -28,9 +28,13 @@ let _healthyResetTimer  = null;  // auto-resets restartCount after healthy stret
 const _restartHistory   = [];    // last 5 restart reasons + timestamps
 
 // FIX: expose a function to reset counters when MQTT is healthy.
-// Called by MQTT patches/listeners whenever a message is received.
+// Called by MQTT patches/listeners whenever a TRUE MQTT message is received.
+// Sets global.lastMqttOnlyActivity — separate from keepAlive ping timestamps.
 function onMqttActivity() {
   const now = Date.now();
+  // Primary: true MQTT-only timestamp (not polluted by keepAlive HTTP pings)
+  global.lastMqttOnlyActivity = now;
+  // Keep lastMqttActivity updated for backwards compatibility with other modules
   global.lastMqttActivity = now;
 
   // If we've been healthy for a bit, reset restart counters.
@@ -110,7 +114,8 @@ async function doHealthCheck() {
   const api = global._botApi;
   if (!api) return scheduleNextCheck();
 
-  const lastActivity = global.lastMqttActivity || global._botStartTime || Date.now();
+  // Prefer true MQTT-only activity — not polluted by keepAlive HTTP pings
+  const lastActivity = global.lastMqttOnlyActivity || global.lastMqttActivity || global._botStartTime || Date.now();
   const silentFor    = Date.now() - lastActivity;
 
   // MQTT alive — arm healthy-reset timer and bail early
@@ -143,7 +148,7 @@ async function doHealthCheck() {
   );
   await new Promise(r => setTimeout(r, confirmWaitMs));
 
-  const latestActivity = global.lastMqttActivity || global._botStartTime || lastActivity;
+  const latestActivity = global.lastMqttOnlyActivity || global.lastMqttActivity || global._botStartTime || lastActivity;
   const latestSilentFor = Date.now() - latestActivity;
   if (latestSilentFor < cfg.silentTimeoutMs) {
     log('info', 'MQTT استعاد النشاط أثناء التأكيد المزدوج — إلغاء الإعادة.');

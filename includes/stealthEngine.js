@@ -134,6 +134,27 @@ class StealthEngine {
 
   _lockFingerprint() {
     if (this._fingerprint) return this._fingerprint;
+
+    // Prefer the fingerprint already locked in antiSuspension (shared session fingerprint)
+    try {
+      const as = global._antiSuspension;
+      if (as && typeof as.getSessionFingerprint === 'function') {
+        const fp = as.getSessionFingerprint();
+        if (fp && fp.ua) {
+          this._fingerprint = {
+            ua:       fp.ua,
+            secChUa:  fp.secChUa || '',
+            platform: fp.platform || '"Windows"',
+            locale:   fp.locale   || 'en-US,en;q=0.9,ar;q=0.7',
+            timezone: fp.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York',
+            lockedAt: fp.lockedAt || Date.now()
+          };
+          return this._fingerprint;
+        }
+      }
+    } catch (_) {}
+
+    // Build a fresh fingerprint and push it to antiSuspension
     const pick = MODERN_USER_AGENTS[Math.floor(Math.random() * MODERN_USER_AGENTS.length)];
     this._fingerprint = {
       ua:       pick.ua,
@@ -143,6 +164,21 @@ class StealthEngine {
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York',
       lockedAt: Date.now()
     };
+
+    // Sync to antiSuspension so all modules share one fingerprint
+    try {
+      const as = global._antiSuspension;
+      if (as && typeof as.lockSessionFingerprint === 'function') {
+        as.lockSessionFingerprint(
+          this._fingerprint.ua,
+          this._fingerprint.secChUa,
+          this._fingerprint.platform,
+          this._fingerprint.locale,
+          this._fingerprint.timezone
+        );
+      }
+    } catch (_) {}
+
     return this._fingerprint;
   }
 
