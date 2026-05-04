@@ -23,6 +23,15 @@ let histogram      = null;
 let highSince      = 0;
 let warningSince   = 0;  // timestamp when we first entered the warning phase
 let recycling      = false;
+let resolutionMs   = 10;
+
+function _getUtils() {
+  try {
+    // Some parts of the bot attach logger helpers under global.utils
+    if (global.utils) return { utils: global.utils };
+  } catch (_) {}
+  return { utils: null };
+}
 
 function _logger() {
   try { return require('../utils/log.js'); } catch (_) { return null; }
@@ -68,7 +77,7 @@ function start(opts) {
   const thresholdMs   = typeof opts.thresholdMs   === 'number' ? opts.thresholdMs   : (cfg.thresholdMs || 400);
   const sustainMs     = typeof opts.sustainMs     === 'number' ? opts.sustainMs     : (cfg.sustainMs || 20) * 1000;
   const checkEveryMs  = typeof opts.checkEveryMs  === 'number' ? opts.checkEveryMs  : (cfg.checkEveryMs || 3) * 1000;
-  const resolutionMs  = typeof opts.resolutionMs  === 'number' ? opts.resolutionMs  : (cfg.resolutionMs || 10);
+  resolutionMs  = typeof opts.resolutionMs  === 'number' ? opts.resolutionMs  : (cfg.resolutionMs || 10);
   const warnAt        = sustainMs * 0.5;
   // Adaptive burst mode: if enabled, relax thresholds when system busy
   const adaptiveBurst = cfg.adaptiveBurstMode || false;
@@ -93,23 +102,35 @@ function start(opts) {
     const effectiveThreshold = thresholdMs * burstMultiplier;
     const effectiveSustain = sustainMs * burstMultiplier;
 
+    const now = Date.now();
     if (p95Ms > effectiveThreshold) {
-      if (!highSince) highSince = Date.now();
-      const { utils } = _getUtils();
-      if (Date.now() - highSince >= warnAt) {
+      if (!highSince) highSince = now;
+
+      const elapsed = now - highSince;
+
+      if (elapsed >= effectiveSustain) {
+        highSince = 0;
+        warningSince = 0;
+        const { utils } = _getUtils();
+        utils && utils.warn && utils.warn('EventLoopGuard', `Sustained event-loop stall detected. Restarting process to preserve stability.${adaptiveBurst ? ' (burst mode active)' : ''} ${_heapSummary()}`);
+        _saveStateBeforeExit();
+        setTimeout(() => process.exit(1), 200);
+        return;
+      }
+
+      if (elapsed >= warnAt) {
+        if (!warningSince) warningSince = highSince;
+        const { utils } = _getUtils();
         utils && utils.warn && utils.warn('EventLoopGuard',
           `Event-loop delay warning: P95=${(p95Ms/1000).toFixed(1)}ms, P99=${(p99Ms/1000).toFixed(1)}ms, Max=${(maxMs/1000).toFixed(1)}ms${adaptiveBurst ? ' (burst mode active)' : ''}`);
       }
+
       return;
     }
 
-    if (p95Ms > effectiveThreshold && Date.now() - highSince >= effectiveSustain) {
-      highSince = 0;
-      const { utils } = _getUtils();
-      utils && utils.warn && utils.warn('EventLoopGuard', `Sustained event-loop stall detected. Restarting process to preserve stability.${adaptiveBurst ? ' (burst mode active)' : ''}`);
-      _saveStateBeforeExit();
-      setTimeout(() => process.exit(1), 200);
-    }
+    // Recovered
+    highSince = 0;
+    warningSince = 0;
   };
 
   const handle = setInterval(tick, checkEveryMs);
@@ -138,4 +159,4 @@ function getStatus() {
   };
 }
 
-module.exports = { start, getStats };
+module.exports = { start, getStatus };

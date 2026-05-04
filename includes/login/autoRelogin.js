@@ -431,34 +431,61 @@ async function autoRelogin(api, reason) {
     `Reason: ${reason || "consecutive message send failures"}`
   );
 
+  let loginResult = null;
   try {
     const baseBackoff = cfg.minBackoffMs || 120000;
     const maxBackoff = cfg.maxBackoffMs || 1800000;
     const jitterMs = cfg.enableJitter ? Math.random() * baseBackoff : 0;
     const delay = Math.min(maxBackoff, baseBackoff * Math.pow(2, retryCount) + jitterMs);
     await new Promise(r => setTimeout(r, delay));
-    const loginResult = await tryTierLogin(tierInfo, api);
-    if (loginResult) {
-      currentTierIdx = idx;
-      retryCount     = 0;
-      lastAttempt    = 0;
-    }
+    loginResult = await tryTierLogin(tierInfo, api);
   } catch (e) {
-    log("error", `forceTierSwitch: Tier ${tierInfo.tier} login threw: ${e.message}`);
+    log("error", `autoRelogin: Tier ${tierInfo.tier} login threw: ${e.message}`);
+    loginResult = null;
   }
 
-  // [FIX Djamel] — without resetting isAttempting here a save failure
-  // would jam the relogin module forever ("already in progress").
-  isAttempting = false;
-  log("info", `forceTierSwitch: success — Tier ${tierInfo.tier}. Restarting in ${RESTART_DELAY / 1000}s...`);
-  notifyAdmins(api,
-    `✅ HEALTH MONITOR: switched to Tier ${tierInfo.tier} successfully.\nBot restarting...`
-  );
+  if (!loginResult) {
+    isAttempting = false;
+    log("error", `autoRelogin: Tier ${tierInfo.tier} failed.`);
+    notifyAdmins(api, `❌ AUTO RELOGIN: Tier ${tierInfo.tier} failed. Reason: ${String(reason || 'unknown').slice(0, 120)}`);
+    return false;
+  }
 
-  // Lock the flag so no new relogin attempt can start during the exit window
-  isAttempting = true;
-  setTimeout(() => process.exit(0), RESTART_DELAY);
-  return true;
+  const { newApi, stateFullPath, altFullPath } = loginResult;
+  try {
+    const freshState = newApi.getAppState ? newApi.getAppState() : [];
+    saveState(stateFullPath, altFullPath, freshState);
+
+    retryCount               = 0;
+    lastAttempt              = 0;
+    currentTierIdx           = idx;
+    global.activeAccountTier = tierInfo.tier;
+    global.activeStateFile   = stateFullPath;
+    global.activeAltFile     = altFullPath;
+    global.loginMethod       = "appstate";
+
+    patchCookieApi(newApi, {
+      tier:        tierInfo.tier,
+      stateFile:   stateFullPath,
+      altFile:     altFullPath,
+      loginMethod: "appstate"
+    });
+    writePersistedTier(tierInfo.tier);
+    try { require("./statePersist").save(); } catch (_) {}
+
+    log("info", `autoRelogin: success — Tier ${tierInfo.tier}. Restarting in ${RESTART_DELAY / 1000}s...`);
+    notifyAdmins(api, `✅ AUTO RELOGIN: Tier ${tierInfo.tier} restored. Bot restarting...`);
+
+    // Lock the flag so no new relogin attempt can start during the exit window
+    isAttempting = true;
+    setTimeout(() => process.exit(0), RESTART_DELAY);
+    return true;
+  } catch (saveErr) {
+    isAttempting = false;
+    log("error", `autoRelogin: login ok but could not save cookies: ${saveErr.message}`);
+    notifyAdmins(api, `❌ AUTO RELOGIN: success but could not save cookies: ${saveErr.message}`);
+    return false;
+  }
 }
 
 module.exports                   = autoRelogin;

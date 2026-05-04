@@ -23,8 +23,24 @@ let restartCount        = 0;
 let backoffMs           = 0;
 let lastRestartTs       = null;
 let lastRestartReason   = null;
+let lastSuccessTime     = Date.now();
 let _healthyResetTimer  = null;  // auto-resets restartCount after healthy stretch
 const _restartHistory   = [];    // last 5 restart reasons + timestamps
+
+// FIX: expose a function to reset counters when MQTT is healthy.
+// Called by MQTT patches/listeners whenever a message is received.
+function onMqttActivity() {
+  const now = Date.now();
+  global.lastMqttActivity = now;
+
+  // If we've been healthy for a bit, reset restart counters.
+  if (restartCount > 0 && (now - lastSuccessTime) > 5 * 60 * 1000) {
+    restartCount    = 0;
+    backoffMs       = 0;
+    lastSuccessTime = now;
+    log('info', 'MQTT is healthy — restart counter reset.');
+  }
+}
 
 function getConfig() {
   const cfg = (global.config && global.config.mqttHealthCheck) || {};
@@ -99,7 +115,15 @@ async function doHealthCheck() {
 
   // MQTT alive — arm healthy-reset timer and bail early
   if (silentFor < cfg.silentTimeoutMs) {
-    backoffMs = 0;
+    // Immediate recovery reset (prevents long backoff after a quick blip)
+    if (restartCount > 0) {
+      restartCount    = 0;
+      backoffMs       = 0;
+      lastSuccessTime = Date.now();
+      log('info', 'MQTT recovered — counters reset.');
+    } else {
+      backoffMs = 0;
+    }
     _armHealthyReset(cfg);
     return scheduleNextCheck();
   }
@@ -184,6 +208,7 @@ async function doHealthCheck() {
   if (typeof global._restartListener !== 'function') {
     log('warn', 'دالة _restartListener غير متوفرة — تأجيل. عداد غير محروق.');
     global.lastMqttActivity = Date.now();
+    lastSuccessTime = Date.now();
     restartCount = Math.max(0, restartCount - 1);
     return scheduleNextCheck();
   }
@@ -227,6 +252,7 @@ function startHealthCheck() {
   lastRestartTs     = null;
   lastRestartReason = null;
   global.lastMqttActivity = Date.now();
+  lastSuccessTime         = Date.now();
 
   const cfg = getConfig();
   if (!cfg.enable) {
@@ -270,4 +296,4 @@ function getStatus() {
   };
 }
 
-module.exports = { startHealthCheck, stopHealthCheck, getStatus };
+module.exports = { startHealthCheck, stopHealthCheck, getStatus, onMqttActivity };

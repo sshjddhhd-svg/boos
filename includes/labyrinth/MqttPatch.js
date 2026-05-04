@@ -95,6 +95,15 @@ function wrapGlobalCallback(originalCb) {
     if (err) return originalCb(err, event);
     if (!event) return originalCb(null, event);
 
+    // Touch MQTT health watchdog activity timestamp
+    try {
+      const mh = require('../mqttHealthCheck');
+      if (mh && typeof mh.onMqttActivity === 'function') mh.onMqttActivity();
+      else global.lastMqttActivity = Date.now();
+    } catch (_) {
+      global.lastMqttActivity = Date.now();
+    }
+
     try {
       // FIX: body may be null/undefined — coerce safely
       const rawBody = (event.body != null) ? event.body : null;
