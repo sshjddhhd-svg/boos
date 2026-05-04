@@ -397,7 +397,8 @@ const server = http.createServer(async (req, res) => {
       return proxyToBot('GET', '/bot/guards', null, res);
     }
 
-    if (pathname === '/api/logs' && method === 'GET') {
+    // ── SSE log stream (primary + /stream alias for panel fallback) ──────────
+    if ((pathname === '/api/logs' || pathname === '/api/logs/stream') && method === 'GET') {
       res.writeHead(200, {
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache',
@@ -414,6 +415,16 @@ const server = http.createServer(async (req, res) => {
       }, 20000);
       req.on('close', () => { clearInterval(keepAlive); sseClients.delete(res); });
       return;
+    }
+
+    // ── JSON log snapshot — polling fallback for panel when SSE is blocked ──
+    if (pathname === '/api/logs/json' && method === 'GET') {
+      return jsonRes(res, {
+        ok: true,
+        count: logBuffer.length,
+        entries: logBuffer.slice(-500),
+        lines: logBuffer.slice(-500).map(e => e.text)
+      });
     }
 
     if (pathname === '/api/config') {

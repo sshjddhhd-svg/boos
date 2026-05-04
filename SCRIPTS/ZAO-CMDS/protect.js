@@ -30,10 +30,15 @@ function loadData() {
   return {};
 }
 
+const { atomicWriteFileSync: _atomicWrite } = (() => {
+  try { return require('../../utils/atomicWrite'); }
+  catch (_) { return { atomicWriteFileSync: (p, d) => fs.writeFileSync(p, d) }; }
+})();
+
 function saveData(data) {
   try {
     fs.ensureDirSync(path.dirname(DATA_FILE));
-    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
+    _atomicWrite(DATA_FILE, JSON.stringify(data, null, 2));
   } catch (_) {}
 }
 

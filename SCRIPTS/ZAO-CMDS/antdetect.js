@@ -3,8 +3,8 @@
  * Allows admins to view and manage anti-detection settings
  */
 
-const antiDetection = require('../includes/AntiDetectionEnhanced');
-const rateLimiter = require('../includes/EnhancedRateLimiter');
+const antiDetection = require('../../includes/AntiDetectionEnhanced');
+const rateLimiter = require('../../includes/EnhancedRateLimiter');
 
 module.exports = {
   config: {
