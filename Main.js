@@ -76,17 +76,43 @@ function _loginPage(err) {
   return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>ZAO Bot — دخول</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet"/><style>*{margin:0;padding:0;box-sizing:border-box}body{background:#08101e;font-family:'Cairo',sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;color:#e2e8f0}.card{background:#0e1826;border:1px solid rgba(247,37,133,.28);border-radius:20px;padding:48px 40px;width:390px;max-width:92vw;box-shadow:0 30px 80px rgba(0,0,0,.8),0 0 60px rgba(247,37,133,.06)}.logo{text-align:center;margin-bottom:32px}.logo h1{font-size:2rem;font-weight:800;background:linear-gradient(135deg,#f72585,#3b82f6);-webkit-background-clip:text;-webkit-text-fill-color:transparent}.logo p{color:#4e6280;font-size:.85rem;margin-top:4px}label{display:block;font-size:.85rem;color:#94a3b8;margin-bottom:6px}input[type=password]{width:100%;background:#1a2840;border:1px solid rgba(247,37,133,.3);border-radius:10px;padding:12px 16px;color:#e2e8f0;font-family:'Cairo',sans-serif;font-size:.95rem;margin-bottom:20px;outline:none;transition:.2s}input[type=password]:focus{border-color:#f72585;box-shadow:0 0 0 3px rgba(247,37,133,.15)}button{width:100%;background:linear-gradient(135deg,#f72585,#c9184a);border:none;border-radius:10px;padding:14px;color:#fff;font-family:'Cairo',sans-serif;font-size:1rem;font-weight:700;cursor:pointer;transition:.2s}button:hover{opacity:.9;transform:translateY(-1px);box-shadow:0 8px 24px rgba(247,37,133,.35)}.err{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);border-radius:8px;padding:10px 14px;color:#f87171;font-size:.85rem;margin-bottom:16px;text-align:center}</style></head><body><div class="card"><div class="logo"><h1>🤖 ZAO Bot</h1><p>لوحة التحكم الأمنية</p></div>${err ? '<div class="err">❌ كلمة المرور غير صحيحة</div>' : ''}<form method="POST" action="/login"><label>كلمة المرور</label><input type="password" name="pw" placeholder="أدخل كلمة المرور..." autocomplete="current-password" autofocus/><button type="submit">🔐 دخول</button></form></div></body></html>`;
 }
 async function _pollinationsChat(messages, model) {
-  const m = model || 'openai';
-  const r = await fetch('https://text.pollinations.ai/openai', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: m, messages, stream: false, seed: Math.floor(Math.random() * 99999) })
-  });
-  if (!r.ok) throw new Error(`Pollinations HTTP ${r.status}`);
-  const d = await r.json();
-  const reply = d?.choices?.[0]?.message?.content;
-  if (!reply) throw new Error('Empty response from AI');
-  return reply;
+  // [FIX] Whitelist valid Pollinations model identifiers; fall back to 'openai'
+  // for any unrecognised string to prevent HTTP 404 from bad model names.
+  const VALID_MODELS = new Set(['openai', 'mistral', 'llama', 'searchgpt', 'deepseek', 'claude-hybridspace']);
+  const m = (model && VALID_MODELS.has(model)) ? model : 'openai';
+
+  const ENDPOINTS = [
+    'https://text.pollinations.ai/openai',
+    'https://api.pollinations.ai/v1/chat/completions',
+  ];
+  const TIMEOUT_MS = 45000;
+  let lastErr = null;
+
+  for (const url of ENDPOINTS) {
+    // [FIX] Use AbortController so the fetch never hangs beyond TIMEOUT_MS.
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+    try {
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: m, messages, stream: false, seed: Math.floor(Math.random() * 99999) }),
+        signal: ctrl.signal,
+      });
+      clearTimeout(timer);
+      if (!r.ok) { lastErr = new Error(`Pollinations HTTP ${r.status} from ${url}`); continue; }
+      const d = await r.json();
+      const reply = d?.choices?.[0]?.message?.content;
+      if (reply && reply.trim()) return reply.trim();
+      lastErr = new Error('Empty response from AI');
+    } catch (e) {
+      clearTimeout(timer);
+      lastErr = e.name === 'AbortError'
+        ? new Error(`Pollinations request timed out after ${TIMEOUT_MS / 1000}s`)
+        : e;
+    }
+  }
+  throw lastErr || new Error('Pollinations AI unavailable');
 }
 
 function log(tag, msg) {

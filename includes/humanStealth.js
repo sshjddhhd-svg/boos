@@ -74,7 +74,8 @@ function _loadCfg() {
 function _hour() {
   try {
     const raw  = fs.readFileSync('ZAO-SETTINGS.json', 'utf8');
-    const tz   = JSON.parse(raw).timeZone || JSON.parse(raw).timezone || '';
+    const parsed = JSON.parse(raw); // [FIX] parse once — was parsed twice on same string
+    const tz   = parsed.timeZone || parsed.timezone || '';
     if (tz) {
       const h = parseInt(
         new Date().toLocaleString('en-US', { timeZone: tz, hour: 'numeric', hour12: false }),

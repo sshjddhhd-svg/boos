@@ -22,6 +22,7 @@ const MAX_TYPING_MS   = 2800;
 
 let _api = null;
 let _hooked = false;
+let _rareActivityTimer = null; // [FIX] tracked so stopRareActivity() can cancel it
 
 function log(msg, level = 'info') {
   try {
@@ -137,11 +138,13 @@ function onIncomingMessage(messageID, threadID, senderID) {
  * Simulate rare background activity (e.g., searching)
  */
 function scheduleRareActivity() {
+  // [FIX] Store timer ID and call .unref() so it doesn't prevent process exit.
+  // stopRareActivity() can now cancel an in-flight timer.
   const delay = rnd(2 * 3600 * 1000, 8 * 3600 * 1000); // 2–8 hours
-  setTimeout(async () => {
+  _rareActivityTimer = setTimeout(async () => {
+    _rareActivityTimer = null;
     if (_api) {
       try {
-        // Randomly mark a thread as read
         const threads = global.data?.allThreadID || [];
         if (threads.length > 0) {
           const randomThread = threads[Math.floor(Math.random() * threads.length)];
@@ -153,10 +156,21 @@ function scheduleRareActivity() {
     }
     scheduleRareActivity();
   }, delay);
+  if (typeof _rareActivityTimer.unref === 'function') _rareActivityTimer.unref();
+}
+
+function stopRareActivity() {
+  if (_rareActivityTimer) {
+    clearTimeout(_rareActivityTimer);
+    _rareActivityTimer = null;
+  }
+  _api    = null;
+  _hooked = false;
 }
 
 module.exports = {
   hookApi,
+  stopRareActivity,
   onIncomingMessage,
   maybeReact,
   maybeMarkRead,

@@ -411,6 +411,8 @@ function prepareChangesWithDiff(aiResult) {
 
 // ─── Apply ───────────────────────────────────────────────────
 
+const MAX_FILE_WRITE_BYTES = 2 * 1024 * 1024; // [FIX] 2 MB per-file cap — prevents AI from writing unbounded content
+
 function applyChanges(changes) {
   const results = [];
   for (const c of changes) {
@@ -419,13 +421,19 @@ function applyChanges(changes) {
       results.push({ file: c.file, ok: false, error: 'Path traversal denied' });
       continue;
     }
+    // [FIX] Reject files whose content exceeds the per-file size cap.
+    const contentStr = c.content || '';
+    if (c.action !== 'delete' && Buffer.byteLength(contentStr, 'utf-8') > MAX_FILE_WRITE_BYTES) {
+      results.push({ file: c.file, ok: false, error: `Content too large (>${MAX_FILE_WRITE_BYTES / 1024}KB limit)` });
+      continue;
+    }
     try {
       if (c.action === 'delete') {
         if (fs.existsSync(full)) fs.unlinkSync(full);
         results.push({ file: c.file, ok: true, action: 'deleted' });
       } else {
         fs.mkdirSync(path.dirname(full), { recursive: true });
-        fs.writeFileSync(full, c.content || '', 'utf-8');
+        fs.writeFileSync(full, contentStr, 'utf-8');
         results.push({ file: c.file, ok: true, action: c.action });
       }
     } catch (e) { results.push({ file: c.file, ok: false, error: e.message }); }

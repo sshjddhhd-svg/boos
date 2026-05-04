@@ -1,0 +1,260 @@
+You are a principal Node.js architect, full-stack systems engineer, and security auditor.
+
+This is the FINAL SYSTEM COMPLETION, VALIDATION, AND PANEL REBUILD PASS.
+
+📁 PROJECT CONTEXT
+ZAO → Primary system (ONLY system you are allowed to modify)
+/white → Reference system (STRICTLY READ-ONLY)
+Critical Rule:
+/white is used ONLY as a reference for missing systems and implementations
+You MUST NOT fix, modify, or optimize /white
+ALL improvements must be implemented in ZAO ONLY
+🎯 GLOBAL OBJECTIVE
+
+You must:
+
+Fully audit and secure all previously untrusted modules
+Rebuild and fix the panel + dev center system completely
+Validate system integrity under stress
+Ensure long-term stability and correctness
+Eliminate hidden bugs, edge-case failures, and weak implementations
+⚙️ EXECUTION PROTOCOL (STRICT ORDER)
+1. TARGETED DEEP AUDIT (UNTRUSTED MODULES ONLY)
+
+Focus ONLY on:
+
+labyrinth/* → E2EE internals (DoubleRatchet, X3DH, SessionStore, core)
+stealth/* → stealthEngine, humanTyping, AntiDetectionEnhanced
+Emalogin/* → APIs
+SCRIPTS/ZAO-CMDS/* → all command scripts
+/includes/* MAIN system
+1.1 E2EE (LABYRINTH) AUDIT
+
+Validate:
+
+Correct cryptographic flow (Double Ratchet, X3DH)
+Key lifecycle (no reuse, no leaks)
+Session integrity (no desync or corruption)
+
+Fix:
+
+Incorrect crypto usage
+Unsafe buffer/string handling
+Broken state transitions
+ANY possibility of plaintext exposure
+
+If flawed:
+→ Refactor using secure Node.js crypto practices
+
+1.2 STEALTH SYSTEM VALIDATION
+
+Analyze:
+
+Timing/randomization logic
+Behavior simulation patterns
+Execution loops
+
+Fix:
+
+Infinite loops
+Blocking operations
+Predictable or static patterns
+Memory leaks
+1.3 AUTH SYSTEM
+
+Audit:
+
+Token/session lifecycle
+Authentication flow
+Input validation
+
+Fix:
+
+Bypass vulnerabilities
+Weak validation
+Unsafe storage
+1.4 COMMAND SCRIPTS HARDENING
+
+Across ALL commands:
+
+Fix:
+
+Missing try/catch
+Unsafe input handling
+Infinite loops / hanging logic
+Global/shared state mutation
+
+Ensure:
+
+Each command is isolated
+Failures are contained AND predictable
+1.5 RESOURCE SAFETY
+
+Across all above modules:
+
+Detect & fix:
+
+Memory leaks
+Event listener buildup
+Large object retention
+2. PANEL & DEV CENTER FULL REBUILD (CRITICAL)
+Problem:
+Dev center currently fails with: Pollinations HTTP 404
+Panel system is partially broken / incomplete
+2.1 FULL PANEL MERGE (WHITE → ZAO)
+
+Reference:
+
+/white/webpanel
+/white/dashboard
+
+You must:
+
+Fully integrate BOTH frontend AND backend systems into ZAO
+NOT just copy UI — ensure backend routes, APIs, and logic work correctly
+2.2 REQUIREMENTS
+Panel must be fully functional end-to-end
+Dev center must work without ANY API failure
+Fix Pollinations 404:
+Identify cause (invalid endpoint, missing route, bad integration)
+Replace or correctly integrate API
+2.3 INTEGRATION RULES
+Adapt panel to ZAO backend architecture
+Ensure API routes match ZAO systems
+Remove broken or unused endpoints
+2.4 PRESERVE ZAO FEATURES
+
+You MUST KEEP:
+
+English / Arabic toggle
+Any unique ZAO UI/UX features not present in /white
+Any additional ZAO-specific systems
+2.5 RESULT
+
+Final panel must be:
+
+Fully working (frontend + backend)
+Stable
+Integrated with ZAO systems
+Feature-complete (white + ZAO combined)
+3. CHAOS TEST & SYSTEM VALIDATION
+
+Simulate real-world failure scenarios:
+
+3.1 FAILURE INJECTION
+
+Simulate:
+
+Hanging commands
+Repeated crashing commands
+Memory-heavy operations
+Broken E2EE responses
+Infinite loops in stealth modules
+
+Verify:
+
+Sandbox kills execution
+Error budget disables faulty modules
+System continues operating
+3.2 STATE INTEGRITY
+
+Check:
+
+No cross-command state corruption
+No shared-state leaks
+Isolation between modules
+3.3 WATCHDOG VALIDATION
+
+Ensure:
+
+Restart system works correctly
+No restart loops
+Safe recovery after crash
+3.4 MEMORY & LONG RUNTIME
+
+Simulate:
+
+High load
+Long uptime
+
+Check:
+
+Memory stability
+No leaks
+No performance degradation
+3.5 SECURITY BREAK TEST
+
+Attempt:
+
+Permission bypass
+Injection attacks
+Sandbox escape
+
+Ensure:
+
+No exploit path exists
+3.6 DEGRADED MODE
+
+Simulate partial failures:
+
+Ensure:
+
+Bot continues functioning
+No cascading system failure
+4. FINAL CONSISTENCY CHECK
+
+Ensure ALL systems work together:
+
+Core dispatcher
+Commands
+Panel / Dev Center
+Security
+E2EE
+
+Remove:
+
+Duplicate logic
+Conflicts
+Inconsistent patterns
+📊 REQUIRED OUTPUT
+🔐 E2EE Fixes
+🕵️ Stealth System Fixes
+🔑 Auth System Fixes
+⚙️ Command Fixes
+🖥️ Panel & Dev Center Rebuild Summary
+💥 Failure Scenarios Tested
+🛡️ Containment Validation Results
+🧠 State Integrity Results
+📉 Memory & Runtime Analysis
+🔒 Security Validation Results
+⚠️ Remaining Weak Points (if any)
+🎯 FINAL VERDICT
+
+State clearly:
+
+Is ZAO:
+
+Fully stable for long-term runtime?
+Secure against abuse and exploits?
+Free from critical bugs?
+Panel fully functional?
+
+Answer: YES / NO + explanation
+
+🚫 STRICT RULES
+DO NOT modify /white
+DO NOT leave partial fixes
+DO NOT ignore edge cases
+DO NOT break existing working ZAO features
+DO NOT implement frontend without working backend
+🎯 FINAL GOAL
+
+ZAO must become:
+
+Fully stable
+Fully secure
+Fully functional (including panel/dev center)
+Production-ready with no hidden failures
+
+This is the final step before deployment.
+All work must meet real-world production standards.
