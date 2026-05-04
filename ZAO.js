@@ -195,11 +195,18 @@ try {
 }
 
 // ─── توافق مع مكتبات GoatBot — alias بسيط ────────────────────
-// بعض الوحدات (lts.js) تقرأ global.GoatBot.config لذا نُعرّفه هنا
+// بعض الوحدات (lts.js, EnhancedRateLimiter) تقرأ global.GoatBot.config
+// بمفاتيح GoatBot الصغيرة (prefix, adminBot) بينما ZAO يستخدم (PREFIX, ADMINBOT)
+// [FIX] نُعرّف alias موسّع يجمع المفاتيح بالحالتين لضمان توافق كامل.
+const _goatBotConfig = Object.assign(Object.create(null), global['config'], {
+  prefix:   global['config']['PREFIX'],
+  adminBot: global['config']['ADMINBOT'],
+  language: global['config']['language'],
+});
 global['GoatBot'] = {
-  config: global['config'],
+  config:   _goatBotConfig,
   language: global['language'],
-  db:     global['db'],
+  db:       global['db'],
 };
 
 // ─── Load Sequelize + language file ──────────────────────────

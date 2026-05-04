@@ -169,12 +169,8 @@ app.get('/api/status', requireAuth, (req, res) => {
       antiDetection: antiDetect?.getStatus() || null,
       memory: process.memoryUsage(),
       timestamp: Date.now()
-@@ -184,41 +239,78 @@ app.post('/api/command/:name/toggle', requireAuth, (req, res) => {
-      disabled.splice(idx, 1);
-    }
-    
-    global.config.commandDisabled = disabled;
-    res.json({ success: true, disabled: disabled.length > 0 });
+    };
+    res.json(status);
   } catch (e) {
     res.json({ error: e.message });
   }

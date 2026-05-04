@@ -53,7 +53,7 @@ The web panel, served by `Main.js` on port 5000, offers a responsive SPA interfa
 - **E2EE Labyrinth v3**: Merged Signal Protocol + Liberty Protocol E2EE engine, supporting Signal mode (X3DH + Double Ratchet), PIN mode for groups, and passive decryption. Includes auto-encryption, safety numbers, and dual-prefix detection.
 - **ZAO Protection Layer**: Includes `rateLimit.js` for sliding-window rate limiting and `antispam.js` for per-user message frequency tracking.
 - **ZAO Protection Commands**: Includes `badwords.js` for per-group blocked word lists.
-- **ZAO Protection Events**: Includes `antiflood.js` (detects rapid identical messages), `antiImpersonation.js` (detects authority-impersonating nicknames), `groupLocks.js` (enforces protected nicknames), and `extremismFilter.js` (scans for extremist phrases and triggers group exit).
+- **ZAO Protection Events**: Includes `antiflood.js` (detects rapid identical messages), `antiImpersonation.js` (detects authority-impersonating nicknames), `groupLocks.js` (enforces protected nicknames), `extremismFilter.js` (scans for extremist phrases and triggers group exit), `antispam.js` (message-rate anti-spam with warn→kick escalation, ported from white), `autoUpdateInfoThread.js` (keeps threadsData cache in sync with live group events: members, admins, name, image, etc., ported from white), `logsbot.js` (notifies bot admins when bot is added to or kicked from a group, ported from white), and `welcome.js` (canvas welcome card + customisable welcome message for new members, ported from white).
 
 ## External Dependencies
 

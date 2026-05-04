@@ -1,0 +1,161 @@
+You are a senior software architect and systems integration engineer.
+
+## 📁 CONTEXT
+
+This project contains two bots:
+
+* **ZAO** (main system)
+* **/white** (secondary bot with additional systems)
+
+Some systems from `/white` have already been partially implemented into ZAO, but the integration is **incomplete, inconsistent, and not fully functional**.
+
+---
+
+## 🎯 MISSION: COMPLETE + PERFECT THE MERGE
+
+Your job is to **finish, correct, and enhance the integration of `/white` into ZAO**, then perform a **full system audit and stabilization pass**.
+
+---
+
+# ⚠️ EXECUTION PROTOCOL (STRICT ORDER)
+
+## 1. SYSTEM COMPARISON & GAP ANALYSIS
+
+* Deeply analyze BOTH ZAO and `/white`
+* Identify:
+
+  * Features fully implemented
+  * Features partially implemented (CRITICAL)
+  * Features missing entirely in ZAO
+
+➡️ Output a structured report:
+
+* Missing systems
+* Broken/partial integrations
+* Conflicting logic between the two bots
+
+---
+
+## 2. COMPLETE THE MERGE (WHITE → ZAO)
+
+* Finish ALL incomplete implementations
+* Integrate ALL missing systems from `/white` into ZAO
+
+### Rules:
+
+* DO NOT copy blindly → refactor to match ZAO architecture
+* REMOVE duplicate or conflicting logic
+* ENSURE full compatibility with existing ZAO systems
+
+---
+
+## 3. SYSTEM IMPROVEMENT & REFACTORING
+
+After merging, improve everything:
+
+### Focus on:
+
+* Code structure (modular, clean, scalable)
+* Performance (efficient execution, no redundancy)
+* Reliability (no fragile logic)
+* Maintainability (clear, readable code)
+
+If a system from `/white` is poorly designed:
+➡️ **Redesign it, don’t just port it**
+
+---
+
+## 4. GLOBAL SYSTEM CONSISTENCY CHECK
+
+* Ensure all systems (panel, commands, security, etc.) work together
+* Eliminate:
+
+  * Duplicate logic
+  * Conflicting behaviors
+  * Inconsistent patterns
+
+---
+
+## 5. FULL ERROR & BUG SCAN
+
+Scan the ENTIRE ZAO codebase and fix:
+
+### Critical:
+
+* Syntax errors
+* Runtime crashes
+* Unhandled promises / async issues
+* Invalid imports / missing dependencies
+
+### Stability:
+
+* Memory leaks
+* Event listener leaks
+* Infinite loops
+* Race conditions
+
+### Quality:
+
+* Weak error handling
+* Silent failures
+* Poor logging
+
+---
+
+## 6. FINAL STABILITY HARDENING
+
+Ensure the bot can run long-term without failure:
+
+* No crashes after extended runtime
+* Safe handling of edge cases
+* Stable command execution under load
+
+---
+
+## 📊 REQUIRED OUTPUT FORMAT
+
+You MUST return:
+
+## ✅ Merge Completion Summary
+
+* What was incomplete and how it was fixed
+
+## ⚙️ Systems Added or Improved
+
+* From `/white` → ZAO
+
+## 🔧 Refactoring & Improvements
+
+* Structural and performance upgrades
+
+## 🧪 Bugs & Errors Fixed
+
+* Full list of issues resolved
+
+## 🚨 Remaining Weak Points (if any)
+
+* Be honest, do NOT hide anything
+
+---
+
+## 🚫 STRICT RULES
+
+* Do NOT skip any file
+* Do NOT leave partial implementations
+* Do NOT break working ZAO features
+* Do NOT blindly copy code from `/white`
+
+---
+
+## 🎯 FINAL GOAL
+
+ZAO must become:
+
+* Fully merged with `/white`
+* Clean, consistent, and optimized
+* Stable for long-term execution
+* Free of critical bugs and broken logic
+
+---
+
+Act like this is a production system where failure is unacceptable.

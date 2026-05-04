@@ -114,14 +114,10 @@ function saveState(stateFile, altFile, appState) {
     }
     // [PROTECT] Cookie snapshot ring — fresh login = great moment to capture
     // a known-good snapshot for the watchdog's restore path.
-    // [UPGRADE] Cache fingerprint for a few minutes to reduce detection
-    const fp = this._getSessionFingerprint();
-    if (fp) {
-      const cacheKey = `fp-${fp.ua}-${fp.platform}-${fp.locale}`;
-      try {
-        require('fs').writeFileSync(path.join(process.cwd(), 'data', `relogin-fp-cache-${Date.now() % 86400000}.json`), JSON.stringify(fp), 'utf-8');
-      } catch (_) {}
-    }
+    // [FIX] Removed `this._getSessionFingerprint()` — was called in a standalone
+    // function where `this` is undefined, throwing a TypeError that was silently
+    // swallowed by the outer try/catch but also prevented snap.snapshot() below
+    // from ever executing. The fingerprint cache is non-essential; the snapshot is.
     try {
       const snap = require("../cookieSnapshot");
       snap.snapshot(appState, stateFile);
