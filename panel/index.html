@@ -4,523 +4,909 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>ZAO Bot — لوحة التحكم</title>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
 <style>
-*{margin:0;padding:0;box-sizing:border-box}
 :root{
-  --bg:#08101e;--bg2:#0e1826;--bg3:#141f30;--bg4:#1a2840;
-  --border:rgba(247,37,133,.22);--border2:rgba(59,130,246,.22);
-  --pink:#f72585;--blue:#3b82f6;--green:#10b981;--yellow:#f59e0b;--red:#ef4444;--cyan:#06b6d4;
-  --text:#e2e8f0;--text2:#cbd5e1;--text3:#94a3b8;--text4:#4e6280;
-  --sidebar-w:220px;--nav-h:58px;
-  --radius:12px;--radius-sm:8px;
-  --shadow:0 4px 24px rgba(0,0,0,.5);
+  --bg:#08101e;--bg2:#0e1826;--bg3:#131f30;--bg4:#1a2840;
+  --border:rgba(255,255,255,.07);--border-pink:rgba(247,37,133,.28);
+  --pink:#f72585;--pink2:#c9184a;--blue:#3b82f6;--green:#10b981;
+  --red:#ef4444;--yellow:#f59e0b;--cyan:#06b6d4;--purple:#8b5cf6;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#4e6280;
+  --sidebar:230px;--radius:12px;--nav-h:58px;
 }
-body{background:var(--bg);color:var(--text);font-family:'Cairo',sans-serif;min-height:100vh;overflow-x:hidden}
-/* ── Layout ── */
-#app{display:flex;min-height:100vh}
-.sidebar{width:var(--sidebar-w);background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;position:fixed;top:0;right:0;bottom:0;z-index:100;transition:.25s}
-.sidebar-logo{padding:22px 18px 14px;border-bottom:1px solid var(--border)}
-.sidebar-logo h2{font-size:1.2rem;font-weight:800;background:linear-gradient(135deg,var(--pink),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.sidebar-logo p{color:var(--text4);font-size:.72rem;margin-top:2px}
-.sidebar-nav{flex:1;padding:10px 0;overflow-y:auto}
-.nav-item{display:flex;align-items:center;gap:10px;padding:10px 18px;cursor:pointer;color:var(--text3);font-size:.88rem;font-weight:600;transition:.15s;border-right:3px solid transparent;user-select:none}
-.nav-item:hover{color:var(--text);background:rgba(247,37,133,.07)}
-.nav-item.active{color:var(--pink);background:rgba(247,37,133,.1);border-right-color:var(--pink)}
-.nav-item .ico{font-size:1.1rem;width:22px;text-align:center}
-.sidebar-footer{padding:14px 18px;border-top:1px solid var(--border)}
-.logout-btn{width:100%;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);border-radius:var(--radius-sm);color:#f87171;padding:9px;font-family:'Cairo',sans-serif;font-size:.83rem;font-weight:700;cursor:pointer;transition:.15s}
-.logout-btn:hover{background:rgba(239,68,68,.2)}
-.main{margin-right:var(--sidebar-w);flex:1;padding:24px;min-height:100vh;max-width:100%}
-.page{display:none}
-.page.active{display:block}
-/* ── Cards & components ── */
-.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:18px}
-.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px}
-.card-title{font-size:1rem;font-weight:700;color:var(--text)}
-.page-header{margin-bottom:22px}
-.page-title{font-size:1.4rem;font-weight:800;color:var(--text)}
-.page-sub{color:var(--text4);font-size:.83rem;margin-top:3px}
-/* Stats grid */
-.stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;margin-bottom:18px}
-.stat{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:18px 14px;text-align:center;position:relative;overflow:hidden;transition:.2s}
-.stat:hover{border-color:rgba(247,37,133,.4);transform:translateY(-2px)}
-.stat-glow{position:absolute;top:-30px;right:-30px;width:80px;height:80px;border-radius:50%;background:var(--pink);opacity:.07;filter:blur(20px)}
-.stat-icon{font-size:1.5rem;margin-bottom:6px}
-.stat-val{font-size:1.6rem;font-weight:800;color:var(--text)}
-.stat-lbl{font-size:.75rem;color:var(--text4);margin-top:2px}
-/* Badges */
-.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:.75rem;font-weight:700}
-.badge-green{background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.25)}
-.badge-red{background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.25)}
-.badge-yellow{background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.25)}
-.badge-blue{background:rgba(59,130,246,.15);color:#93c5fd;border:1px solid rgba(59,130,246,.25)}
-.badge-gray{background:rgba(100,116,139,.15);color:var(--text3);border:1px solid rgba(100,116,139,.25)}
-/* Buttons */
-.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:var(--radius-sm);border:none;font-family:'Cairo',sans-serif;font-size:.88rem;font-weight:700;cursor:pointer;transition:.15s}
-.btn-primary{background:linear-gradient(135deg,var(--pink),#c9184a);color:#fff}
-.btn-primary:hover{opacity:.9;box-shadow:0 4px 16px rgba(247,37,133,.35)}
-.btn-secondary{background:var(--bg4);color:var(--text2);border:1px solid var(--border)}
-.btn-secondary:hover{border-color:var(--pink);color:var(--text)}
-.btn-danger{background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.3)}
-.btn-danger:hover{background:rgba(239,68,68,.25)}
-.btn-success{background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.3)}
-.btn-success:hover{background:rgba(16,185,129,.25)}
-.btn-blue{background:rgba(59,130,246,.15);color:#93c5fd;border:1px solid rgba(59,130,246,.3)}
-.btn-blue:hover{background:rgba(59,130,246,.25)}
-.btn-row{display:flex;gap:8px;flex-wrap:wrap}
-.btn[disabled]{opacity:.5;cursor:not-allowed}
-/* Forms */
-.form-group{margin-bottom:14px}
-.form-label{display:block;font-size:.83rem;color:var(--text3);margin-bottom:6px;font-weight:600}
-.form-control{width:100%;background:var(--bg4);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 14px;color:var(--text);font-family:'Cairo',sans-serif;font-size:.9rem;outline:none;transition:.15s}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-font-smoothing:antialiased}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:99px}
+body{background:var(--bg);color:var(--text);font-family:'Cairo',sans-serif;min-height:100vh;display:flex;overflow:hidden}
+a{color:inherit;text-decoration:none}
+
+/* ── SIDEBAR ── */
+#sidebar{width:var(--sidebar);min-width:var(--sidebar);background:var(--bg2);border-left:1px solid rgba(42,60,85,.8);display:flex;flex-direction:column;height:100vh;overflow-y:auto;position:relative;z-index:100;flex-shrink:0;transition:.28s}
+.sidebar-logo{padding:20px 18px 12px;border-bottom:1px solid var(--border);text-align:center}
+.sidebar-logo h1{font-size:1.25rem;font-weight:900;background:linear-gradient(135deg,var(--pink),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.sidebar-logo p{font-size:.68rem;color:var(--text3);margin-top:2px}
+.sidebar-status{margin:10px 12px;padding:8px 12px;background:rgba(16,185,129,.07);border:1px solid rgba(16,185,129,.2);border-radius:10px;font-size:.76rem;display:flex;align-items:center;gap:8px}
+.sidebar-status.offline{background:rgba(239,68,68,.07);border-color:rgba(239,68,68,.2)}
+.dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.dot.green{background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse-dot 2s ease-in-out infinite}
+.dot.red{background:var(--red);box-shadow:0 0 6px var(--red)}
+.dot.yellow{background:var(--yellow);box-shadow:0 0 6px var(--yellow);animation:pulse-dot 1.5s ease-in-out infinite}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.35}}
+#sidebar nav{padding:8px 0;flex:1}
+.nav-section{padding:6px 16px 2px;font-size:.64rem;font-weight:700;color:var(--text3);letter-spacing:.09em;text-transform:uppercase;margin-top:8px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 16px;font-size:.86rem;font-weight:600;cursor:pointer;transition:.15s;border-right:3px solid transparent;color:var(--text2);user-select:none}
+.nav-item:hover{background:rgba(255,255,255,.04);color:var(--text)}
+.nav-item.active{background:rgba(247,37,133,.1);color:var(--pink);border-right-color:var(--pink)}
+.nav-item .ico{font-size:.95rem;flex-shrink:0;width:20px;text-align:center}
+.sidebar-footer{padding:12px;border-top:1px solid var(--border)}
+.sidebar-footer button,.sidebar-footer a{display:flex;align-items:center;gap:8px;font-size:.81rem;color:var(--text3);padding:8px 10px;border-radius:8px;cursor:pointer;background:none;border:none;font-family:'Cairo',sans-serif;width:100%;transition:.15s}
+.sidebar-footer button:hover,.sidebar-footer a:hover{background:rgba(255,255,255,.05);color:var(--text)}
+
+/* ── BACKDROP ── */
+#sidebarBackdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:90;backdrop-filter:blur(2px)}
+#sidebarBackdrop.visible{display:block}
+
+/* ── MAIN ── */
+#main{flex:1;overflow-y:auto;display:flex;flex-direction:column;height:100vh}
+.topbar{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 18px;height:52px;display:flex;align-items:center;gap:10px;flex-shrink:0;position:sticky;top:0;z-index:50}
+.topbar h2{font-size:.95rem;font-weight:700;flex:1}
+.topbar-right{display:flex;align-items:center;gap:8px}
+#menuBtn{display:none;background:none;border:1px solid var(--border-pink);border-radius:8px;color:var(--pink);padding:6px 9px;font-size:1rem;cursor:pointer;transition:.15s}
+#menuBtn:hover{background:rgba(247,37,133,.08)}
+.content{padding:20px 22px;flex:1}
+.page{display:none}.page.active{display:block;animation:fade-in .2s ease}
+@keyframes fade-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── CARDS ── */
+.card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:16px}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px}
+.card-title{font-size:.92rem;font-weight:700}
+.page-header{margin-bottom:18px}
+.page-title{font-size:1.3rem;font-weight:800}
+.page-sub{color:var(--text3);font-size:.8rem;margin-top:2px}
+
+/* ── STATS ── */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:11px;margin-bottom:18px}
+.stat-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:14px;position:relative;overflow:hidden;transition:.2s}
+.stat-card:hover{transform:translateY(-2px);border-color:var(--border-pink)}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.stat-card.pk::before{background:linear-gradient(90deg,var(--pink),var(--blue))}
+.stat-card.gr::before{background:linear-gradient(90deg,var(--green),var(--cyan))}
+.stat-card.bl::before{background:linear-gradient(90deg,var(--blue),var(--purple))}
+.stat-card.re::before{background:linear-gradient(90deg,var(--red),var(--yellow))}
+.stat-card.ye::before{background:linear-gradient(90deg,var(--yellow),var(--red))}
+.stat-card.cy::before{background:linear-gradient(90deg,var(--cyan),var(--green))}
+.stat-icon{font-size:1.4rem;margin-bottom:6px}
+.stat-val{font-size:1.4rem;font-weight:800;line-height:1}
+.stat-label{font-size:.68rem;color:var(--text3);margin-top:3px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 15px;border-radius:8px;font-family:'Cairo',sans-serif;font-size:.83rem;font-weight:700;cursor:pointer;border:none;transition:.18s;white-space:nowrap}
+.btn:hover{opacity:.88;transform:translateY(-1px)}
+.btn:active{transform:none}
+.btn-primary{background:linear-gradient(135deg,var(--pink),var(--pink2));color:#fff}
+.btn-primary:hover{box-shadow:0 4px 16px rgba(247,37,133,.38)}
+.btn-success{background:linear-gradient(135deg,var(--green),var(--cyan));color:#fff}
+.btn-danger{background:linear-gradient(135deg,var(--red),#f97316);color:#fff}
+.btn-warning{background:linear-gradient(135deg,var(--yellow),#f97316);color:#fff}
+.btn-blue{background:linear-gradient(135deg,var(--blue),var(--cyan));color:#fff}
+.btn-outline{background:transparent;border:1px solid var(--border-pink);color:var(--text2)}
+.btn-outline:hover{color:var(--text);border-color:var(--pink)}
+.btn-sm{padding:5px 10px;font-size:.76rem}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none!important}
+
+/* ── FORMS ── */
+.form-group{margin-bottom:12px}
+.form-label{display:block;font-size:.8rem;color:var(--text2);margin-bottom:4px;font-weight:600}
+.form-control{width:100%;background:var(--bg4);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:9px 12px;color:var(--text);font-family:'Cairo',sans-serif;font-size:.86rem;outline:none;transition:.18s}
 .form-control:focus{border-color:var(--pink);box-shadow:0 0 0 3px rgba(247,37,133,.12)}
-textarea.form-control{resize:vertical;min-height:90px}
-select.form-control{cursor:pointer}
-/* Tabs */
-.tabs{display:flex;gap:4px;background:var(--bg3);border-radius:var(--radius-sm);padding:4px;margin-bottom:16px;flex-wrap:wrap}
-.tab{padding:7px 16px;border-radius:6px;font-size:.83rem;font-weight:700;cursor:pointer;color:var(--text4);transition:.15s;border:none;background:transparent;font-family:'Cairo',sans-serif}
-.tab.active{background:var(--bg2);color:var(--pink);box-shadow:0 2px 8px rgba(0,0,0,.3)}
-.tab:hover:not(.active){color:var(--text3)}
-/* Tables */
-.table{width:100%;border-collapse:collapse;font-size:.85rem}
-.table th,.table td{padding:10px 12px;text-align:right;border-bottom:1px solid rgba(255,255,255,.05)}
-.table th{color:var(--text3);font-weight:700;font-size:.78rem;text-transform:uppercase}
-.table tbody tr:hover{background:rgba(255,255,255,.03)}
-/* Log box */
-.log-box{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;font-family:'Courier New',monospace;font-size:.78rem;line-height:1.7;overflow-y:auto;max-height:480px;white-space:pre-wrap;word-break:break-all}
-.log-error{color:#f87171}
-.log-warn{color:#fbbf24}
-.log-ok{color:#34d399}
-.log-info{color:#93c5fd}
-.log-dim{color:#64748b}
-/* Security modules grid */
-.modules-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
-.module-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px}
-.module-name{font-size:.83rem;font-weight:700;margin-bottom:6px;color:var(--text2)}
-/* Control buttons */
-.control-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:4px}
-.control-btn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 10px;border-radius:var(--radius);background:var(--bg3);border:1px solid var(--border);cursor:pointer;transition:.2s;font-family:'Cairo',sans-serif;color:var(--text2);font-size:.8rem;font-weight:700}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+textarea.form-control{resize:vertical;min-height:80px}
+.form-hint{font-size:.7rem;color:var(--text3);margin-top:2px}
+
+/* ── TOGGLE ── */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border)}
+.toggle-row:last-child{border-bottom:none}
+.toggle-label{font-size:.85rem;font-weight:600}
+.toggle-sub{font-size:.72rem;color:var(--text3);margin-top:1px}
+.toggle{position:relative;width:42px;height:24px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0;position:absolute}
+.toggle-slider{position:absolute;inset:0;background:var(--bg4);border-radius:99px;cursor:pointer;transition:.28s;border:1px solid rgba(255,255,255,.08)}
+.toggle input:checked+.toggle-slider{background:var(--pink)}
+.toggle-slider::after{content:'';position:absolute;left:3px;top:50%;transform:translateY(-50%);width:16px;height:16px;background:#fff;border-radius:50%;transition:.28s;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.toggle input:checked+.toggle-slider::after{left:calc(100% - 19px)}
+
+/* ── TABLE ── */
+.table-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:.82rem}
+th{background:var(--bg4);color:var(--text2);font-weight:700;padding:10px 12px;text-align:right;white-space:nowrap;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em}
+td{padding:10px 12px;border-top:1px solid var(--border);vertical-align:middle}
+tr:hover td{background:rgba(255,255,255,.02)}
+
+/* ── BADGES ── */
+.badge{display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:99px;font-size:.7rem;font-weight:700}
+.badge-green{background:rgba(16,185,129,.14);color:#6ee7b7;border:1px solid rgba(16,185,129,.28)}
+.badge-red{background:rgba(239,68,68,.14);color:#fca5a5;border:1px solid rgba(239,68,68,.28)}
+.badge-yellow{background:rgba(245,158,11,.14);color:#fcd34d;border:1px solid rgba(245,158,11,.28)}
+.badge-blue{background:rgba(59,130,246,.14);color:#93c5fd;border:1px solid rgba(59,130,246,.28)}
+.badge-pink{background:rgba(247,37,133,.14);color:#fb7eb8;border:1px solid rgba(247,37,133,.28)}
+.badge-gray{background:rgba(100,116,139,.14);color:var(--text2);border:1px solid rgba(100,116,139,.28)}
+
+/* ── LOG BOX ── */
+#logBox{background:#030712;border:1px solid var(--border);border-radius:10px;padding:12px;font-family:'Fira Code','Cascadia Code',monospace;font-size:.73rem;line-height:1.7;min-height:380px;max-height:62vh;overflow-y:auto;white-space:pre-wrap;word-break:break-word}
+.log-err{color:#f87171}.log-warn{color:#fcd34d}.log-ok{color:#6ee7b7}.log-info{color:#93c5fd}.log-watch{color:#fb7eb8}.log-dim{color:#64748b}
+
+/* ── CHAT ── */
+.chat-box{background:#030712;border:1px solid var(--border);border-radius:10px;padding:12px;min-height:260px;max-height:420px;overflow-y:auto;margin-bottom:10px;font-size:.84rem;line-height:1.7;display:flex;flex-direction:column;gap:10px}
+.chat-msg{padding:10px 12px;border-radius:10px;background:var(--bg4);border:1px solid var(--border);max-width:90%}
+.chat-msg.user{align-self:flex-start;border-color:rgba(247,37,133,.25)}
+.chat-msg.assistant{align-self:flex-end;border-color:rgba(59,130,246,.25)}
+.chat-who{font-size:.73rem;font-weight:700;margin-bottom:4px}
+.chat-msg.user .chat-who{color:var(--pink)}
+.chat-msg.assistant .chat-who{color:var(--blue)}
+.chat-msg pre{background:#010409;border:1px solid #1e2d45;border-radius:7px;padding:10px;font-size:.71rem;overflow-x:auto;white-space:pre-wrap;color:#c9d1d9;margin:5px 0}
+
+/* ── MODULES GRID ── */
+.modules-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:10px}
+.module-card{background:var(--bg4);border:1px solid var(--border);border-radius:10px;padding:12px;transition:.18s}
+.module-card.ok{border-color:rgba(16,185,129,.28)}
+.module-card.fail{border-color:rgba(239,68,68,.28)}
+.module-name{font-size:.83rem;font-weight:700;margin:4px 0}
+
+/* ── CONTROL GRID ── */
+.control-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.control-btn{display:flex;flex-direction:column;align-items:center;gap:5px;padding:13px 8px;border-radius:10px;background:var(--bg4);border:1px solid var(--border);cursor:pointer;transition:.2s;font-family:'Cairo',sans-serif;color:var(--text2);font-size:.78rem;font-weight:700;text-align:center}
 .control-btn:hover{border-color:var(--pink);color:var(--text);transform:translateY(-2px)}
-.control-btn .icon{font-size:1.5rem}
-/* Toast */
-.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 22px;font-size:.88rem;font-weight:600;color:var(--text);box-shadow:var(--shadow);z-index:9999;opacity:0;pointer-events:none;transition:opacity .25s;text-align:center}
-.toast.show{opacity:1}
-.toast.success{border-color:rgba(16,185,129,.4);color:#34d399}
-.toast.error{border-color:rgba(239,68,68,.4);color:#f87171}
-.toast.info{border-color:rgba(59,130,246,.4);color:#93c5fd}
-/* File tree */
-.file-tree{font-size:.82rem;overflow-y:auto;max-height:320px}
-.tree-dir{color:var(--text3);font-weight:700;padding:4px 6px;cursor:pointer}
-.tree-file{padding:3px 6px 3px 18px;cursor:pointer;color:var(--text4);border-radius:4px;transition:.1s}
-.tree-file:hover,.tree-file.active{background:rgba(247,37,133,.1);color:var(--text)}
-/* Overlay loader */
+.control-btn .icon{font-size:1.4rem}
+
+/* ── FILE EXPLORER ── */
+.fe-wrap{display:grid;grid-template-columns:220px 1fr;gap:12px;min-height:500px}
+.fe-tree{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column}
+.fe-tree-header{padding:9px 12px;font-size:.76rem;font-weight:700;color:var(--text3);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.fe-tree-body{flex:1;overflow-y:auto;padding:5px 0}
+.fe-dir{padding:5px 12px 2px;font-size:.68rem;font-weight:700;color:var(--pink);letter-spacing:.04em;text-transform:uppercase;cursor:pointer;user-select:none}
+.fe-file{padding:4px 16px;font-size:.76rem;color:var(--text2);cursor:pointer;border-radius:5px;margin:1px 5px;transition:.12s;display:flex;align-items:center;gap:4px}
+.fe-file:hover{background:var(--bg4);color:var(--text)}
+.fe-file.active{background:rgba(247,37,133,.12);color:var(--pink);border-left:2px solid var(--pink)}
+.fe-editor{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column}
+.fe-editor-header{padding:9px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fe-editor-path{font-size:.74rem;font-family:monospace;color:var(--pink);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fe-code{flex:1;width:100%;padding:12px;background:#030712;border:none;outline:none;font-family:'Fira Code',monospace;font-size:.75rem;line-height:1.65;color:#c9d1d9;resize:none;min-height:420px;tab-size:2}
+
+/* ── SMART DEPLOY ── */
+.sd-snap{background:var(--bg4);border:1px solid var(--border);border-radius:9px;padding:10px 13px;margin-bottom:7px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sd-snap-label{font-size:.83rem;font-weight:700}
+.sd-snap-meta{font-size:.71rem;color:var(--text3)}
+
+/* ── GROUPS ── */
+.group-card{background:var(--bg4);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;transition:.15s;cursor:pointer}
+.group-card:hover{border-color:var(--border-pink);background:rgba(247,37,133,.04)}
+.group-avatar{width:38px;height:38px;border-radius:9px;background:linear-gradient(135deg,var(--pink),var(--blue));display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;color:#fff;font-weight:800}
+.group-name{font-size:.85rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.group-meta{font-size:.7rem;color:var(--text3);margin-top:2px}
+
+/* ── GAUGE ── */
+.gauge-row{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+.gauge-label{font-size:.76rem;color:var(--text2);width:90px;flex-shrink:0}
+.gauge-track{flex:1;height:7px;background:var(--bg4);border-radius:99px;overflow:hidden}
+.gauge-fill{height:100%;border-radius:99px;transition:.5s}
+.gauge-val{font-size:.76rem;font-weight:700;min-width:36px;text-align:left}
+
+/* ── TABS ── */
+.tabs{display:flex;gap:4px;background:var(--bg4);border-radius:9px;padding:4px;margin-bottom:14px;flex-wrap:wrap}
+.tab{padding:6px 14px;border-radius:6px;font-size:.8rem;font-weight:700;cursor:pointer;color:var(--text3);transition:.15s;border:none;background:transparent;font-family:'Cairo',sans-serif}
+.tab.active{background:var(--bg3);color:var(--pink);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.tab:hover:not(.active){color:var(--text2)}
+
+/* ── PROGRESS ── */
+.progress{height:5px;background:var(--bg4);border-radius:99px;overflow:hidden;margin:4px 0}
+.progress-bar{height:100%;border-radius:99px;transition:.5s}
+
+/* ── TOAST ── */
+#toast-container{position:fixed;bottom:24px;left:20px;display:flex;flex-direction:column;gap:7px;z-index:9999;pointer-events:none}
+.toast{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px 15px;font-size:.82rem;font-weight:600;display:flex;align-items:center;gap:7px;box-shadow:0 8px 24px rgba(0,0,0,.5);animation:slide-in .22s ease;max-width:300px;pointer-events:all}
+.toast.success{border-color:rgba(16,185,129,.38);color:#6ee7b7}
+.toast.error{border-color:rgba(239,68,68,.38);color:#f87171}
+.toast.info{border-color:rgba(247,37,133,.38);color:#fb7eb8}
+@keyframes slide-in{from{transform:translateX(-110%);opacity:0}to{transform:translateX(0);opacity:1}}
+
+/* ── SPINNER ── */
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.18);border-top-color:var(--pink);border-radius:50%;animation:spin .55s linear infinite;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── OVERLAY ── */
 .overlay{display:none;position:fixed;inset:0;background:rgba(8,16,30,.8);z-index:500;align-items:center;justify-content:center}
 .overlay.show{display:flex}
-.spinner{width:42px;height:42px;border:3px solid var(--border);border-top-color:var(--pink);border-radius:50%;animation:spin .7s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-/* Divider */
-.divider{height:1px;background:rgba(255,255,255,.06);margin:14px 0}
-/* Status dot */
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:4px}
-.dot-green{background:var(--green);box-shadow:0 0 6px var(--green)}
-.dot-red{background:var(--red);box-shadow:0 0 6px var(--red)}
-.dot-yellow{background:var(--yellow)}
-/* Chat */
-.chat-box{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;max-height:380px;overflow-y:auto;margin-bottom:10px;display:flex;flex-direction:column;gap:10px}
-.chat-msg{max-width:85%;padding:10px 14px;border-radius:var(--radius-sm);font-size:.85rem;line-height:1.6;white-space:pre-wrap;word-break:break-word}
-.chat-user{align-self:flex-start;background:rgba(247,37,133,.12);border:1px solid rgba(247,37,133,.2);color:var(--text)}
-.chat-assistant{align-self:flex-end;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.2);color:var(--text2)}
-.chat-agent{align-self:flex-end;background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2);color:var(--text2)}
-.chat-label{font-size:.72rem;color:var(--text4);margin-bottom:3px}
-/* Bottom nav (mobile) */
-.bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:var(--bg2);border-top:1px solid var(--border);z-index:200;padding:6px 0 env(safe-area-inset-bottom,0)}
-.bottom-nav-items{display:flex;justify-content:space-around}
-.bn-item{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px;cursor:pointer;color:var(--text4);font-size:.65rem;font-weight:700;transition:.15s;flex:1}
-.bn-item.active{color:var(--pink)}
-.bn-item .ico{font-size:1.3rem}
-/* Responsive */
-@media(max-width:768px){
-  .sidebar{display:none}
-  .main{margin-right:0;padding:14px;padding-bottom:70px}
-  .bottom-nav{display:block}
-  .stats-grid{grid-template-columns:repeat(2,1fr)}
-  .modules-grid{grid-template-columns:repeat(2,1fr)}
-  .control-grid{grid-template-columns:repeat(3,1fr)}
-  .toast{bottom:70px;width:90%;left:5%;transform:none}
-}
-/* Code editor */
-.code-editor{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;font-family:'Courier New',monospace;font-size:.8rem;color:#e2e8f0;resize:vertical;min-height:300px;width:100%;outline:none;line-height:1.6;transition:.15s}
+.spinner-lg{width:42px;height:42px;border-width:3px}
+
+/* ── TWO COL ── */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+/* ── MODAL ── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:600;align-items:center;justify-content:center;backdrop-filter:blur(3px)}
+.modal-overlay.open{display:flex}
+.modal-box{background:var(--bg2);border:1px solid var(--border-pink);border-radius:16px;padding:22px;width:min(460px,92vw);max-height:88vh;overflow-y:auto;box-shadow:0 40px 100px rgba(0,0,0,.8)}
+.modal-title{font-size:1rem;font-weight:800;margin-bottom:14px}
+
+/* ── MORE WHEEL / BOTTOM NAV ── */
+#mobileNav{display:none;position:fixed;bottom:0;left:0;right:0;background:var(--bg2);border-top:1px solid var(--border);z-index:200;padding:4px 0 env(safe-area-inset-bottom,0)}
+.mbn-scroll{display:flex;overflow-x:auto;gap:0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.mbn-scroll::-webkit-scrollbar{display:none}
+.mbn-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 10px;cursor:pointer;color:var(--text3);flex:0 0 auto;min-width:58px;transition:.15s}
+.mbn-item.active{color:var(--pink)}
+.mbn-item .mbn-icon{font-size:1.2rem;line-height:1}
+.mbn-item .mbn-label{font-size:.52rem;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.mbn-sep{width:1px;background:var(--border);flex-shrink:0;margin:8px 2px}
+
+/* ── CMD GRID ── */
+.cmd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.cmd-card{background:var(--bg4);border:1px solid var(--border);border-radius:10px;padding:13px}
+.cmd-name{font-weight:800;color:var(--text);font-size:.92rem;margin-bottom:3px}
+.cmd-desc{color:var(--text3);font-size:.76rem;margin-bottom:7px}
+.cmd-meta{display:flex;gap:5px;flex-wrap:wrap}
+
+/* ── SECTION LABELS ── */
+.section-label{font-size:.9rem;font-weight:800;margin-bottom:12px;color:var(--text);border-right:3px solid var(--pink);padding-right:10px}
+
+/* ── SECURITY SCORE ── */
+.score-circle{width:90px;height:90px;border-radius:50%;background:conic-gradient(var(--green) var(--pct,0%),var(--bg4) 0);display:flex;align-items:center;justify-content:center;font-size:1.3rem;font-weight:900;position:relative;flex-shrink:0}
+.score-circle::before{content:'';position:absolute;width:72px;height:72px;border-radius:50%;background:var(--bg3)}
+.score-num{position:relative;z-index:1}
+
+/* ── CODE EDITOR ── */
+.code-editor{background:#030712;border:1px solid var(--border);border-radius:10px;padding:12px;font-family:'Fira Code',monospace;font-size:.76rem;color:#c9d1d9;resize:vertical;min-height:400px;width:100%;outline:none;line-height:1.65;transition:.15s}
 .code-editor:focus{border-color:var(--blue)}
-/* Progress bar */
-.progress-bar{height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;margin-top:6px}
-.progress-fill{height:100%;background:linear-gradient(90deg,var(--pink),var(--blue));transition:width .3s}
-/* Command cards */
-.cmd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
-.cmd-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px}
-.cmd-name{font-weight:800;color:var(--text);font-size:.95rem;margin-bottom:4px}
-.cmd-desc{color:var(--text4);font-size:.78rem;margin-bottom:8px}
-.cmd-meta{display:flex;gap:6px;flex-wrap:wrap}
-/* Toggle switch */
-.toggle-wrap{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.04)}
-.toggle-label{font-size:.85rem;color:var(--text2)}
-.toggle-sub{font-size:.72rem;color:var(--text4);margin-top:2px}
-.toggle{position:relative;width:42px;height:24px;flex-shrink:0}
-.toggle input{opacity:0;width:0;height:0}
-.toggle-slider{position:absolute;inset:0;background:var(--bg4);border-radius:12px;cursor:pointer;transition:.2s;border:1px solid var(--border)}
-.toggle-slider::before{content:'';position:absolute;width:18px;height:18px;bottom:2px;right:2px;background:var(--text4);border-radius:50%;transition:.2s}
-.toggle input:checked + .toggle-slider{background:rgba(247,37,133,.2);border-color:var(--pink)}
-.toggle input:checked + .toggle-slider::before{transform:translateX(-18px);background:var(--pink)}
+
+/* ── GIT STATUS ── */
+.git-box{background:#030712;border:1px solid var(--border);border-radius:8px;padding:12px;font-family:monospace;font-size:.72rem;color:var(--text2);white-space:pre-wrap;max-height:150px;overflow-y:auto;margin-bottom:10px}
+
+/* ── RESPONSIVE ── */
+@media(max-width:720px){
+  #menuBtn{display:flex!important}
+  #sidebar{position:fixed;right:0;top:0;bottom:0;transform:translateX(100%);transition:.28s cubic-bezier(.4,0,.2,1)}
+  #sidebar.open{transform:translateX(0)}
+  #mobileNav{display:block}
+  #main{padding-bottom:58px}
+  .content{padding:14px 14px calc(58px + 14px)}
+  .two-col{grid-template-columns:1fr}
+  .form-grid{grid-template-columns:1fr}
+  .stats-grid{grid-template-columns:repeat(2,1fr)}
+  .fe-wrap{grid-template-columns:1fr}
+  .fe-tree{max-height:180px}
+}
+@media(max-width:480px){
+  .stats-grid{grid-template-columns:repeat(2,1fr)}
+  .control-grid{grid-template-columns:repeat(3,1fr)}
+  .modules-grid{grid-template-columns:repeat(2,1fr)}
+}
 </style>
 </head>
 <body>
-<div id="app">
-  <!-- Sidebar -->
-  <nav class="sidebar" id="sidebar">
-    <div class="sidebar-logo">
-      <h2>🤖 ZAO Bot</h2>
-      <p>لوحة التحكم الأمنية</p>
-    </div>
-    <div class="sidebar-nav">
-      <div class="nav-item active" data-page="dashboard"><span class="ico">📊</span> لوحة التحكم</div>
-      <div class="nav-item" data-page="logs"><span class="ico">📋</span> السجلات</div>
-      <div class="nav-item" data-page="account"><span class="ico">🔑</span> الحساب</div>
-      <div class="nav-item" data-page="config"><span class="ico">⚙️</span> الإعدادات</div>
-      <div class="nav-item" data-page="commands"><span class="ico">💬</span> الأوامر</div>
-      <div class="nav-item" data-page="send"><span class="ico">📨</span> إرسال</div>
-      <div class="nav-item" data-page="security"><span class="ico">🛡️</span> الأمان</div>
-      <div class="nav-item" data-page="devhub"><span class="ico">🧠</span> مركز التطوير</div>
-    </div>
-    <div class="sidebar-footer">
-      <div id="botStatusBar" style="text-align:center;margin-bottom:10px;font-size:.8rem;color:var(--text4)">جارٍ التحقق...</div>
-      <button class="logout-btn" onclick="location.href='/logout'">🚪 تسجيل الخروج</button>
-    </div>
+
+<div id="sidebarBackdrop" onclick="closeSidebar()"></div>
+
+<!-- ════ SIDEBAR ════ -->
+<aside id="sidebar">
+  <div class="sidebar-logo">
+    <h1>🤖 ZAO Bot</h1>
+    <p>لوحة التحكم المتقدمة — v3.2</p>
+  </div>
+  <div class="sidebar-status" id="sidebarStatus">
+    <span class="dot yellow" id="statusDot"></span>
+    <span id="statusLabel" style="font-size:.75rem;color:var(--text2)">جاري الفحص...</span>
+  </div>
+  <nav>
+    <div class="nav-section">الرئيسية</div>
+    <div class="nav-item active" onclick="showPage('dashboard')"><span class="ico">📊</span> لوحة التحكم</div>
+    <div class="nav-item" onclick="showPage('logs')"><span class="ico">📋</span> السجلات المباشرة</div>
+    <div class="nav-item" onclick="showPage('stats')"><span class="ico">📈</span> الإحصائيات</div>
+
+    <div class="nav-section">الإدارة</div>
+    <div class="nav-item" onclick="showPage('account')"><span class="ico">🔐</span> الحساب والكوكيز</div>
+    <div class="nav-item" onclick="showPage('config')"><span class="ico">⚙️</span> الإعدادات</div>
+    <div class="nav-item" onclick="showPage('uisettings')"><span class="ico">🎛️</span> إعدادات تفصيلية</div>
+    <div class="nav-item" onclick="showPage('commands')"><span class="ico">🧩</span> الأوامر</div>
+    <div class="nav-item" onclick="showPage('send')"><span class="ico">📨</span> إرسال رسالة</div>
+    <div class="nav-item" onclick="showPage('groups')"><span class="ico">👥</span> المجموعات</div>
+    <div class="nav-item" onclick="showPage('cmdexec')"><span class="ico">⚡</span> منفذ الأوامر</div>
+
+    <div class="nav-section">الحماية</div>
+    <div class="nav-item" onclick="showPage('security')"><span class="ico">🛡️</span> منظومة الأمان</div>
+    <div class="nav-item" onclick="showPage('stealth')"><span class="ico">🕵️</span> Stealth Engine V2</div>
+    <div class="nav-item" onclick="showPage('jsonconfig')"><span class="ico">📝</span> محرر JSON</div>
+
+    <div class="nav-section">التطوير</div>
+    <div class="nav-item" onclick="showPage('devhub')"><span class="ico">🤖</span> مركز الذكاء الاصطناعي</div>
+    <div class="nav-item" onclick="showPage('fileexplorer')"><span class="ico">🗂️</span> مستكشف الملفات</div>
+    <div class="nav-item" onclick="showPage('smartdeploy')"><span class="ico">🚀</span> Smart Deploy</div>
   </nav>
+  <div class="sidebar-footer">
+    <button onclick="botAction('restart')">🔄 إعادة تشغيل البوت</button>
+    <a href="/logout">🚪 تسجيل الخروج</a>
+  </div>
+</aside>
 
-  <!-- Main -->
-  <main class="main">
+<!-- ════ MAIN ════ -->
+<div id="main">
+  <div class="topbar">
+    <button id="menuBtn" onclick="openSidebar()">☰</button>
+    <h2 id="pageTitle">📊 لوحة التحكم</h2>
+    <div class="topbar-right">
+      <span id="uptimeLabel" style="font-size:.75rem;color:var(--text3)"></span>
+      <span class="badge badge-pink" id="restartsBadge" style="display:none"></span>
+    </div>
+  </div>
 
-    <!-- ── DASHBOARD ── -->
+  <div class="content">
+
+    <!-- ════════ DASHBOARD ════════ -->
     <div class="page active" id="page-dashboard">
-      <div class="page-header">
-        <div class="page-title">📊 لوحة التحكم</div>
-        <div class="page-sub">نظرة عامة على حالة البوت والنظام</div>
+      <div class="stats-grid">
+        <div class="stat-card pk"><div class="stat-icon">🤖</div><div class="stat-val" id="s-alive">—</div><div class="stat-label">حالة البوت</div></div>
+        <div class="stat-card gr"><div class="stat-icon">⏱️</div><div class="stat-val" id="s-uptime">—</div><div class="stat-label">وقت التشغيل</div></div>
+        <div class="stat-card bl"><div class="stat-icon">🔄</div><div class="stat-val" id="s-restarts">0</div><div class="stat-label">إعادات التشغيل</div></div>
+        <div class="stat-card re"><div class="stat-icon">💬</div><div class="stat-val" id="s-msgs">—</div><div class="stat-label">الرسائل</div></div>
+        <div class="stat-card ye"><div class="stat-icon">👥</div><div class="stat-val" id="s-threads">—</div><div class="stat-label">المجموعات</div></div>
+        <div class="stat-card cy"><div class="stat-icon">💾</div><div class="stat-val" id="s-mem">—</div><div class="stat-label">الذاكرة</div></div>
       </div>
-      <div class="stats-grid" id="dashStats">
-        <div class="stat"><div class="stat-glow"></div><div class="stat-icon">⏱️</div><div class="stat-val" id="d-uptime">-</div><div class="stat-lbl">وقت التشغيل</div></div>
-        <div class="stat"><div class="stat-glow" style="background:var(--blue)"></div><div class="stat-icon">🔄</div><div class="stat-val" id="d-restarts">-</div><div class="stat-lbl">إعادة التشغيل</div></div>
-        <div class="stat"><div class="stat-glow" style="background:var(--green)"></div><div class="stat-icon">📡</div><div class="stat-val" id="d-sse">-</div><div class="stat-lbl">عملاء SSE</div></div>
-        <div class="stat"><div class="stat-glow" style="background:var(--yellow)"></div><div class="stat-icon">📝</div><div class="stat-val" id="d-logs">-</div><div class="stat-lbl">سجلات محلية</div></div>
-      </div>
-      <div class="card">
-        <div class="card-header">
-          <div class="card-title">🎮 التحكم بالبوت</div>
-          <div id="botStatusBadge"><span class="badge badge-gray">جارٍ التحقق...</span></div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header"><div class="card-title">🎮 التحكم في البوت</div></div>
+          <div style="display:flex;flex-direction:column;gap:9px">
+            <button class="btn btn-primary" style="justify-content:center;font-size:.93rem;padding:13px" onclick="botAction('restart')">🔄 إعادة تشغيل البوت</button>
+            <button class="btn btn-warning" style="justify-content:center" onclick="confirmShutdown()">⏹️ إيقاف البوت</button>
+            <button class="btn btn-outline" style="justify-content:center" onclick="loadDashboard()">🔁 تحديث البيانات</button>
+          </div>
         </div>
-        <div class="control-grid">
-          <div class="control-btn" onclick="botAction('restart')"><div class="icon">🔄</div><span>إعادة التشغيل</span></div>
-          <div class="control-btn" onclick="botAction('shutdown')"><div class="icon">⛔</div><span>إيقاف</span></div>
-          <div class="control-btn" onclick="goPage('logs')"><div class="icon">📋</div><span>السجلات</span></div>
-          <div class="control-btn" onclick="goPage('account')"><div class="icon">🔑</div><span>الحساب</span></div>
-          <div class="control-btn" onclick="goPage('config')"><div class="icon">⚙️</div><span>الإعدادات</span></div>
-          <div class="control-btn" onclick="goPage('devhub')"><div class="icon">🧠</div><span>المطور</span></div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">📈 صحة النظام</div></div>
+          <div id="healthDetails" style="font-size:.82rem;color:var(--text2);line-height:2.2">جاري التحميل...</div>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px" class="two-col">
+      <div class="two-col">
         <div class="card">
           <div class="card-header"><div class="card-title">🛡️ الحماية النشطة</div></div>
-          <div id="guardsOverview"><div style="color:var(--text4);font-size:.85rem">جارٍ التحميل...</div></div>
+          <div id="guardsOverview" style="font-size:.83rem;color:var(--text4)">جارٍ التحميل...</div>
         </div>
         <div class="card">
           <div class="card-header">
             <div class="card-title">💥 بصمات الأعطال</div>
-            <button class="btn btn-danger" style="font-size:.75rem;padding:5px 10px" onclick="clearCrashFP()">مسح</button>
+            <button class="btn btn-outline btn-sm" onclick="clearCrashFP()">🗑️ مسح</button>
           </div>
-          <div id="crashFP"><div style="color:var(--text4);font-size:.85rem">جارٍ التحميل...</div></div>
+          <div id="crashFpBox" style="font-size:.82rem;color:var(--text2)">جاري التحميل...</div>
         </div>
       </div>
     </div>
 
-    <!-- ── LOGS ── -->
+    <!-- ════════ LOGS ════════ -->
     <div class="page" id="page-logs">
-      <div class="page-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-        <div><div class="page-title">📋 السجلات المباشرة</div><div class="page-sub" id="logStatus">جارٍ الاتصال...</div></div>
-        <div class="btn-row">
-          <button class="btn btn-secondary" onclick="clearLogFilter()">مسح الفلتر</button>
-          <button class="btn btn-secondary" id="scrollBtn" onclick="scrollLogs()">⬇️ الأسفل</button>
-          <button class="btn btn-success" id="sseToggleBtn" onclick="toggleSSE()">⏹️ إيقاف</button>
-        </div>
-      </div>
       <div class="card" style="padding:0;overflow:hidden">
-        <div style="display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--border);flex-wrap:wrap">
-          <button class="btn btn-secondary" style="font-size:.78rem;padding:5px 10px" onclick="setLogFilter('')">الكل</button>
-          <button class="btn btn-danger" style="font-size:.78rem;padding:5px 10px" onclick="setLogFilter('ERROR')">أخطاء</button>
-          <button class="btn btn-secondary" style="border-color:rgba(245,158,11,.3);color:var(--yellow);font-size:.78rem;padding:5px 10px" onclick="setLogFilter('WARN')">تحذيرات</button>
-          <button class="btn btn-success" style="font-size:.78rem;padding:5px 10px" onclick="setLogFilter('✅')">نجاح</button>
-          <button class="btn btn-blue" style="font-size:.78rem;padding:5px 10px" onclick="setLogFilter('LOGIN')">تسجيل دخول</button>
-          <input type="text" class="form-control" id="logSearch" placeholder="🔍 بحث..." style="flex:1;min-width:120px;font-size:.83rem;padding:5px 10px" oninput="applyLogFilter()"/>
+        <div class="card-header" style="padding:13px 16px;border-bottom:1px solid var(--border);margin-bottom:0">
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="card-title">📋 السجلات المباشرة</div>
+            <span class="dot yellow" id="sseStatusDot"></span>
+            <span id="logStatus" style="font-size:.75rem;color:var(--text3)">جارٍ الاتصال...</span>
+          </div>
+          <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
+            <button class="btn btn-outline btn-sm" onclick="setLogFilter('ERROR')" style="border-color:rgba(239,68,68,.4);color:#f87171">خطأ</button>
+            <button class="btn btn-outline btn-sm" onclick="setLogFilter('WARN')" style="border-color:rgba(245,158,11,.4);color:#fcd34d">تحذير</button>
+            <button class="btn btn-outline btn-sm" onclick="setLogFilter('')">الكل</button>
+            <input type="text" id="logSearch" class="form-control btn-sm" placeholder="🔍 بحث..." style="width:130px" oninput="applyLogFilter()"/>
+            <button class="btn btn-outline btn-sm" id="pauseBtn" onclick="toggleSSE()">⏸️ توقف</button>
+            <button class="btn btn-outline btn-sm" onclick="clearLocalLogs()">🗑️</button>
+            <button class="btn btn-outline btn-sm" onclick="scrollLogs()">⬇️</button>
+          </div>
         </div>
-        <div class="log-box" id="logBox" style="border:none;border-radius:0;max-height:calc(100vh - 230px)"></div>
+        <div id="logBox" style="border-radius:0;border:none;margin:0"></div>
       </div>
     </div>
 
-    <!-- ── ACCOUNT ── -->
-    <div class="page" id="page-account">
-      <div class="page-header"><div class="page-title">🔑 إدارة الحساب</div><div class="page-sub">AppState وبيانات تسجيل الدخول</div></div>
-      <div class="tabs" id="tierTabs">
-        <button class="tab active" data-tier="1" onclick="switchTier(1)">الحساب الرئيسي</button>
-        <button class="tab" data-tier="2" onclick="switchTier(2)">الحساب الثاني</button>
-        <button class="tab" data-tier="3" onclick="switchTier(3)">الحساب الثالث</button>
+    <!-- ════════ STATS ════════ -->
+    <div class="page" id="page-stats">
+      <div class="page-header"><div class="page-title">📈 الإحصائيات</div><div class="page-sub">نظرة تحليلية على أداء البوت</div></div>
+      <div class="stats-grid" id="statsGrid">
+        <div class="stat-card pk"><div class="stat-icon">💬</div><div class="stat-val" id="st-msgs">—</div><div class="stat-label">إجمالي الرسائل</div></div>
+        <div class="stat-card gr"><div class="stat-icon">🧩</div><div class="stat-val" id="st-cmds">—</div><div class="stat-label">أوامر محملة</div></div>
+        <div class="stat-card bl"><div class="stat-icon">👥</div><div class="stat-val" id="st-users">—</div><div class="stat-label">المستخدمون</div></div>
+        <div class="stat-card re"><div class="stat-icon">📡</div><div class="stat-val" id="st-sse">—</div><div class="stat-label">عملاء SSE</div></div>
+        <div class="stat-card ye"><div class="stat-icon">💾</div><div class="stat-val" id="st-mem">—</div><div class="stat-label">الذاكرة (MB)</div></div>
+        <div class="stat-card cy"><div class="stat-icon">⏱️</div><div class="stat-val" id="st-up">—</div><div class="stat-label">وقت التشغيل</div></div>
       </div>
-      <div id="tierStatus" class="card" style="padding:12px 18px">
-        <div style="color:var(--text4);font-size:.85rem">جارٍ التحميل...</div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header"><div class="card-title">📊 استخدام الذاكرة</div></div>
+          <div id="memGauges" style="padding-top:4px">جارٍ التحميل...</div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">🔄 إعادات التشغيل</div><button class="btn btn-outline btn-sm" onclick="loadStats()">🔁</button></div>
+          <div id="restartStats" style="font-size:.83rem;color:var(--text2)">جارٍ التحميل...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════ ACCOUNT ════════ -->
+    <div class="page" id="page-account">
+      <div class="page-header"><div class="page-title">🔐 إدارة الحساب</div><div class="page-sub">AppState وبيانات تسجيل الدخول</div></div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🗂️ طبقات الحساب</div>
+          <button class="btn btn-outline btn-sm" onclick="loadAccount()">🔁</button>
+        </div>
+        <div id="tiersBox">جاري التحميل...</div>
       </div>
       <div class="card">
-        <div class="card-header"><div class="card-title">📋 AppState (ملفات تعريف الارتباط)</div></div>
-        <div class="form-group">
-          <label class="form-label">الصق AppState JSON هنا</label>
-          <textarea class="form-control" id="cookieInput" rows="7" placeholder='[{"key":"c_user","value":"..."},...]'></textarea>
-        </div>
-        <div class="form-group">
-          <label class="form-label">البريد الإلكتروني (اختياري)</label>
-          <input type="email" class="form-control" id="emailInput" placeholder="email@example.com"/>
-        </div>
-        <div class="form-group">
-          <label class="form-label">كلمة المرور (اختياري)</label>
-          <input type="password" class="form-control" id="passInput" placeholder="••••••••"/>
-        </div>
-        <div class="btn-row">
-          <button class="btn btn-primary" onclick="saveAccount()">💾 حفظ</button>
-          <button class="btn btn-secondary" onclick="loadAccount()">🔄 تحديث</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ── CONFIG ── -->
-    <div class="page" id="page-config">
-      <div class="page-header"><div class="page-title">⚙️ الإعدادات</div><div class="page-sub">إعدادات ZAO-SETTINGS.json</div></div>
-      <div class="tabs">
-        <button class="tab active" onclick="switchConfigTab('visual')">مرئي</button>
-        <button class="tab" onclick="switchConfigTab('raw')">JSON الخام</button>
-      </div>
-      <div id="configVisual">
-        <div class="card" id="configToggles"><div style="color:var(--text4);text-align:center;padding:20px">جارٍ التحميل...</div></div>
-        <div class="btn-row">
-          <button class="btn btn-primary" onclick="saveConfigVisual()">💾 حفظ الإعدادات</button>
-          <button class="btn btn-secondary" onclick="loadConfig()">🔄 تحديث</button>
-        </div>
-      </div>
-      <div id="configRaw" style="display:none">
-        <div class="card" style="padding:0;overflow:hidden">
-          <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border)">
-            <div class="card-title">محرر JSON</div>
-            <div class="btn-row">
-              <button class="btn btn-secondary" style="font-size:.8rem;padding:6px 12px" onclick="formatRaw()">تنسيق</button>
-              <button class="btn btn-primary" style="font-size:.8rem;padding:6px 12px" onclick="saveRaw()">💾 حفظ</button>
-            </div>
+        <div class="card-header"><div class="card-title">📤 رفع AppState جديد</div></div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">الطبقة المستهدفة</label>
+            <select id="tierTarget" class="form-control">
+              <option value="1">Tier 1 — ZAO-STATE.json</option>
+              <option value="2">Tier 2 — ZAO-STATEX.json</option>
+              <option value="3">Tier 3 — ZAO-STATEV.json</option>
+            </select>
           </div>
-          <textarea class="code-editor" id="rawEditor" spellcheck="false" style="border:none;border-radius:0;min-height:450px"></textarea>
+          <div class="form-group">
+            <label class="form-label">AppState (.json)</label>
+            <input type="file" id="appstateFile" class="form-control" accept=".json"/>
+          </div>
         </div>
-        <div id="rawError" style="color:#f87171;font-size:.83rem;margin-top:6px;display:none"></div>
+        <div class="form-group">
+          <label class="form-label">أو الصق AppState JSON مباشرة</label>
+          <textarea class="form-control" id="cookiePaste" rows="5" placeholder='[{"key":"c_user","value":"..."},...]'></textarea>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">البريد الإلكتروني (اختياري)</label>
+            <input type="email" class="form-control" id="emailInput" placeholder="email@example.com"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">كلمة المرور (اختياري)</label>
+            <input type="password" class="form-control" id="passInput" placeholder="••••••••"/>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="uploadAppState()">📤 رفع / حفظ</button>
+          <button class="btn btn-outline" onclick="loadAccount()">🔁 تحديث</button>
+        </div>
+        <div id="uploadResult" style="margin-top:10px;font-size:.83rem"></div>
       </div>
     </div>
 
-    <!-- ── COMMANDS ── -->
+    <!-- ════════ CONFIG ════════ -->
+    <div class="page" id="page-config">
+      <div class="page-header"><div class="page-title">⚙️ الإعدادات</div><div class="page-sub">التبديلات الرئيسية لـ ZAO-SETTINGS.json</div></div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🔧 خيارات التشغيل</div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-outline btn-sm" onclick="loadConfig()">🔁</button>
+            <button class="btn btn-primary btn-sm" onclick="saveConfig()">💾 حفظ</button>
+          </div>
+        </div>
+        <div id="configToggles">جاري التحميل...</div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">⌨️ الكتابة البشرية (humanTyping)</div></div>
+        <div id="humanTypingForm">جاري التحميل...</div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">🧠 محاكاة السلوك البشري (humanSim)</div></div>
+        <div id="humanSimForm">جاري التحميل...</div>
+      </div>
+    </div>
+
+    <!-- ════════ UI SETTINGS ════════ -->
+    <div class="page" id="page-uisettings">
+      <div class="page-header"><div class="page-title">🎛️ إعدادات تفصيلية</div><div class="page-sub">ضبط دقيق لكل وحدة بالنظام</div></div>
+      <div id="uisResult" style="margin-bottom:10px;font-size:.83rem"></div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">🌊 الحماية من الفيضان</div></div>
+        <div class="toggle-row"><div><div class="toggle-label">تفعيل الحماية من الفيضان</div><div class="toggle-sub">حذف الرسائل المتكررة</div></div><label class="toggle"><input type="checkbox" id="uis-af-enable"/><span class="toggle-slider"></span></label></div>
+        <div class="toggle-row"><div><div class="toggle-label">طرد عند الفيضان</div><div class="toggle-sub">طرد المستخدم تلقائياً</div></div><label class="toggle"><input type="checkbox" id="uis-af-kick"/><span class="toggle-slider"></span></label></div>
+        <div class="form-grid" style="margin-top:10px">
+          <div class="form-group"><label class="form-label">عدد الرسائل قبل الكشف</label><input type="number" id="uis-af-threshold" class="form-control" min="2" max="20"/></div>
+          <div class="form-group"><label class="form-label">النافذة الزمنية (ثانية)</label><input type="number" id="uis-af-window" class="form-control" min="1" max="60"/></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">🕵️ وضع التخفي</div></div>
+        <div class="toggle-row"><div><div class="toggle-label">تفعيل وضع التخفي</div><div class="toggle-sub">تأخير عشوائي لمنع اكتشاف البوت</div></div><label class="toggle"><input type="checkbox" id="uis-sm-enable"/><span class="toggle-slider"></span></label></div>
+        <div class="toggle-row"><div><div class="toggle-label">تباطؤ وضع الليل</div><div class="toggle-sub">ردود أبطأ خلال الليل</div></div><label class="toggle"><input type="checkbox" id="uis-sm-nightSlow"/><span class="toggle-slider"></span></label></div>
+        <div class="form-grid" style="margin-top:10px">
+          <div class="form-group"><label class="form-label">بداية الليل (ساعة)</label><input type="number" id="uis-sm-nightStart" class="form-control" min="0" max="23"/></div>
+          <div class="form-group"><label class="form-label">نهاية الليل (ساعة)</label><input type="number" id="uis-sm-nightEnd" class="form-control" min="0" max="23"/></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">🔒 القفل التلقائي</div></div>
+        <div class="toggle-row"><div><div class="toggle-label">تفعيل القفل التلقائي</div><div class="toggle-sub">حماية من هجمات الأوامر المتكررة</div></div><label class="toggle"><input type="checkbox" id="uis-al-enable"/><span class="toggle-slider"></span></label></div>
+        <div class="form-grid" style="margin-top:10px">
+          <div class="form-group"><label class="form-label">أقصى أوامر قبل القفل</label><input type="number" id="uis-al-maxCmds" class="form-control" min="3" max="100"/></div>
+          <div class="form-group"><label class="form-label">النافذة الزمنية (ثانية)</label><input type="number" id="uis-al-window" class="form-control" min="5" max="300"/></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">📡 فحص MQTT</div></div>
+        <div class="toggle-row"><div><div class="toggle-label">تفعيل فحص MQTT</div><div class="toggle-sub">إعادة تشغيل المستمع إذا صمت</div></div><label class="toggle"><input type="checkbox" id="uis-mq-enable"/><span class="toggle-slider"></span></label></div>
+        <div class="form-group" style="margin-top:10px"><label class="form-label">وقت الصمت قبل الإعادة (دقيقة)</label><input type="number" id="uis-mq-timeout" class="form-control" min="1" max="60"/></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="saveUiSettings()">💾 حفظ جميع الإعدادات</button>
+        <button class="btn btn-outline" onclick="loadUiSettings()">🔁 إعادة تحميل</button>
+      </div>
+    </div>
+
+    <!-- ════════ COMMANDS ════════ -->
     <div class="page" id="page-commands">
       <div class="page-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-        <div><div class="page-title">💬 الأوامر</div><div class="page-sub" id="cmdsCount">جارٍ التحميل...</div></div>
-        <div class="btn-row">
-          <input type="text" class="form-control" id="cmdSearch" placeholder="🔍 بحث..." style="width:180px;font-size:.83rem" oninput="filterCmds()"/>
-          <button class="btn btn-secondary" onclick="loadCommands()">🔄</button>
+        <div><div class="page-title">🧩 الأوامر</div><div class="page-sub" id="cmdsCount">جارٍ التحميل...</div></div>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="cmdSearch" class="form-control btn-sm" placeholder="🔍 بحث..." style="width:170px" oninput="filterCmds()"/>
+          <button class="btn btn-outline btn-sm" onclick="loadCommands()">🔁</button>
         </div>
       </div>
-      <div id="cmdErrors" style="display:none" class="card" style="background:rgba(239,68,68,.05)"></div>
+      <div id="cmdErrors"></div>
       <div class="cmd-grid" id="cmdGrid"></div>
     </div>
 
-    <!-- ── SEND ── -->
+    <!-- ════════ SEND ════════ -->
     <div class="page" id="page-send">
       <div class="page-header"><div class="page-title">📨 إرسال رسالة</div><div class="page-sub">أرسل رسالة لأي محادثة</div></div>
-      <div class="card" style="max-width:560px">
-        <div class="form-group">
-          <label class="form-label">معرف المحادثة (Thread ID)</label>
-          <input type="text" class="form-control" id="sendThread" placeholder="100012345678"/>
-        </div>
-        <div class="form-group">
-          <label class="form-label">الرسالة</label>
-          <textarea class="form-control" id="sendMsg" rows="4" placeholder="اكتب رسالتك هنا..."></textarea>
-        </div>
+      <div class="card" style="max-width:540px">
+        <div class="form-group"><label class="form-label">Thread ID (معرف المحادثة)</label><input type="text" class="form-control" id="sendThreadID" placeholder="100012345678901"/></div>
+        <div class="form-group"><label class="form-label">نص الرسالة</label><textarea class="form-control" id="sendMsg" rows="5" placeholder="..."></textarea></div>
         <div class="btn-row">
-          <button class="btn btn-primary" onclick="sendMessage()">📤 إرسال</button>
-          <button class="btn btn-secondary" onclick="document.getElementById('sendMsg').value='';document.getElementById('sendThread').value=''">مسح</button>
+          <button class="btn btn-primary" onclick="doSendMsg()">📤 إرسال</button>
+          <button class="btn btn-outline" onclick="document.getElementById('sendMsg').value='';document.getElementById('sendThreadID').value=''">مسح</button>
         </div>
-        <div id="sendResult" style="margin-top:12px;display:none"></div>
+        <div id="sendResult" style="margin-top:12px;font-size:.83rem"></div>
       </div>
     </div>
 
-    <!-- ── SECURITY ── -->
-    <div class="page" id="page-security">
+    <!-- ════════ GROUPS ════════ -->
+    <div class="page" id="page-groups">
       <div class="page-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-        <div><div class="page-title">🛡️ الأمان والحماية</div><div class="page-sub">حالة وحدات الحماية</div></div>
-        <button class="btn btn-secondary" onclick="loadSecurity()">🔄 تحديث</button>
-      </div>
-      <div class="modules-grid" id="secModules"><div style="color:var(--text4)">جارٍ التحميل...</div></div>
-      <div class="card" style="margin-top:16px">
-        <div class="card-header">
-          <div class="card-title">⚡ التدفق الصادر (Throttle)</div>
-          <button class="btn btn-danger" style="font-size:.78rem;padding:5px 10px" onclick="resetThrottle()">إعادة تعيين</button>
+        <div><div class="page-title">👥 المجموعات</div><div class="page-sub" id="groupsCount">جارٍ التحميل...</div></div>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="groupSearch" class="form-control btn-sm" placeholder="🔍 بحث..." style="width:160px" oninput="filterGroups()"/>
+          <button class="btn btn-outline btn-sm" onclick="loadGroups()">🔁</button>
         </div>
-        <div id="throttleStatus" style="color:var(--text4);font-size:.85rem">جارٍ التحميل...</div>
+      </div>
+      <div id="groupsList"><div style="color:var(--text3)">جارٍ التحميل...</div></div>
+    </div>
+
+    <!-- ════════ CMD EXECUTOR ════════ -->
+    <div class="page" id="page-cmdexec">
+      <div class="page-header"><div class="page-title">⚡ منفذ الأوامر</div><div class="page-sub">تشغيل أي أمر في أي مجموعة</div></div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">👥 اختر المجموعة</div>
+          <button class="btn btn-outline btn-sm" onclick="loadCeGroups()">📋 تحميل المجموعات</button>
+        </div>
+        <select id="ceGroupSelect" class="form-control" onchange="ceGroupSelected()" style="margin-bottom:6px">
+          <option value="">— اضغط "تحميل المجموعات" ثم اختر —</option>
+        </select>
+        <div id="ceGroupMeta" style="font-size:.74rem;color:var(--text3);min-height:16px"></div>
       </div>
       <div class="card">
-        <div class="card-header"><div class="card-title">🔒 قفل الرسائل الخاصة (DM Lock)</div></div>
-        <div id="dmLockStatus" style="color:var(--text4);font-size:.85rem">جارٍ التحميل...</div>
+        <div class="form-grid">
+          <div class="form-group"><label class="form-label">Thread ID</label><input type="text" id="ceThreadID" class="form-control" placeholder="100012345678901"/></div>
+          <div class="form-group">
+            <label class="form-label">الأمر</label>
+            <div style="display:flex;gap:8px">
+              <select id="ceCmdSelect" class="form-control" onchange="document.getElementById('ceCmdName').value=this.value" style="flex:1"><option value="">— اختر —</option></select>
+            </div>
+          </div>
+        </div>
+        <div class="form-group"><label class="form-label">اسم الأمر يدوياً</label><input type="text" id="ceCmdName" class="form-control" placeholder="مثل: uptime أو motor"/></div>
+        <div class="form-group"><label class="form-label">المعطيات (args) — مفصولة بمسافة</label><input type="text" id="ceCmdArgs" class="form-control" placeholder="مثل: start hello world"/></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="execCmd()">⚡ تشغيل</button>
+          <button class="btn btn-outline" onclick="document.getElementById('ceResult').innerHTML=''">🗑️ مسح</button>
+        </div>
+        <div id="ceResult" style="margin-top:12px;font-size:.83rem"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">📋 سجل التنفيذ</div></div>
+        <div id="ceLog" style="background:#030712;border:1px solid var(--border);border-radius:10px;padding:12px;font-family:monospace;font-size:.74rem;line-height:1.7;min-height:100px;max-height:260px;overflow-y:auto;white-space:pre-wrap;word-break:break-word;color:var(--text2)">جاهز للتنفيذ...</div>
       </div>
     </div>
 
-    <!-- ── DEV HUB ── -->
+    <!-- ════════ SECURITY ════════ -->
+    <div class="page" id="page-security">
+      <div class="page-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div><div class="page-title">🛡️ منظومة الأمان</div><div class="page-sub">ZAO Bot يمتلك 12+ طبقة أمان</div></div>
+        <button class="btn btn-outline btn-sm" onclick="loadSecurity()">🔁 تحديث</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">🔌 حالة الوحدات</div></div>
+        <div class="modules-grid" id="secModules"><div style="color:var(--text3)">جارٍ التحميل...</div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">📋 طبقات الحماية التفصيلية</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>الطبقة</th><th>الوصف</th><th>الإصدار</th><th>الحالة</th></tr></thead>
+            <tbody>
+              <tr><td>🔑 Cookie Patcher</td><td>تصحيح وتحديث كوكيز الجلسة</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
+              <tr><td>⌨️ Human Typing</td><td>تأخير الكتابة بمعدل 9 حرف/ثانية</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
+              <tr><td>🔒 Message Hash Guard</td><td>منع الرسائل المكررة + كشف fuzzy ≥82%</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
+              <tr><td>🚦 Request Pacing</td><td>45 طلب/دقيقة — حماية burst</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
+              <tr><td>🛡️ Anti-Suspension v2</td><td>circuit breaker + تعليق عند اكتشاف القيود</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
+              <tr><td>🌐 Online Presence Engine</td><td>دورات online/idle/offline عشوائية</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
+              <tr><td>🤖 Human Activity Sim</td><td>37 نشاط: تصفح، قصص، reels، marketplace</td><td>v4.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
+              <tr><td>🥷 Human Stealth</td><td>6 طبقات: presence، browsing، mark-read</td><td>v1.1</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
+              <tr><td>👁️ Stealth Engine</td><td>response jitter + burst protection</td><td>v2.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
+              <tr><td>🔧 NKX Modernizer</td><td>وسيط مركزي: cookiePatcher+typing+hashGuard</td><td>v3.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
+              <tr><td>📸 Cookie Snapshot</td><td>حلقة snapshots — استعادة بدون إعادة تسجيل</td><td>v1.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
+              <tr><td>🚨 Auto Lock Guard</td><td>كشف Raid + إيقاف تدريجي</td><td>v3.0</td><td><span class="badge badge-green">✅ نشط</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card" style="border-color:rgba(16,185,129,.22)">
+        <div class="card-header"><div class="card-title" style="color:var(--green)">🏆 تقييم مستوى الحماية</div></div>
+        <div id="secScore" style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
+          <div class="score-circle" style="--pct:92%"><span class="score-num">92</span></div>
+          <div>
+            <div style="font-size:1.1rem;font-weight:800;color:var(--green)">ممتاز 🏆</div>
+            <div style="font-size:.82rem;color:var(--text2);margin-top:4px">12 طبقة حماية نشطة</div>
+            <div style="font-size:.78rem;color:var(--text3);margin-top:2px">الحساب محمي ضد الاكتشاف والحظر</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════ STEALTH V2 ════════ -->
+    <div class="page" id="page-stealth">
+      <div class="page-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div><div class="page-title">🕵️ Stealth Engine V2</div><div class="page-sub">10 طبقات تمويه بشري</div></div>
+        <button class="btn btn-outline btn-sm" onclick="loadStealthV2()">🔁</button>
+      </div>
+      <div class="card">
+        <p style="font-size:.81rem;color:var(--text3);margin-bottom:13px">محرك التمويه V2 يضيف 10 طبقات فوق الأنظمة الموجودة — حضور، تصفح، قراءة، نوم، UA، jitter، throttle، HTTP fingerprint، warmup، كتابة.</p>
+        <div class="modules-grid" id="stealthV2Grid"><div style="color:var(--text3)">جارٍ التحميل...</div></div>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">⚙️ إعدادات Throttle</div>
+            <button class="btn btn-warning btn-sm" onclick="resetThrottle()">🔄 إعادة ضبط</button>
+          </div>
+          <div id="throttleStatus" style="font-size:.82rem;color:var(--text2);line-height:2">جارٍ التحميل...</div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">🔒 DM Lock</div></div>
+          <div id="dmLockStatus" style="font-size:.82rem;color:var(--text2);line-height:2">جارٍ التحميل...</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">🔗 React-to-Unsend</div></div>
+        <div id="reactUnsendStatus" style="font-size:.82rem;color:var(--text2);line-height:2">جارٍ التحميل...</div>
+      </div>
+    </div>
+
+    <!-- ════════ JSON CONFIG ════════ -->
+    <div class="page" id="page-jsonconfig">
+      <div class="page-header"><div class="page-title">📝 محرر JSON المتقدم</div><div class="page-sub">تحرير مباشر لـ ZAO-SETTINGS.json</div></div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">محرر ZAO-SETTINGS.json</div>
+          <div style="display:flex;gap:7px">
+            <button class="btn btn-outline btn-sm" onclick="loadJsonConfig()">🔁</button>
+            <button class="btn btn-warning btn-sm" onclick="validateJsonConfig()">✅ تحقق</button>
+            <button class="btn btn-blue btn-sm" onclick="formatJsonConfig()">🎨 تنسيق</button>
+            <button class="btn btn-primary btn-sm" onclick="saveJsonConfig()">💾 حفظ</button>
+          </div>
+        </div>
+        <p style="font-size:.77rem;color:var(--text3);margin-bottom:10px">⚠️ تحرير مباشر للملف. استخدم زر التحقق قبل الحفظ.</p>
+        <div id="jsonCfgError" style="display:none;margin-bottom:10px;padding:10px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:8px;font-size:.8rem;color:#f87171"></div>
+        <div id="jsonCfgOk" style="display:none;margin-bottom:10px;padding:10px;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);border-radius:8px;font-size:.8rem;color:#6ee7b7"></div>
+        <textarea id="jsonCfgEditor" class="code-editor" spellcheck="false" placeholder="جاري تحميل الإعدادات..." style="min-height:580px"></textarea>
+      </div>
+    </div>
+
+    <!-- ════════ DEV HUB ════════ -->
     <div class="page" id="page-devhub">
-      <div class="page-header"><div class="page-title">🧠 مركز التطوير</div><div class="page-sub">ذكاء اصطناعي + مستكشف الملفات</div></div>
-      <div class="tabs">
-        <button class="tab active" onclick="switchDevTab('chat')">🤖 محادثة AI</button>
-        <button class="tab" onclick="switchDevTab('pipeline')">⚡ Pipeline</button>
-        <button class="tab" onclick="switchDevTab('files')">📁 الملفات</button>
-        <button class="tab" onclick="switchDevTab('deploy')">🚀 نسخ النظام</button>
+      <div class="page-header"><div class="page-title">🤖 مركز الذكاء الاصطناعي</div><div class="page-sub">AI متعدد الوكلاء مجاناً</div></div>
+      <div class="tabs" id="devhubTabs">
+        <button class="tab active" onclick="switchDevTab('agents')">🚀 Multi-Agent</button>
+        <button class="tab" onclick="switchDevTab('claude')">🤖 Claude Chat</button>
+        <button class="tab" onclick="switchDevTab('codegen')">💻 Code Gen</button>
       </div>
 
-      <!-- Chat tab -->
-      <div id="devTab-chat">
+      <!-- Agents tab -->
+      <div id="devTab-agents">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🚀 خط الوكلاء المتعددين</div>
+            <span class="badge badge-green">🆓 Pollinations</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-bottom:14px">
+            <div style="background:var(--bg4);border:1px solid rgba(59,130,246,.3);border-radius:10px;padding:10px;text-align:center"><div style="font-size:1.3rem">🔍</div><div style="font-size:.76rem;font-weight:700;color:#60a5fa;margin-top:3px">المحلل</div><div style="font-size:.66rem;color:var(--text3)">openai</div></div>
+            <div style="background:var(--bg4);border:1px solid rgba(247,37,133,.3);border-radius:10px;padding:10px;text-align:center"><div style="font-size:1.3rem">💻</div><div style="font-size:.76rem;font-weight:700;color:#fb7eb8;margin-top:3px">المطور</div><div style="font-size:.66rem;color:var(--text3)">openai</div></div>
+            <div style="background:var(--bg4);border:1px solid rgba(16,185,129,.3);border-radius:10px;padding:10px;text-align:center"><div style="font-size:1.3rem">✅</div><div style="font-size:.76rem;font-weight:700;color:#6ee7b7;margin-top:3px">المراجع</div><div style="font-size:.66rem;color:var(--text3)">openai</div></div>
+            <div style="background:var(--bg4);border:1px solid rgba(245,158,11,.3);border-radius:10px;padding:10px;text-align:center"><div style="font-size:1.3rem">🤖</div><div style="font-size:.76rem;font-weight:700;background:linear-gradient(90deg,#f59e0b,#ef4444);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-top:3px">Claude</div><div style="font-size:.66rem;color:var(--text3)">Pollinations</div></div>
+          </div>
+          <div class="chat-box" id="agentChatBox"></div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <textarea id="agentInput" class="form-control" rows="3" placeholder="مثال: أضف أمر يعرض إحصائيات المجموعة..." style="flex:1;resize:none"></textarea>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <button class="btn btn-primary" id="agentBtn" onclick="runAgentPipeline()" style="white-space:nowrap">🚀 تشغيل</button>
+              <button class="btn btn-outline btn-sm" onclick="clearAgentChat()">🗑️</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Claude chat tab -->
+      <div id="devTab-claude" style="display:none">
         <div class="card" style="padding:0;overflow:hidden">
-          <div style="display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center">
-            <select class="form-control" id="aiModel" style="width:auto;font-size:.83rem;padding:5px 10px">
+          <div style="display:flex;gap:7px;padding:10px 12px;border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center">
+            <select class="form-control" id="aiModel" style="width:auto;font-size:.82rem;padding:5px 10px">
               <option value="openai">OpenAI</option>
-              <option value="claude">Claude</option>
               <option value="mistral">Mistral</option>
               <option value="llama">LLaMA</option>
               <option value="searchgpt">SearchGPT</option>
+              <option value="claude-hybridspace">Claude</option>
             </select>
-            <select class="form-control" id="aiMode" style="width:auto;font-size:.83rem;padding:5px 10px">
+            <select class="form-control" id="aiMode" style="width:auto;font-size:.82rem;padding:5px 10px">
               <option value="single">محادثة عامة</option>
               <option value="advisor">مستشار</option>
               <option value="guide">مرشد</option>
             </select>
-            <button class="btn btn-danger" style="font-size:.78rem;padding:5px 10px;margin-right:auto" onclick="clearChat()">مسح المحادثة</button>
+            <button class="btn btn-outline btn-sm" style="margin-right:auto" onclick="clearClaudeChat()">🗑️ مسح</button>
           </div>
-          <div class="chat-box" id="chatBox">
-            <div class="chat-assistant"><div class="chat-label">ZAO AI</div>مرحباً! أنا مساعد ZAO الذكي. كيف يمكنني مساعدتك في تطوير البوت؟</div>
+          <div class="chat-box" id="claudeChatBox" style="border:none;border-radius:0;min-height:300px">
+            <div class="chat-msg assistant"><div class="chat-who">ZAO AI</div>مرحباً! أنا مساعد ZAO الذكي. كيف يمكنني مساعدتك في تطوير البوت؟</div>
           </div>
           <div style="padding:10px 12px;border-top:1px solid var(--border);display:flex;gap:8px">
-            <textarea class="form-control" id="chatInput" rows="2" placeholder="اكتب رسالتك..." style="resize:none;min-height:60px" onkeydown="if(event.ctrlKey&&event.key==='Enter')sendChat()"></textarea>
-            <button class="btn btn-primary" onclick="sendChat()" id="chatBtn" style="align-self:flex-end">إرسال</button>
+            <textarea class="form-control" id="chatInput" rows="2" placeholder="اكتب رسالتك... (Ctrl+Enter للإرسال)" style="resize:none;min-height:56px" onkeydown="if(event.ctrlKey&&event.key==='Enter')sendChat()"></textarea>
+            <button class="btn btn-primary" id="chatBtn" onclick="sendChat()" style="align-self:flex-end">إرسال</button>
           </div>
         </div>
       </div>
 
-      <!-- Pipeline tab -->
-      <div id="devTab-pipeline" style="display:none">
+      <!-- Code gen tab -->
+      <div id="devTab-codegen" style="display:none">
         <div class="card">
-          <div class="card-header"><div class="card-title">⚡ Multi-Agent Pipeline</div></div>
-          <p style="color:var(--text4);font-size:.83rem;margin-bottom:12px">المحلل → المطور → المراجع — ثلاثة عملاء AI يتعاونون لحل مشكلتك.</p>
+          <div class="card-header"><div class="card-title">💻 مولّد الكود</div><span class="badge badge-green">🆓 مجاناً</span></div>
+          <div class="form-group"><label class="form-label">وصف الكود المطلوب</label><textarea id="codegenPrompt" class="form-control" rows="4" placeholder="مثال: اكتب أمر بوت يرد بصورة عشوائية من unsplash..."></textarea></div>
           <div class="form-group">
-            <label class="form-label">وصف المهمة</label>
-            <textarea class="form-control" id="pipelinePrompt" rows="3" placeholder="مثال: أنشئ أمر بوت يرد بصور عشوائية..."></textarea>
+            <label class="form-label">نوع الملف</label>
+            <select id="codegenType" class="form-control" style="width:auto">
+              <option value="command">أمر (Command)</option>
+              <option value="event">حدث (Event)</option>
+              <option value="module">وحدة (Module)</option>
+            </select>
           </div>
-          <button class="btn btn-primary" onclick="runPipeline()" id="pipelineBtn">🚀 تشغيل Pipeline</button>
+          <button class="btn btn-primary" id="codegenBtn" onclick="runCodegen()">💻 توليد الكود</button>
         </div>
-        <div id="pipelineResult" style="display:none"></div>
+        <div id="codegenResult" style="display:none"></div>
       </div>
+    </div>
 
-      <!-- Files tab -->
-      <div id="devTab-files" style="display:none">
-        <div style="display:grid;grid-template-columns:220px 1fr;gap:14px">
-          <div class="card" style="padding:12px">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-              <div class="card-title" style="font-size:.85rem">📁 ملفات المشروع</div>
-              <button class="btn btn-secondary" style="font-size:.72rem;padding:4px 8px" onclick="loadFileTree()">🔄</button>
-            </div>
-            <div class="file-tree" id="fileTree"><div style="color:var(--text4);font-size:.82rem">جارٍ التحميل...</div></div>
-          </div>
-          <div class="card" style="padding:0;overflow:hidden">
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border)">
-              <div class="card-title" id="fileEditorName" style="font-size:.85rem;font-family:monospace">اختر ملفاً</div>
-              <div class="btn-row">
-                <button class="btn btn-primary" style="font-size:.78rem;padding:5px 10px" onclick="saveFile()" id="saveFileBtn" disabled>💾 حفظ</button>
-              </div>
-            </div>
-            <textarea class="code-editor" id="fileEditor" spellcheck="false" placeholder="اختر ملفاً من القائمة لعرضه وتعديله..." style="border:none;border-radius:0;min-height:420px"></textarea>
-          </div>
+    <!-- ════════ FILE EXPLORER ════════ -->
+    <div class="page" id="page-fileexplorer">
+      <div class="page-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div><div class="page-title">🗂️ مستكشف الملفات</div><div class="page-sub">تصفح وتعديل ملفات المشروع</div></div>
+        <button class="btn btn-outline btn-sm" onclick="loadFileTree()">🔁 تحديث</button>
+      </div>
+      <div class="fe-wrap">
+        <div class="fe-tree">
+          <div class="fe-tree-header"><span>📁 الملفات</span><button class="btn btn-outline btn-sm" style="font-size:.68rem;padding:3px 7px" onclick="loadFileTree()">🔁</button></div>
+          <div class="fe-tree-body" id="fileTree"><div style="color:var(--text3);padding:10px;font-size:.82rem">جارٍ التحميل...</div></div>
         </div>
-      </div>
-
-      <!-- Deploy tab -->
-      <div id="devTab-deploy" style="display:none">
-        <div class="card">
-          <div class="card-header"><div class="card-title">🚀 نسخ النظام الذكية</div></div>
-          <p style="color:var(--text4);font-size:.83rem;margin-bottom:12px">احفظ لقطة من حالة النظام الحالية للعودة إليها لاحقاً.</p>
-          <div style="display:flex;gap:8px;margin-bottom:16px">
-            <input type="text" class="form-control" id="deployLabel" placeholder="اسم النسخة (اختياري)"/>
-            <button class="btn btn-primary" onclick="createSnapshot()">📸 إنشاء نسخة</button>
+        <div class="fe-editor">
+          <div class="fe-editor-header">
+            <span class="fe-editor-path" id="fileEditorName">اختر ملفاً</span>
+            <div style="display:flex;gap:7px">
+              <button class="btn btn-outline btn-sm" onclick="copyFileContent()">📋</button>
+              <button class="btn btn-primary btn-sm" onclick="saveFile()" id="saveFileBtn" disabled>💾 حفظ</button>
+            </div>
           </div>
-          <div id="snapshotList"><div style="color:var(--text4);font-size:.85rem">جارٍ التحميل...</div></div>
+          <textarea class="fe-code" id="fileEditor" spellcheck="false" placeholder="اختر ملفاً من القائمة لعرضه وتعديله..."></textarea>
         </div>
       </div>
     </div>
 
-  </main>
-
-  <!-- Bottom nav (mobile) -->
-  <nav class="bottom-nav">
-    <div class="bottom-nav-items">
-      <div class="bn-item active" data-page="dashboard" onclick="goPage('dashboard')"><div class="ico">📊</div>الرئيسية</div>
-      <div class="bn-item" data-page="logs" onclick="goPage('logs')"><div class="ico">📋</div>سجلات</div>
-      <div class="bn-item" data-page="account" onclick="goPage('account')"><div class="ico">🔑</div>حساب</div>
-      <div class="bn-item" data-page="config" onclick="goPage('config')"><div class="ico">⚙️</div>إعدادات</div>
-      <div class="bn-item" data-page="devhub" onclick="goPage('devhub')"><div class="ico">🧠</div>مطور</div>
+    <!-- ════════ SMART DEPLOY ════════ -->
+    <div class="page" id="page-smartdeploy">
+      <div class="page-header"><div class="page-title">🚀 Smart Deploy</div><div class="page-sub">إنشاء ومتابعة نسخ النظام</div></div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">📸 إنشاء نسخة جديدة</div></div>
+        <p style="font-size:.81rem;color:var(--text3);margin-bottom:12px">احفظ لقطة من حالة النظام الحالية للعودة إليها لاحقاً.</p>
+        <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+          <input type="text" class="form-control" id="deployLabel" placeholder="اسم النسخة (اختياري)" style="flex:1;min-width:160px"/>
+          <button class="btn btn-primary" onclick="createSnapshot()">📸 إنشاء نسخة</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">🗂️ النسخ المحفوظة</div><button class="btn btn-outline btn-sm" onclick="loadSnapshots()">🔁</button></div>
+        <div id="snapshotList"><div style="color:var(--text3);font-size:.84rem">جارٍ التحميل...</div></div>
+      </div>
     </div>
-  </nav>
-</div>
+
+  </div><!-- end .content -->
+</div><!-- end #main -->
+
+<!-- ════ MOBILE BOTTOM NAV ════ -->
+<nav id="mobileNav">
+  <div class="mbn-scroll" id="mbnScroll">
+    <div class="mbn-item active" onclick="showPage('dashboard')"><div class="mbn-icon">📊</div><div class="mbn-label">الرئيسية</div></div>
+    <div class="mbn-item" onclick="showPage('logs')"><div class="mbn-icon">📋</div><div class="mbn-label">سجلات</div></div>
+    <div class="mbn-item" onclick="showPage('account')"><div class="mbn-icon">🔐</div><div class="mbn-label">حساب</div></div>
+    <div class="mbn-item" onclick="showPage('config')"><div class="mbn-icon">⚙️</div><div class="mbn-label">إعدادات</div></div>
+    <div class="mbn-sep"></div>
+    <div class="mbn-item" onclick="showPage('commands')"><div class="mbn-icon">🧩</div><div class="mbn-label">أوامر</div></div>
+    <div class="mbn-item" onclick="showPage('send')"><div class="mbn-icon">📨</div><div class="mbn-label">إرسال</div></div>
+    <div class="mbn-item" onclick="showPage('groups')"><div class="mbn-icon">👥</div><div class="mbn-label">مجموعات</div></div>
+    <div class="mbn-item" onclick="showPage('stats')"><div class="mbn-icon">📈</div><div class="mbn-label">إحصائيات</div></div>
+    <div class="mbn-sep"></div>
+    <div class="mbn-item" onclick="showPage('security')"><div class="mbn-icon">🛡️</div><div class="mbn-label">أمان</div></div>
+    <div class="mbn-item" onclick="showPage('stealth')"><div class="mbn-icon">🕵️</div><div class="mbn-label">Stealth</div></div>
+    <div class="mbn-item" onclick="showPage('jsonconfig')"><div class="mbn-icon">📝</div><div class="mbn-label">JSON</div></div>
+    <div class="mbn-sep"></div>
+    <div class="mbn-item" onclick="showPage('devhub')"><div class="mbn-icon">🤖</div><div class="mbn-label">AI Hub</div></div>
+    <div class="mbn-item" onclick="showPage('fileexplorer')"><div class="mbn-icon">🗂️</div><div class="mbn-label">ملفات</div></div>
+    <div class="mbn-item" onclick="showPage('smartdeploy')"><div class="mbn-icon">🚀</div><div class="mbn-label">Deploy</div></div>
+    <div class="mbn-item" onclick="showPage('cmdexec')"><div class="mbn-icon">⚡</div><div class="mbn-label">منفذ</div></div>
+  </div>
+</nav>
 
 <!-- Overlay -->
-<div class="overlay" id="overlay"><div class="spinner"></div></div>
-<!-- Toast -->
-<div class="toast" id="toast"></div>
+<div class="overlay" id="overlay"><div class="spinner spinner-lg"></div></div>
+<!-- Toasts -->
+<div id="toast-container"></div>
 
 <script>
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════
 //  GLOBALS
-// ══════════════════════════════════════════════════════════
-let _currentPage = 'dashboard';
-let _currentTier = 1;
-let _configData  = {};
-let _allCmds     = [];
-let _logLines    = [];
-let _logFilter   = '';
-let _sseConn     = null;
-let _fallbackInt = null;
-let _sseActive   = false;
-let _chatHistory = [];
+// ══════════════════════════════════
+let _page       = 'dashboard';
+let _logLines   = [];
+let _logFilter  = '';
+let _sseConn    = null;
+let _fallback   = null;
+let _sseActive  = false;
+let _ssePaused  = false;
+let _chatHist   = [];
+let _allCmds    = [];
+let _allGroups  = [];
 let _currentFile = null;
-let _chatTarget  = 'agents';
+let _configData  = {};
 
-// ══════════════════════════════════════════════════════════
+const PAGE_TITLES = {
+  dashboard:'📊 لوحة التحكم', logs:'📋 السجلات المباشرة', stats:'📈 الإحصائيات',
+  account:'🔐 الحساب والكوكيز', config:'⚙️ الإعدادات', uisettings:'🎛️ إعدادات تفصيلية',
+  commands:'🧩 الأوامر', send:'📨 إرسال رسالة', groups:'👥 المجموعات', cmdexec:'⚡ منفذ الأوامر',
+  security:'🛡️ منظومة الأمان', stealth:'🕵️ Stealth Engine V2', jsonconfig:'📝 محرر JSON',
+  devhub:'🤖 مركز الذكاء الاصطناعي', fileexplorer:'🗂️ مستكشف الملفات', smartdeploy:'🚀 Smart Deploy'
+};
+
+// ══════════════════════════════════
 //  TOAST
-// ══════════════════════════════════════════════════════════
-function toast(msg, type = 'info', dur = 3000) {
-  const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.className = `toast ${type} show`;
-  setTimeout(() => el.className = 'toast', dur);
+// ══════════════════════════════════
+function toast(msg, type = 'info', dur = 3500) {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => { t.style.animation = 'slide-in .22s ease reverse'; setTimeout(() => t.remove(), 220); }, dur);
 }
 
-// ══════════════════════════════════════════════════════════
-//  LOADING OVERLAY
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════
+//  OVERLAY
+// ══════════════════════════════════
 function showLoad() { document.getElementById('overlay').classList.add('show'); }
 function hideLoad() { document.getElementById('overlay').classList.remove('show'); }
 
-// ══════════════════════════════════════════════════════════
-//  API HELPER
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════
+//  API
+// ══════════════════════════════════
 async function api(url, body, method) {
   try {
     const opts = { method: method || (body ? 'POST' : 'GET'), headers: {} };
@@ -531,494 +917,665 @@ async function api(url, body, method) {
   } catch (e) { return { ok: false, error: e.message }; }
 }
 
-// ══════════════════════════════════════════════════════════
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ══════════════════════════════════
 //  ROUTER
-// ══════════════════════════════════════════════════════════
-function goPage(page) {
+// ══════════════════════════════════
+function showPage(page) {
   document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
-  document.querySelectorAll('.nav-item,.bn-item').forEach(el => el.classList.remove('active'));
-  document.getElementById('page-' + page).classList.add('active');
-  document.querySelectorAll(`[data-page="${page}"]`).forEach(el => el.classList.add('active'));
-  _currentPage = page;
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.mbn-item').forEach(el => el.classList.remove('active'));
+
+  const pageEl = document.getElementById('page-' + page);
+  if (!pageEl) return;
+  pageEl.classList.add('active');
+
+  document.querySelectorAll(`.nav-item`).forEach(el => {
+    if (el.getAttribute('onclick') === `showPage('${page}')`) el.classList.add('active');
+  });
+  document.querySelectorAll(`.mbn-item`).forEach(el => {
+    if (el.getAttribute('onclick') === `showPage('${page}')`) el.classList.add('active');
+  });
+
+  _page = page;
+  document.getElementById('pageTitle').textContent = PAGE_TITLES[page] || page;
+  closeSidebar();
   onPageEnter(page);
 }
 
 function onPageEnter(page) {
-  if (page === 'dashboard') initDashboard();
-  else if (page === 'logs') initLogs();
-  else if (page === 'account') { loadTierStatus(); loadAccount(); }
+  if (page === 'dashboard') loadDashboard();
+  else if (page === 'logs') { if (!_sseActive) connectSSE(); renderLogs(); }
+  else if (page === 'stats') loadStats();
+  else if (page === 'account') loadAccount();
   else if (page === 'config') loadConfig();
+  else if (page === 'uisettings') loadUiSettings();
   else if (page === 'commands') loadCommands();
-  else if (page === 'security') { loadSecurity(); loadThrottle(); loadDmLock(); }
-  else if (page === 'devhub') { switchDevTab('chat'); }
+  else if (page === 'groups') loadGroups();
+  else if (page === 'security') loadSecurity();
+  else if (page === 'stealth') loadStealthV2();
+  else if (page === 'jsonconfig') loadJsonConfig();
+  else if (page === 'devhub') {}
+  else if (page === 'fileexplorer') loadFileTree();
+  else if (page === 'smartdeploy') loadSnapshots();
+  else if (page === 'cmdexec') loadCmdExecList();
 }
 
-// ══════════════════════════════════════════════════════════
-//  BOT STATUS POLLING
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════
+//  SIDEBAR
+// ══════════════════════════════════
+function openSidebar() {
+  document.getElementById('sidebar').classList.add('open');
+  document.getElementById('sidebarBackdrop').classList.add('visible');
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebarBackdrop').classList.remove('visible');
+}
+
+// ══════════════════════════════════
+//  BOT STATUS
+// ══════════════════════════════════
 async function pollBotStatus() {
   const d = await api('/api/status');
   if (!d) return;
   const alive = d.botAlive;
-  const badge = document.getElementById('botStatusBadge');
-  const bar   = document.getElementById('botStatusBar');
-  if (badge) badge.innerHTML = alive
-    ? '<span class="badge badge-green"><span class="dot dot-green"></span>متصل</span>'
-    : '<span class="badge badge-red"><span class="dot dot-red"></span>غير متصل</span>';
-  if (bar) bar.textContent = alive ? '🟢 البوت متصل' : '🔴 البوت غير متصل';
+  const dot  = document.getElementById('statusDot');
+  const lbl  = document.getElementById('statusLabel');
+  const box  = document.getElementById('sidebarStatus');
+  dot.className  = 'dot ' + (alive ? 'green' : 'red');
+  lbl.textContent = alive ? 'البوت متصل ✅' : 'البوت غير متصل ❌';
+  if (box) { box.classList.toggle('offline', !alive); }
+  if (d.runtime) {
+    const u = document.getElementById('uptimeLabel');
+    const rb = document.getElementById('restartsBadge');
+    if (u && d.runtime.uptimeSec !== undefined) {
+      const h = Math.floor(d.runtime.uptimeSec / 3600), m = Math.floor((d.runtime.uptimeSec % 3600) / 60);
+      u.textContent = h > 0 ? `⏱ ${h}س ${m}د` : `⏱ ${m}د`;
+    }
+    if (rb && d.runtime.restarts > 0) {
+      rb.style.display = '';
+      rb.textContent = `🔄 ${d.runtime.restarts}`;
+    }
+  }
 }
-setInterval(pollBotStatus, 10000);
+setInterval(pollBotStatus, 12000);
 pollBotStatus();
 
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════
 //  DASHBOARD
-// ══════════════════════════════════════════════════════════
-async function initDashboard() {
-  const d = await api('/api/dashboard/overview');
-  if (!d || !d.ok) return;
-  const fmt = s => {
-    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-    return h > 0 ? `${h}س ${m}د` : `${m}د`;
-  };
-  document.getElementById('d-uptime').textContent    = fmt(d.runtime.uptimeSec);
-  document.getElementById('d-restarts').textContent  = d.runtime.restarts;
-  document.getElementById('d-sse').textContent        = d.runtime.sseClients;
-  document.getElementById('d-logs').textContent       = d.runtime.logsBuffered;
+// ══════════════════════════════════
+async function loadDashboard() {
+  const [d, fp] = await Promise.all([api('/api/dashboard/overview'), api('/api/crash-fingerprints')]);
+  if (d && d.ok) {
+    const fmt = s => { const h = Math.floor(s/3600), m = Math.floor((s%3600)/60); return h > 0 ? `${h}س ${m}د` : `${m}د`; };
+    setEl('s-uptime', fmt(d.runtime?.uptimeSec || 0));
+    setEl('s-restarts', d.runtime?.restarts || 0);
+    const alive = d.botAlive || d.alive;
+    setEl('s-alive', alive ? '🟢 متصل' : '🔴 غير متصل');
+    setEl('s-msgs', d.stats?.messages ?? '—');
+    setEl('s-threads', d.stats?.threads ?? '—');
+    setEl('s-mem', d.memory ? Math.round(d.memory.rss / 1024 / 1024) + 'MB' : '—');
 
-  const guards = d.guards || {};
-  const gEl = document.getElementById('guardsOverview');
-  gEl.innerHTML = Object.entries(guards).map(([k, v]) => {
-    const label = { stealthMode: 'وضع الخفاء', humanStealth: 'تمويه بشري', humanSim: 'محاكاة بشرية', antiSpam: 'مكافحة السبام', rateLimit: 'تحديد المعدل', mqttHealthCheck: 'فحص MQTT' }[k] || k;
-    return `<div class="toggle-wrap"><div><div class="toggle-label">${label}</div></div>${v ? '<span class="badge badge-green">فعال</span>' : '<span class="badge badge-red">معطل</span>'}</div>`;
-  }).join('');
+    const hEl = document.getElementById('healthDetails');
+    if (hEl && d.runtime) {
+      hEl.innerHTML = [
+        `🔄 إعادات التشغيل: <strong>${d.runtime.restarts}</strong>`,
+        `📡 عملاء SSE: <strong>${d.runtime.sseClients}</strong>`,
+        `📝 سجلات محلية: <strong>${d.runtime.logsBuffered}</strong>`,
+        `🏠 منصة: <strong>Node.js</strong>`,
+      ].join('<br>');
+    }
 
-  const fp = await api('/api/crash-fingerprints');
-  const fpEl = document.getElementById('crashFP');
-  if (!fp) { fpEl.innerHTML = '<div style="color:var(--text4);font-size:.83rem">غير متاح</div>'; return; }
-  const sigs = fp.signatures || [];
-  fpEl.innerHTML = sigs.length === 0
-    ? '<div style="color:var(--green);font-size:.85rem">✅ لا توجد أعطال مسجلة</div>'
-    : sigs.slice(0, 5).map(s => `<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04)"><div style="font-size:.82rem;color:var(--text2)">${s.errorType || s.key || 'Unknown'}</div><div style="font-size:.75rem;color:var(--text4)">${s.count || 1} مرة — ${s.topFrame || ''}</div></div>`).join('');
+    const guards = d.guards || {};
+    const gEl = document.getElementById('guardsOverview');
+    if (gEl) gEl.innerHTML = Object.entries(guards).map(([k,v]) => {
+      const labels = { stealthMode:'وضع الخفاء', humanStealth:'تمويه بشري', humanSim:'محاكاة بشرية', antiSpam:'مكافحة السبام', rateLimit:'تحديد المعدل', mqttHealthCheck:'فحص MQTT' };
+      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)"><span style="font-size:.83rem">${labels[k]||k}</span>${v?'<span class="badge badge-green">فعال</span>':'<span class="badge badge-red">معطل</span>'}</div>`;
+    }).join('');
+  }
+  const fpEl = document.getElementById('crashFpBox');
+  if (fpEl && fp) {
+    const sigs = fp.signatures || [];
+    fpEl.innerHTML = sigs.length === 0
+      ? '<div style="color:var(--green);font-size:.85rem">✅ لا توجد أعطال مسجلة</div>'
+      : sigs.slice(0,5).map(s => `<div style="padding:5px 0;border-bottom:1px solid var(--border)"><div style="font-size:.82rem;color:var(--text2)">${escHtml(s.errorType||s.key||'Unknown')}</div><div style="font-size:.74rem;color:var(--text3)">${s.count||1} مرة — ${escHtml(s.topFrame||'')}</div></div>`).join('');
+  }
 }
+
+function setEl(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
 
 async function clearCrashFP() {
   const r = await api('/api/crash-fingerprints', {}, 'DELETE');
-  if (r && r.ok) { toast('✅ تم مسح بصمات الأعطال', 'success'); initDashboard(); }
-  else toast('❌ فشل المسح', 'error');
+  toast(r?.ok ? '✅ تم مسح بصمات الأعطال' : '❌ فشل المسح', r?.ok ? 'success' : 'error');
+  if (r?.ok) loadDashboard();
 }
 
 async function botAction(action) {
-  if (action === 'restart') {
-    if (!confirm('إعادة تشغيل البوت؟')) return;
-    const r = await api('/api/restart', {});
-    toast(r?.ok ? '🔄 جارٍ إعادة التشغيل...' : '❌ فشل', r?.ok ? 'info' : 'error');
-  } else if (action === 'shutdown') {
-    if (!confirm('⛔ إيقاف البوت نهائياً؟')) return;
-    const r = await api('/api/shutdown', {});
-    toast(r?.ok ? '⛔ جارٍ الإيقاف...' : '❌ فشل', r?.ok ? 'info' : 'error');
-  }
+  if (action === 'restart') { if (!confirm('إعادة تشغيل البوت؟')) return; }
+  const r = await api(action === 'restart' ? '/api/restart' : '/api/shutdown', {});
+  toast(r?.ok ? (action === 'restart' ? '🔄 جارٍ إعادة التشغيل...' : '⛔ جارٍ الإيقاف...') : '❌ فشل', r?.ok ? 'info' : 'error');
   setTimeout(pollBotStatus, 3000);
 }
+function confirmShutdown() { if (confirm('⛔ إيقاف البوت نهائياً؟')) botAction('shutdown'); }
 
-// ══════════════════════════════════════════════════════════
-//  LOGS
-// ══════════════════════════════════════════════════════════
-function initLogs() {
-  if (!_sseActive) connectSSE();
-  renderLogs();
+// ══════════════════════════════════
+//  STATS
+// ══════════════════════════════════
+async function loadStats() {
+  const d = await api('/api/dashboard/overview');
+  if (!d || !d.ok) return;
+  const fmt = s => { const h = Math.floor(s/3600), m = Math.floor((s%3600)/60); return h > 0 ? `${h}س ${m}د` : `${m}د`; };
+  setEl('st-msgs', d.stats?.messages ?? '—');
+  setEl('st-cmds', d.stats?.commands ?? '—');
+  setEl('st-users', d.stats?.users ?? '—');
+  setEl('st-sse', d.runtime?.sseClients ?? '—');
+  setEl('st-mem', d.memory ? Math.round(d.memory.rss / 1024 / 1024) : '—');
+  setEl('st-up', fmt(d.runtime?.uptimeSec || 0));
+  if (d.memory) {
+    const pct = v => Math.min(100, Math.round(v / d.memory.rss * 100));
+    document.getElementById('memGauges').innerHTML = [
+      { label: 'RSS', val: d.memory.rss, color: 'var(--pink)' },
+      { label: 'Heap Used', val: d.memory.heapUsed, color: 'var(--blue)' },
+      { label: 'Heap Total', val: d.memory.heapTotal, color: 'var(--green)' },
+    ].map(m => `<div class="gauge-row"><div class="gauge-label">${m.label}</div><div class="gauge-track"><div class="gauge-fill" style="width:${pct(m.val)}%;background:${m.color}"></div></div><div class="gauge-val">${Math.round(m.val/1024/1024)}MB</div></div>`).join('');
+  }
+  const rEl = document.getElementById('restartStats');
+  if (rEl) rEl.innerHTML = `<div>🔄 إعادات التشغيل: <strong>${d.runtime?.restarts || 0}</strong></div><div>📝 سجلات محلية: <strong>${d.runtime?.logsBuffered || 0}</strong></div>`;
 }
 
+// ══════════════════════════════════
+//  LOGS
+// ══════════════════════════════════
 function connectSSE() {
-  if (_sseConn) { try { _sseConn.close(); } catch (_) {} _sseConn = null; }
-  if (_fallbackInt) { clearInterval(_fallbackInt); _fallbackInt = null; }
+  if (_sseConn) { try { _sseConn.close(); } catch(_) {} _sseConn = null; }
+  if (_fallback) { clearInterval(_fallback); _fallback = null; }
   _sseActive = true;
+  const dotEl = document.getElementById('sseStatusDot');
+  const statEl = document.getElementById('logStatus');
+  const pauseBtn = document.getElementById('pauseBtn');
   try {
     _sseConn = new EventSource('/api/logs');
     _sseConn.onopen = () => {
-      document.getElementById('logStatus').textContent = '🟢 بث مباشر نشط';
-      document.getElementById('sseToggleBtn').textContent = '⏹️ إيقاف';
-      document.getElementById('sseToggleBtn').className = 'btn btn-success';
+      if (dotEl) { dotEl.className = 'dot green'; }
+      if (statEl) statEl.textContent = '🟢 بث مباشر نشط';
+      if (pauseBtn) pauseBtn.textContent = '⏸️ توقف';
     };
-    _sseConn.onmessage = (e) => {
+    _sseConn.onmessage = e => {
+      if (_ssePaused) return;
       try {
         const d = JSON.parse(e.data);
-        if (d.text) {
-          _logLines.push(d.text);
-          if (_logLines.length > 800) _logLines.shift();
-          appendLogLine(d.text);
-        }
-      } catch (_) {}
+        if (d.text) { _logLines.push(d.text); if (_logLines.length > 1000) _logLines.shift(); appendLogLine(d.text); }
+      } catch(_) {}
     };
     _sseConn.onerror = () => {
-      document.getElementById('logStatus').textContent = '🟡 polling (إعادة المحاولة...)';
+      if (dotEl) dotEl.className = 'dot yellow';
+      if (statEl) statEl.textContent = '🟡 polling...';
       _sseConn.close(); _sseConn = null;
-      if (!_fallbackInt) _fallbackInt = setInterval(pollLogs, 4000);
-      setTimeout(connectSSE, 8000);
+      if (!_fallback) _fallback = setInterval(pollLogs, 5000);
+      setTimeout(connectSSE, 10000);
     };
-  } catch (_) {
-    if (!_fallbackInt) _fallbackInt = setInterval(pollLogs, 4000);
-  }
+  } catch(_) { if (!_fallback) _fallback = setInterval(pollLogs, 5000); }
 }
 
 async function pollLogs() {
   const d = await api('/api/logs/json');
-  if (d && d.entries) {
-    _logLines = d.entries.map(e => e.text || e);
-    renderLogs();
-  }
+  if (d && d.entries) { _logLines = d.entries.map(e => e.text || e); renderLogs(); }
 }
 
 function toggleSSE() {
-  if (_sseActive) {
-    if (_sseConn) { _sseConn.close(); _sseConn = null; }
-    if (_fallbackInt) { clearInterval(_fallbackInt); _fallbackInt = null; }
-    _sseActive = false;
-    document.getElementById('logStatus').textContent = '⏸️ متوقف';
-    document.getElementById('sseToggleBtn').textContent = '▶️ تشغيل';
-    document.getElementById('sseToggleBtn').className = 'btn btn-blue';
+  const btn = document.getElementById('pauseBtn');
+  if (_sseActive && !_ssePaused) {
+    _ssePaused = true;
+    if (btn) btn.textContent = '▶️ استئناف';
+    document.getElementById('logStatus').textContent = '⏸️ متوقف مؤقتاً';
+  } else if (_ssePaused) {
+    _ssePaused = false;
+    if (btn) btn.textContent = '⏸️ توقف';
+    document.getElementById('logStatus').textContent = '🟢 بث مباشر نشط';
   } else {
     connectSSE();
   }
 }
 
-function colorClass(line) {
-  if (/❌|error/i.test(line)) return 'log-error';
-  if (/⚠️|warn/i.test(line))  return 'log-warn';
-  if (/✅|success|login successful/i.test(line)) return 'log-ok';
-  if (/📌|INFO|PANEL|WATCHDOG/i.test(line)) return 'log-info';
+function colorClass(l) {
+  if (/error|❌/i.test(l)) return 'log-err';
+  if (/warn|⚠️/i.test(l)) return 'log-warn';
+  if (/✅|success|login successful/i.test(l)) return 'log-ok';
+  if (/WATCHDOG|PANEL/i.test(l)) return 'log-watch';
+  if (/INFO|📌|login/i.test(l)) return 'log-info';
   return 'log-dim';
 }
-
-function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
 function renderLogs() {
   const box = document.getElementById('logBox');
   if (!box) return;
   let lines = _logLines;
   if (_logFilter) lines = lines.filter(l => l.includes(_logFilter));
-  const search = document.getElementById('logSearch')?.value?.toLowerCase() || '';
-  if (search) lines = lines.filter(l => l.toLowerCase().includes(search));
+  const q = document.getElementById('logSearch')?.value?.toLowerCase() || '';
+  if (q) lines = lines.filter(l => l.toLowerCase().includes(q));
   box.innerHTML = lines.map(l => `<span class="${colorClass(l)}">${escHtml(l)}</span>`).join('\n');
   box.scrollTop = box.scrollHeight;
 }
 
 function appendLogLine(line) {
-  if (!document.getElementById('logBox')) return;
   if (_logFilter && !line.includes(_logFilter)) return;
-  const search = document.getElementById('logSearch')?.value?.toLowerCase() || '';
-  if (search && !line.toLowerCase().includes(search)) return;
+  const q = document.getElementById('logSearch')?.value?.toLowerCase() || '';
+  if (q && !line.toLowerCase().includes(q)) return;
   const box = document.getElementById('logBox');
-  const wasBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 50;
+  if (!box) return;
+  const wasBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 60;
   const span = document.createElement('span');
   span.className = colorClass(line);
   span.textContent = line;
-  if (box.innerHTML) box.innerHTML += '\n';
+  if (box.textContent) box.appendChild(document.createTextNode('\n'));
   box.appendChild(span);
   if (wasBottom) box.scrollTop = box.scrollHeight;
 }
 
 function setLogFilter(f) { _logFilter = f; renderLogs(); }
-function clearLogFilter() { _logFilter = ''; document.getElementById('logSearch').value = ''; renderLogs(); }
 function applyLogFilter() { renderLogs(); }
+function clearLocalLogs() { _logLines = []; document.getElementById('logBox').innerHTML = ''; }
 function scrollLogs() { const b = document.getElementById('logBox'); if (b) b.scrollTop = b.scrollHeight; }
 
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════
 //  ACCOUNT
-// ══════════════════════════════════════════════════════════
-function switchTier(t) {
-  _currentTier = t;
-  document.querySelectorAll('#tierTabs .tab').forEach(el => el.classList.toggle('active', +el.dataset.tier === t));
-  loadAccount();
-}
-
-async function loadTierStatus() {
+// ══════════════════════════════════
+async function loadAccount() {
   const d = await api('/api/accounts');
-  if (!d || !d.tiers) return;
-  const el = document.getElementById('tierStatus');
-  el.innerHTML = d.tiers.map(t => {
+  const box = document.getElementById('tiersBox');
+  if (!d || !d.tiers) { if (box) box.innerHTML = '<div style="color:var(--text3)">غير متاح</div>'; return; }
+  box.innerHTML = d.tiers.map(t => {
     const hasState = t.state?.exists;
-    const size = t.state?.size ? `(${Math.round(t.state.size/1024)}KB)` : '';
-    return `<div class="toggle-wrap"><div><div class="toggle-label">الحساب ${t.tier} — <code style="font-size:.8rem">${t.stateFile}</code> ${size}</div></div>${hasState ? '<span class="badge badge-green">موجود</span>' : '<span class="badge badge-red">مفقود</span>'}</div>`;
+    const sz = t.state?.size ? ` (${Math.round(t.state.size/1024)}KB)` : '';
+    const active = t.active ? '<span class="badge badge-green" style="margin-right:6px">★ نشط</span>' : '';
+    return `<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)">
+      <div>${active}<span style="font-size:.85rem;font-weight:700">Tier ${t.tier}</span><span style="font-size:.75rem;color:var(--text3);margin-right:8px">${t.stateFile}${sz}</span></div>
+      <span class="badge ${hasState?'badge-green':'badge-red'}">${hasState?'✅ موجود':'❌ مفقود'}</span>
+    </div>`;
   }).join('');
 }
 
-async function loadAccount() {
-  const d = await api('/api/account');
-  if (!d) return;
-  document.getElementById('emailInput').value = d.email || '';
-  document.getElementById('passInput').value  = d.password || '';
-  document.getElementById('cookieInput').value = d.cookies || '';
-}
-
-async function saveAccount() {
-  const cookies = document.getElementById('cookieInput').value.trim();
-  const email   = document.getElementById('emailInput').value.trim();
-  const pass    = document.getElementById('passInput').value.trim();
-  const body = { tier: _currentTier };
-  if (email)   body.email    = email;
-  if (pass)    body.password = pass;
-  if (cookies) body.cookies  = cookies;
+async function uploadAppState() {
+  const tier = document.getElementById('tierTarget').value;
+  const file = document.getElementById('appstateFile').files[0];
+  const paste = document.getElementById('cookiePaste').value.trim();
+  const email = document.getElementById('emailInput').value.trim();
+  const pass  = document.getElementById('passInput').value.trim();
+  const rEl   = document.getElementById('uploadResult');
+  let cookies = paste;
+  if (file && !paste) {
+    try { cookies = await file.text(); } catch(e) { toast('❌ خطأ في قراءة الملف', 'error'); return; }
+  }
+  if (!cookies && !email && !pass) { toast('أدخل AppState أو بيانات الدخول', 'error'); return; }
   showLoad();
+  const body = { tier: +tier };
+  if (cookies) body.cookies = cookies;
+  if (email)   body.email   = email;
+  if (pass)    body.password = pass;
   const r = await api('/api/account', body);
   hideLoad();
-  if (r?.ok) { toast('✅ تم الحفظ بنجاح', 'success'); loadTierStatus(); }
-  else toast('❌ ' + (r?.error || 'فشل الحفظ'), 'error');
+  if (r?.ok) {
+    toast('✅ تم الحفظ بنجاح', 'success');
+    rEl.innerHTML = '<span class="badge badge-green">✅ تم الحفظ</span>';
+    loadAccount();
+  } else {
+    toast('❌ ' + (r?.error || 'فشل'), 'error');
+    rEl.innerHTML = `<span class="badge badge-red">❌ ${escHtml(r?.error||'فشل')}</span>`;
+  }
 }
 
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════
 //  CONFIG
-// ══════════════════════════════════════════════════════════
-let _configTab = 'visual';
-
-function switchConfigTab(tab) {
-  _configTab = tab;
-  document.getElementById('configVisual').style.display = tab === 'visual' ? '' : 'none';
-  document.getElementById('configRaw').style.display    = tab === 'raw'    ? '' : 'none';
-  document.querySelectorAll('#page-config .tabs .tab').forEach((el, i) => el.classList.toggle('active', (i === 0 && tab === 'visual') || (i === 1 && tab === 'raw')));
-  if (tab === 'raw') loadRaw();
-  else loadConfig();
-}
-
+// ══════════════════════════════════
 async function loadConfig() {
   const d = await api('/api/config');
   if (!d) return;
   _configData = d;
   renderConfigToggles(d);
+  renderHumanTypingForm(d);
+  renderHumanSimForm(d);
 }
 
+const TOGGLES = [
+  { key:'stealthMode.enabled',  label:'وضع الخفاء',             sub:'تقليل أنماط اكتشاف البوت' },
+  { key:'humanStealth.enable',  label:'التخفي البشري',           sub:'محاكاة النشاط البشري الطبيعي' },
+  { key:'humanSim.enable',      label:'محاكاة الأنماط البشرية',  sub:'تصفح ، قصص ، reels' },
+  { key:'antiSpam.enable',      label:'مكافحة السبام',           sub:'حماية من الرسائل المتكررة' },
+  { key:'rateLimit.enable',     label:'تحديد معدل الإرسال',      sub:'الحد الأقصى للرسائل/دقيقة' },
+  { key:'mqttHealthCheck.enable',label:'فحص اتصال MQTT',         sub:'إعادة الاتصال التلقائي' },
+  { key:'antiSuspension.enable',label:'مكافحة الإيقاف',          sub:'حماية الحساب من الحظر' },
+  { key:'accountRotation.enable',label:'تدوير الحسابات',          sub:'التبديل التلقائي بين الحسابات' },
+  { key:'autoLock.enable',      label:'القفل التلقائي',           sub:'قفل البوت عند الاشتباه بهجوم' },
+  { key:'allowInbox',           label:'السماح بالرسائل الخاصة',  sub:'قبول أوامر DM' },
+  { key:'labyrinth.enable',     label:'تشفير E2EE Labyrinth',    sub:'تشفير المحادثات الطرف للطرف' },
+];
+
+function getNestedVal(obj, key) { return key.split('.').reduce((o,k) => o&&o[k]!==undefined?o[k]:undefined, obj); }
+
 function renderConfigToggles(cfg) {
-  const TOGGLES = [
-    { key: 'stealthMode.enabled',         label: 'وضع الخفاء',           sub: 'تقليل أنماط اكتشاف الحسابات' },
-    { key: 'humanStealth.enable',          label: 'التخفي البشري',        sub: 'محاكاة النشاط البشري' },
-    { key: 'humanSim.enable',              label: 'محاكاة الأنماط البشرية', sub: 'أنماط الكتابة والتأخيرات' },
-    { key: 'antiSpam.enable',              label: 'مكافحة السبام',        sub: 'حماية من الرسائل المتكررة' },
-    { key: 'rateLimit.enable',             label: 'تحديد معدل الإرسال',   sub: 'الحد الأقصى للرسائل في الدقيقة' },
-    { key: 'mqttHealthCheck.enable',       label: 'فحص اتصال MQTT',      sub: 'إعادة الاتصال التلقائي' },
-    { key: 'antiSuspension.enable',        label: 'مكافحة الإيقاف',      sub: 'حماية الحساب من الحظر' },
-    { key: 'accountRotation.enable',       label: 'تدوير الحسابات',       sub: 'التبديل التلقائي بين الحسابات' },
-    { key: 'autoLock.enable',              label: 'القفل التلقائي',       sub: 'قفل البوت عند الاشتباه' },
-    { key: 'allowInbox',                   label: 'السماح بالرسائل الخاصة', sub: 'قبول أوامر DM' },
-    { key: 'labyrinth.enable',             label: 'تشفير E2EE (Labyrinth)', sub: 'تشفير المحادثات الطرف إلى الطرف' },
-  ];
-
-  function getNestedVal(obj, key) {
-    return key.split('.').reduce((o, k) => (o && o[k] !== undefined ? o[k] : undefined), obj);
-  }
-
   const el = document.getElementById('configToggles');
+  if (!el) return;
   el.innerHTML = TOGGLES.map(t => {
     const val = getNestedVal(cfg, t.key);
     const checked = val === true || val === 1 ? 'checked' : '';
-    const id = 'tog_' + t.key.replace(/\./g, '_');
-    return `<div class="toggle-wrap">
-      <div><div class="toggle-label">${t.label}</div><div class="toggle-sub">${t.sub}</div></div>
-      <label class="toggle"><input type="checkbox" id="${id}" data-key="${t.key}" ${checked}/><span class="toggle-slider"></span></label>
-    </div>`;
+    const id = 'tog_' + t.key.replace(/\./g,'_');
+    return `<div class="toggle-row"><div><div class="toggle-label">${t.label}</div><div class="toggle-sub">${t.sub}</div></div><label class="toggle"><input type="checkbox" id="${id}" data-key="${t.key}" ${checked}/><span class="toggle-slider"></span></label></div>`;
   }).join('');
 }
 
-async function saveConfigVisual() {
-  const inputs = document.querySelectorAll('#configToggles input[type=checkbox]');
+function renderHumanTypingForm(cfg) {
+  const ht = cfg.humanTyping || {};
+  document.getElementById('humanTypingForm').innerHTML = `
+    <div class="toggle-row"><div><div class="toggle-label">تفعيل الكتابة البشرية</div><div class="toggle-sub">تأخير قبل كل رد يحاكي سرعة الإنسان</div></div><label class="toggle"><input type="checkbox" id="ht-enable" ${ht.enable?'checked':''}/><span class="toggle-slider"></span></label></div>
+    <div class="form-grid" style="margin-top:10px">
+      <div class="form-group"><label class="form-label">الحد الأدنى للتأخير (ms)</label><input type="number" id="ht-minDelay" class="form-control" value="${ht.minDelay||1200}" min="0" max="5000"/></div>
+      <div class="form-group"><label class="form-label">الحد الأقصى للتأخير (ms)</label><input type="number" id="ht-maxDelay" class="form-control" value="${ht.maxDelay||4800}" min="0" max="15000"/></div>
+      <div class="form-group"><label class="form-label">سرعة الكتابة (حرف/ثانية)</label><input type="number" id="ht-cps" class="form-control" value="${ht.charsPerSecond||10}" min="1" max="40"/></div>
+      <div class="form-group"><label class="form-label">نسبة التشويش % (jitter)</label><input type="number" id="ht-jitter" class="form-control" value="${ht.jitterPercent||30}" min="0" max="100"/></div>
+    </div>`;
+}
+
+function renderHumanSimForm(cfg) {
+  const hs = cfg.humanSim || {};
+  document.getElementById('humanSimForm').innerHTML = `
+    <div class="toggle-row"><div><div class="toggle-label">تفعيل محاكاة السلوك البشري</div><div class="toggle-sub">نشاط عضوي: تصفح، قصص، reels، بحث</div></div><label class="toggle"><input type="checkbox" id="hs-enable" ${hs.enable?'checked':''}/><span class="toggle-slider"></span></label></div>
+    <div class="toggle-row"><div><div class="toggle-label">وضع الليل</div><div class="toggle-sub">تقليل النشاط خلال الليل</div></div><label class="toggle"><input type="checkbox" id="hs-nightMode" ${hs.nightMode?'checked':''}/><span class="toggle-slider"></span></label></div>
+    <div class="form-grid" style="margin-top:10px">
+      <div class="form-group"><label class="form-label">أقصى نشاط في الدورة</label><input type="number" id="hs-maxActions" class="form-control" value="${hs.maxActionsPerCycle||2}" min="1" max="10"/></div>
+      <div class="form-group"><label class="form-label">مدة الدورة (دقيقة)</label><input type="number" id="hs-cycleMax" class="form-control" value="${hs.cycleMaxMin||58}" min="5" max="120"/></div>
+    </div>`;
+}
+
+async function saveConfig() {
   const cfg = JSON.parse(JSON.stringify(_configData));
-  inputs.forEach(inp => {
+  document.querySelectorAll('#configToggles input[type=checkbox]').forEach(inp => {
     const keys = inp.dataset.key.split('.');
     let obj = cfg;
-    for (let i = 0; i < keys.length - 1; i++) {
-      if (typeof obj[keys[i]] !== 'object' || obj[keys[i]] === null) obj[keys[i]] = {};
-      obj = obj[keys[i]];
-    }
-    obj[keys[keys.length - 1]] = inp.checked;
+    for (let i = 0; i < keys.length-1; i++) { if (typeof obj[keys[i]] !== 'object') obj[keys[i]] = {}; obj = obj[keys[i]]; }
+    obj[keys[keys.length-1]] = inp.checked;
   });
+  const ht = cfg.humanTyping || {};
+  ht.enable = document.getElementById('ht-enable')?.checked;
+  ht.minDelay = +document.getElementById('ht-minDelay')?.value;
+  ht.maxDelay = +document.getElementById('ht-maxDelay')?.value;
+  ht.charsPerSecond = +document.getElementById('ht-cps')?.value;
+  ht.jitterPercent = +document.getElementById('ht-jitter')?.value;
+  cfg.humanTyping = ht;
+  const hs = cfg.humanSim || {};
+  hs.enable = document.getElementById('hs-enable')?.checked;
+  hs.nightMode = document.getElementById('hs-nightMode')?.checked;
+  hs.maxActionsPerCycle = +document.getElementById('hs-maxActions')?.value;
+  hs.cycleMaxMin = +document.getElementById('hs-cycleMax')?.value;
+  cfg.humanSim = hs;
   showLoad();
   const r = await api('/api/config', cfg);
   hideLoad();
-  if (r?.ok) toast('✅ تم حفظ الإعدادات', 'success');
-  else toast('❌ ' + (r?.error || 'فشل الحفظ'), 'error');
+  toast(r?.ok ? '✅ تم حفظ الإعدادات' : '❌ ' + (r?.error || 'فشل'), r?.ok ? 'success' : 'error');
 }
 
-async function loadRaw() {
-  const d = await api('/api/config/raw');
-  if (d?.raw) document.getElementById('rawEditor').value = d.raw;
+// ══════════════════════════════════
+//  UI SETTINGS
+// ══════════════════════════════════
+async function loadUiSettings() {
+  const d = await api('/api/config');
+  if (!d) return;
+  _configData = d;
+  const af = d.antiflood || {};
+  const sm = d.stealthMode || {};
+  const al = d.autoLock || {};
+  const mq = d.mqttHealthCheck || {};
+  const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
+  setChk('uis-af-enable', af.enable); setChk('uis-af-kick', af.kick);
+  setVal('uis-af-threshold', af.threshold); setVal('uis-af-window', af.windowSec);
+  setChk('uis-sm-enable', sm.enabled); setChk('uis-sm-nightSlow', sm.nightSlow);
+  setVal('uis-sm-nightStart', sm.nightStart); setVal('uis-sm-nightEnd', sm.nightEnd);
+  setChk('uis-al-enable', al.enable);
+  setVal('uis-al-maxCmds', al.maxCmdsPerWindow); setVal('uis-al-window', al.windowSec);
+  setChk('uis-mq-enable', mq.enable);
+  setVal('uis-mq-timeout', mq.silentTimeoutMinutes);
 }
 
-function formatRaw() {
-  const el = document.getElementById('rawEditor');
-  try { el.value = JSON.stringify(JSON.parse(el.value), null, 2); document.getElementById('rawError').style.display = 'none'; }
-  catch (e) { document.getElementById('rawError').textContent = '❌ JSON غير صالح: ' + e.message; document.getElementById('rawError').style.display = 'block'; }
-}
-
-async function saveRaw() {
-  const raw = document.getElementById('rawEditor').value;
-  try { JSON.parse(raw); } catch (e) { toast('❌ JSON غير صالح: ' + e.message, 'error'); return; }
+async function saveUiSettings() {
+  const cfg = JSON.parse(JSON.stringify(_configData));
+  const getChk = id => document.getElementById(id)?.checked;
+  const getNum = id => +document.getElementById(id)?.value;
+  cfg.antiflood = { ...cfg.antiflood, enable:getChk('uis-af-enable'), kick:getChk('uis-af-kick'), threshold:getNum('uis-af-threshold'), windowSec:getNum('uis-af-window') };
+  cfg.stealthMode = { ...cfg.stealthMode, enabled:getChk('uis-sm-enable'), nightSlow:getChk('uis-sm-nightSlow'), nightStart:getNum('uis-sm-nightStart'), nightEnd:getNum('uis-sm-nightEnd') };
+  cfg.autoLock = { ...cfg.autoLock, enable:getChk('uis-al-enable'), maxCmdsPerWindow:getNum('uis-al-maxCmds'), windowSec:getNum('uis-al-window') };
+  cfg.mqttHealthCheck = { ...cfg.mqttHealthCheck, enable:getChk('uis-mq-enable'), silentTimeoutMinutes:getNum('uis-mq-timeout') };
   showLoad();
-  const r = await api('/api/config/raw', { raw });
+  const r = await api('/api/config', cfg);
   hideLoad();
-  if (r?.ok) toast('✅ تم حفظ ملف الإعدادات', 'success');
-  else toast('❌ ' + (r?.error || 'فشل'), 'error');
+  toast(r?.ok ? '✅ تم حفظ الإعدادات' : '❌ ' + (r?.error||'فشل'), r?.ok?'success':'error');
+  document.getElementById('uisResult').innerHTML = r?.ok
+    ? '<span class="badge badge-green">✅ تم الحفظ</span>'
+    : `<span class="badge badge-red">❌ ${escHtml(r?.error||'فشل')}</span>`;
 }
 
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════
 //  COMMANDS
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════
 async function loadCommands() {
-  document.getElementById('cmdGrid').innerHTML = '<div style="color:var(--text4)">جارٍ التحميل...</div>';
+  document.getElementById('cmdGrid').innerHTML = '<div style="color:var(--text3)">جارٍ التحميل...</div>';
   const d = await api('/api/commands');
   if (!d) return;
   _allCmds = d.commands || [];
-  document.getElementById('cmdsCount').textContent = `${_allCmds.length} أمر محمل`;
-  if (d.errors && d.errors.length) {
-    const errEl = document.getElementById('cmdErrors');
-    errEl.style.display = 'block';
-    errEl.innerHTML = `<div class="card" style="background:rgba(239,68,68,.05);border-color:rgba(239,68,68,.2);margin-bottom:14px"><div class="card-title" style="color:#f87171;margin-bottom:8px">⚠️ ${d.errors.length} ملف أوامر به خطأ</div>${d.errors.map(e => `<div style="font-size:.8rem;color:#f87171;padding:3px 0">• ${e.file}: ${e.error}</div>`).join('')}</div>`;
-  }
+  setEl('cmdsCount', `${_allCmds.length} أمر محمل`);
+  const errEl = document.getElementById('cmdErrors');
+  if (d.errors?.length) {
+    errEl.innerHTML = `<div class="card" style="background:rgba(239,68,68,.05);border-color:rgba(239,68,68,.2);margin-bottom:12px"><div class="card-title" style="color:#f87171;margin-bottom:8px">⚠️ ${d.errors.length} ملف به خطأ</div>${d.errors.map(e=>`<div style="font-size:.78rem;color:#f87171;padding:2px 0">• ${escHtml(e.file)}: ${escHtml(e.error)}</div>`).join('')}</div>`;
+  } else errEl.innerHTML = '';
   renderCmds(_allCmds);
 }
 
 function renderCmds(cmds) {
-  const PERM = ['عام', 'مشرف', 'سوبر أدمن', 'الروبوت'];
-  document.getElementById('cmdGrid').innerHTML = cmds.length ? cmds.map(c => `
-    <div class="cmd-card">
-      <div class="cmd-name">/${c.name}</div>
-      <div class="cmd-desc">${escHtml(c.description || 'لا يوجد وصف')}</div>
-      <div class="cmd-meta">
-        <span class="badge badge-blue">${c.category || 'عام'}</span>
-        <span class="badge badge-gray">${PERM[c.permission] || 'عام'}</span>
-        ${c.usage ? `<span class="badge badge-gray" style="font-family:monospace">${escHtml(c.usage)}</span>` : ''}
-      </div>
-    </div>`).join('') : '<div style="color:var(--text4)">لا توجد أوامر</div>';
+  const PERM = ['عام','مشرف','سوبر أدمن','البوت'];
+  document.getElementById('cmdGrid').innerHTML = cmds.length
+    ? cmds.map(c => `<div class="cmd-card"><div class="cmd-name">/${escHtml(c.name)}</div><div class="cmd-desc">${escHtml(c.description||'لا يوجد وصف')}</div><div class="cmd-meta"><span class="badge badge-blue">${escHtml(c.category||'عام')}</span><span class="badge badge-gray">${PERM[c.permission]||'عام'}</span>${c.usage?`<span class="badge badge-gray" style="font-family:monospace;font-size:.67rem">${escHtml(c.usage)}</span>`:''}</div></div>`).join('')
+    : '<div style="color:var(--text3);padding:20px">لا توجد أوامر</div>';
 }
 
 function filterCmds() {
   const q = document.getElementById('cmdSearch').value.toLowerCase();
-  renderCmds(q ? _allCmds.filter(c => c.name.toLowerCase().includes(q) || (c.description||'').toLowerCase().includes(q) || (c.category||'').toLowerCase().includes(q)) : _allCmds);
+  renderCmds(q ? _allCmds.filter(c => c.name?.toLowerCase().includes(q) || (c.description||'').toLowerCase().includes(q) || (c.category||'').toLowerCase().includes(q)) : _allCmds);
 }
 
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════
 //  SEND
-// ══════════════════════════════════════════════════════════
-async function sendMessage() {
-  const threadID = document.getElementById('sendThread').value.trim();
+// ══════════════════════════════════
+async function doSendMsg() {
+  const threadID = document.getElementById('sendThreadID').value.trim();
   const message  = document.getElementById('sendMsg').value.trim();
   if (!threadID || !message) { toast('أدخل معرف المحادثة والرسالة', 'error'); return; }
   showLoad();
   const r = await api('/api/send', { threadID, message });
   hideLoad();
   const el = document.getElementById('sendResult');
-  if (r?.ok !== false) {
-    toast('✅ تم الإرسال', 'success');
-    el.style.display = 'block';
-    el.innerHTML = '<div class="badge badge-green">✅ تم إرسال الرسالة</div>';
-  } else {
-    toast('❌ ' + (r?.error || 'فشل الإرسال'), 'error');
-    el.style.display = 'block';
-    el.innerHTML = `<div class="badge badge-red">❌ ${escHtml(r?.error || 'فشل')}</div>`;
-  }
+  el.innerHTML = r?.ok !== false
+    ? '<span class="badge badge-green">✅ تم إرسال الرسالة</span>'
+    : `<span class="badge badge-red">❌ ${escHtml(r?.error||'فشل الإرسال')}</span>`;
+  toast(r?.ok !== false ? '✅ تم الإرسال' : '❌ ' + (r?.error||'فشل'), r?.ok !== false ? 'success' : 'error');
 }
 
-// ══════════════════════════════════════════════════════════
-//  SECURITY
-// ══════════════════════════════════════════════════════════
-async function loadSecurity() {
-  document.getElementById('secModules').innerHTML = '<div style="color:var(--text4)">جارٍ التحميل...</div>';
-  const d = await api('/api/security');
-  if (!d || !d.modules) return;
-  const NAMES = {
-    stealthEngine:'محرك الخفاء',humanSim:'محاكاة البشر',onlinePresence:'التواجد الأونلاين',
-    requestPacing:'تزامن الطلبات',humanStealth:'التخفي البشري',antiSuspension:'مكافحة الإيقاف',
-    nkxModernizer:'NKX Modernizer',cookiePatcher:'Cookie Patcher',messageHashGuard:'حارس الهاش',
-    humanTyping:'الكتابة البشرية',autoLockGuard:'حارس القفل التلقائي',stealthEngineV2:'Stealth V2',
-    outgoingThrottle:'التحكم في الإرسال',reactUnsend:'ردود فعل سريعة',securityMiddleware:'طبقة الأمان',
-    dmLock:'قفل DM',labyrinthE2EE:'تشفير E2EE'
-  };
-  document.getElementById('secModules').innerHTML = Object.entries(d.modules).map(([k, v]) => {
-    const name  = NAMES[k] || k;
-    const loaded = v?.loaded !== false;
-    const active = v?.active !== false || v?.running || v?.enabled || v?.loaded;
-    return `<div class="module-card">
-      <div class="module-name">${name}</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <span class="badge ${loaded ? 'badge-green' : 'badge-red'}">${loaded ? '✅ محمل' : '❌ خطأ'}</span>
-        ${v?.active !== undefined ? `<span class="badge ${v.active ? 'badge-green' : 'badge-yellow'}">${v.active ? 'نشط' : 'معطل'}</span>` : ''}
-        ${v?.abuseEntries !== undefined ? `<span class="badge badge-yellow">${v.abuseEntries} إساءة</span>` : ''}
+// ══════════════════════════════════
+//  GROUPS
+// ══════════════════════════════════
+async function loadGroups() {
+  document.getElementById('groupsList').innerHTML = '<div style="color:var(--text3)">جارٍ التحميل...</div>';
+  const d = await api('/api/threads');
+  if (!d) { document.getElementById('groupsList').innerHTML = '<div style="color:var(--text3)">غير متاح — البوت غير متصل</div>'; return; }
+  _allGroups = d.threads || d.groups || [];
+  setEl('groupsCount', `${_allGroups.length} مجموعة`);
+  renderGroups(_allGroups);
+}
+
+function renderGroups(groups) {
+  const el = document.getElementById('groupsList');
+  if (!groups.length) { el.innerHTML = '<div style="color:var(--text3);padding:20px">لا توجد مجموعات</div>'; return; }
+  el.innerHTML = groups.map(g => `
+    <div class="group-card" onclick="document.getElementById('sendThreadID').value='${escHtml(g.threadID||g.id||'')}';showPage('send')">
+      <div class="group-avatar">${(g.name||'G').slice(0,1)}</div>
+      <div style="flex:1;min-width:0">
+        <div class="group-name">${escHtml(g.name||'مجموعة غير مسماة')}</div>
+        <div class="group-meta">${escHtml(g.threadID||g.id||'')} • ${g.participantIDs?.length||0} عضو</div>
       </div>
-    </div>`;
+      <span class="badge badge-gray" style="flex-shrink:0">إرسال →</span>
+    </div>`).join('');
+}
+
+function filterGroups() {
+  const q = document.getElementById('groupSearch').value.toLowerCase();
+  renderGroups(q ? _allGroups.filter(g => (g.name||'').toLowerCase().includes(q) || (g.threadID||g.id||'').includes(q)) : _allGroups);
+}
+
+// ══════════════════════════════════
+//  CMD EXECUTOR
+// ══════════════════════════════════
+async function loadCmdExecList() {
+  const d = await api('/api/commands');
+  if (!d || !d.commands) return;
+  const sel = document.getElementById('ceCmdSelect');
+  sel.innerHTML = '<option value="">— اختر —</option>' + d.commands.map(c => `<option value="${escHtml(c.name)}">${escHtml(c.name)}</option>`).join('');
+}
+
+async function loadCeGroups() {
+  const d = await api('/api/threads');
+  const sel = document.getElementById('ceGroupSelect');
+  if (!d || !(d.threads||d.groups)) { sel.innerHTML = '<option value="">غير متاح</option>'; return; }
+  const list = d.threads || d.groups || [];
+  sel.innerHTML = '<option value="">— اختر مجموعة —</option>' + list.map(g => `<option value="${escHtml(g.threadID||g.id||'')}">${escHtml(g.name||g.threadID||g.id||'')}</option>`).join('');
+}
+
+function ceGroupSelected() {
+  const sel = document.getElementById('ceGroupSelect');
+  const id  = sel.value;
+  if (id) document.getElementById('ceThreadID').value = id;
+  document.getElementById('ceGroupMeta').textContent = id ? `Thread ID: ${id}` : '';
+}
+
+async function execCmd() {
+  const threadID = document.getElementById('ceThreadID').value.trim();
+  const cmd      = document.getElementById('ceCmdName').value.trim();
+  const args     = document.getElementById('ceCmdArgs').value.trim();
+  if (!threadID || !cmd) { toast('أدخل Thread ID واسم الأمر', 'error'); return; }
+  const logEl = document.getElementById('ceLog');
+  logEl.textContent += `\n[${new Date().toLocaleTimeString()}] تشغيل /${cmd} في ${threadID}...\n`;
+  showLoad();
+  const r = await api('/api/exec-command', { threadID, command: cmd, args: args.split(/\s+/).filter(Boolean) });
+  hideLoad();
+  const resultEl = document.getElementById('ceResult');
+  if (r?.ok !== false) {
+    resultEl.innerHTML = `<div class="badge badge-green">✅ تم التنفيذ</div><div style="margin-top:8px;font-size:.82rem;color:var(--text2)">${escHtml(r?.result||'تم التنفيذ')}</div>`;
+    logEl.textContent += `✅ تم بنجاح\n`;
+    toast('✅ تم تنفيذ الأمر', 'success');
+  } else {
+    resultEl.innerHTML = `<div class="badge badge-red">❌ ${escHtml(r?.error||'فشل')}</div>`;
+    logEl.textContent += `❌ فشل: ${r?.error||'خطأ مجهول'}\n`;
+    toast('❌ ' + (r?.error||'فشل التنفيذ'), 'error');
+  }
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+// ══════════════════════════════════
+//  SECURITY
+// ══════════════════════════════════
+async function loadSecurity() {
+  const d = await api('/api/security');
+  if (!d || !d.modules) { document.getElementById('secModules').innerHTML = '<div style="color:var(--text3)">غير متاح</div>'; return; }
+  const NAMES = {stealthEngine:'محرك الخفاء',humanSim:'محاكاة البشر',onlinePresence:'التواجد الأونلاين',requestPacing:'تزامن الطلبات',humanStealth:'التخفي البشري',antiSuspension:'مكافحة الإيقاف',nkxModernizer:'NKX Modernizer',cookiePatcher:'Cookie Patcher',messageHashGuard:'حارس الهاش',humanTyping:'الكتابة البشرية',autoLockGuard:'حارس القفل',stealthEngineV2:'Stealth V2',outgoingThrottle:'تحكم الإرسال',dmLock:'قفل DM',labyrinthE2EE:'تشفير E2EE'};
+  document.getElementById('secModules').innerHTML = Object.entries(d.modules).map(([k,v]) => {
+    const name = NAMES[k]||k;
+    const loaded = v?.loaded !== false;
+    const active = v?.active !== false || v?.running || v?.enabled;
+    return `<div class="module-card ${loaded?'ok':'fail'}"><div class="module-name">${name}</div><div style="display:flex;gap:5px;flex-wrap:wrap"><span class="badge ${loaded?'badge-green':'badge-red'}">${loaded?'✅ محمل':'❌ خطأ'}</span>${v?.active!==undefined?`<span class="badge ${v.active?'badge-green':'badge-yellow'}">${v.active?'نشط':'معطل'}</span>`:''}</div></div>`;
   }).join('');
 }
 
-async function loadThrottle() {
-  const d = await api('/api/throttle');
-  const el = document.getElementById('throttleStatus');
-  if (!d || !d.ok) { el.textContent = d?.error || 'غير متاح'; return; }
-  const s = d.status || {};
-  el.innerHTML = `<div style="display:flex;gap:10px;flex-wrap:wrap">
-    ${Object.entries(s).map(([k,v]) => `<div class="badge badge-gray">${k}: <strong>${v}</strong></div>`).join('')}
-  </div>`;
+async function loadStealthV2() {
+  const [s, t, d] = await Promise.all([api('/api/security'), api('/api/throttle'), api('/api/dm-lock')]);
+  if (s?.modules) {
+    document.getElementById('stealthV2Grid').innerHTML = Object.entries(s.modules).slice(0,8).map(([k,v]) => {
+      const active = v?.active !== false || v?.running || v?.enabled || v?.loaded;
+      return `<div class="module-card ${active?'ok':'fail'}"><div class="module-name">${k}</div><span class="badge ${active?'badge-green':'badge-red'}">${active?'✅ نشط':'❌ معطل'}</span></div>`;
+    }).join('');
+  }
+  if (t?.ok) {
+    const s2 = t.status || {};
+    document.getElementById('throttleStatus').innerHTML = Object.entries(s2).map(([k,v]) => `<div>${k}: <strong>${v}</strong></div>`).join('');
+  }
+  if (d?.ok) {
+    const reports = d.abuseReport || [];
+    document.getElementById('dmLockStatus').innerHTML = `<div style="margin-bottom:6px"><span class="badge ${d.allowInbox?'badge-green':'badge-red'}">${d.allowInbox?'✅ DM مفعل':'🔒 DM مغلق'}</span></div>${reports.length?reports.slice(0,5).map(r=>`<div style="font-size:.8rem;color:var(--text3);padding:2px 0">• ${escHtml(r.senderID||String(r))}</div>`).join(''):'<div style="color:var(--green);font-size:.82rem">✅ لا يوجد إساءة</div>'}`;
+  }
+  const ruEl = document.getElementById('reactUnsendStatus');
+  if (ruEl) ruEl.innerHTML = '<div style="color:var(--text3);font-size:.83rem">المعلومات غير متاحة من هذا العرض</div>';
 }
 
 async function resetThrottle() {
   const r = await api('/api/throttle', {}, 'DELETE');
-  toast(r?.ok ? '✅ تم إعادة تعيين التدفق' : '❌ فشل', r?.ok ? 'success' : 'error');
-  loadThrottle();
+  toast(r?.ok ? '✅ تم إعادة ضبط العدادات' : '❌ فشل', r?.ok?'success':'error');
+  loadStealthV2();
 }
 
-async function loadDmLock() {
-  const d = await api('/api/dm-lock');
-  const el = document.getElementById('dmLockStatus');
-  if (!d || !d.ok) { el.textContent = d?.error || 'غير متاح'; return; }
-  const reports = d.abuseReport || [];
-  el.innerHTML = `<div style="margin-bottom:8px"><span class="badge ${d.allowInbox ? 'badge-green' : 'badge-red'}">${d.allowInbox ? '✅ DM مفعل' : '🔒 DM مغلق'}</span></div>
-  ${reports.length ? reports.slice(0,5).map(r => `<div style="font-size:.82rem;color:var(--text4);padding:3px 0">• ${r.senderID || r} — ${r.reason || ''}</div>`).join('') : '<div style="color:var(--green);font-size:.83rem">✅ لا يوجد إساءة</div>'}`;
+// ══════════════════════════════════
+//  JSON CONFIG
+// ══════════════════════════════════
+async function loadJsonConfig() {
+  const d = await api('/api/config/raw');
+  if (d?.raw) document.getElementById('jsonCfgEditor').value = d.raw;
+  document.getElementById('jsonCfgError').style.display = 'none';
+  document.getElementById('jsonCfgOk').style.display = 'none';
 }
 
-// ══════════════════════════════════════════════════════════
-//  DEV HUB
-// ══════════════════════════════════════════════════════════
-let _devTab = 'chat';
+function validateJsonConfig() {
+  const errEl = document.getElementById('jsonCfgError');
+  const okEl  = document.getElementById('jsonCfgOk');
+  try {
+    JSON.parse(document.getElementById('jsonCfgEditor').value);
+    errEl.style.display = 'none';
+    okEl.style.display  = 'block';
+    okEl.textContent    = '✅ JSON صالح — جاهز للحفظ';
+  } catch(e) {
+    okEl.style.display  = 'none';
+    errEl.style.display = 'block';
+    errEl.textContent   = '❌ JSON غير صالح: ' + e.message;
+  }
+}
 
+function formatJsonConfig() {
+  const el = document.getElementById('jsonCfgEditor');
+  try { el.value = JSON.stringify(JSON.parse(el.value), null, 2); toast('✅ تم التنسيق', 'success'); }
+  catch(e) { toast('❌ JSON غير صالح', 'error'); }
+}
+
+async function saveJsonConfig() {
+  const raw = document.getElementById('jsonCfgEditor').value;
+  try { JSON.parse(raw); } catch(e) { toast('❌ JSON غير صالح: ' + e.message, 'error'); return; }
+  showLoad();
+  const r = await api('/api/config/raw', { raw });
+  hideLoad();
+  toast(r?.ok ? '✅ تم حفظ الإعدادات' : '❌ ' + (r?.error||'فشل'), r?.ok?'success':'error');
+}
+
+// ══════════════════════════════════
+//  DEV HUB — AGENT PIPELINE
+// ══════════════════════════════════
 function switchDevTab(tab) {
-  _devTab = tab;
-  ['chat','pipeline','files','deploy'].forEach(t => {
+  ['agents','claude','codegen'].forEach(t => {
     const el = document.getElementById('devTab-' + t);
     if (el) el.style.display = t === tab ? '' : 'none';
   });
-  document.querySelectorAll('#page-devhub .tabs .tab').forEach((el, i) => {
-    el.classList.toggle('active', ['chat','pipeline','files','deploy'][i] === tab);
-  });
-  if (tab === 'files' && !document.getElementById('fileTree').children.length) loadFileTree();
-  if (tab === 'deploy') loadSnapshots();
+  document.querySelectorAll('#devhubTabs .tab').forEach((el, i) => el.classList.toggle('active', ['agents','claude','codegen'][i] === tab));
 }
 
-// ── AI CHAT ──
-async function sendChat() {
-  const input = document.getElementById('chatInput');
-  const msg   = input.value.trim();
-  if (!msg) return;
-  input.value = '';
-  const model  = document.getElementById('aiModel').value;
-  const mode   = document.getElementById('aiMode').value;
-  const box    = document.getElementById('chatBox');
-  const btn    = document.getElementById('chatBtn');
-  btn.disabled = true;
-  addChatBubble(box, 'user', msg, 'أنت');
-  const loadBubble = addChatBubble(box, 'assistant', '⏳ جارٍ التفكير...', 'ZAO AI');
-  const endpointMap = { single: '/api/devhub/ai/single', advisor: '/api/devhub/ai/advisor', guide: '/api/devhub/ai/guide' };
-  const body = { model, message: msg, history: _chatHistory.slice(-10) };
-  const r = await api(endpointMap[mode] || '/api/devhub/ai/single', body);
-  btn.disabled = false;
-  if (r?.ok && r.reply) {
-    loadBubble.innerHTML = formatAIReply(r.reply);
-    _chatHistory.push({ role: 'user', content: msg }, { role: 'assistant', content: r.reply });
-    if (_chatHistory.length > 20) _chatHistory.splice(0, 2);
-  } else {
-    loadBubble.innerHTML = `<span style="color:#f87171">❌ ${escHtml(r?.error || 'فشل AI')}</span>`;
-  }
-  box.scrollTop = box.scrollHeight;
-}
-
-function addChatBubble(box, role, text, label) {
+function addChatMsg(boxId, role, text, who) {
+  const box = document.getElementById(boxId);
   const div = document.createElement('div');
-  div.className = role === 'user' ? 'chat-msg chat-user' : 'chat-msg chat-assistant';
-  div.innerHTML = `<div class="chat-label">${label}</div>${escHtml(text)}`;
+  div.className = `chat-msg ${role}`;
+  div.innerHTML = `<div class="chat-who">${escHtml(who)}</div>${formatAIReply(text)}`;
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
   return div;
@@ -1026,68 +1583,131 @@ function addChatBubble(box, role, text, label) {
 
 function formatAIReply(text) {
   return escHtml(text)
-    .replace(/```([\s\S]*?)```/g, '<pre style="background:var(--bg4);padding:10px;border-radius:6px;overflow-x:auto;margin:6px 0;font-size:.78rem">$1</pre>')
-    .replace(/`([^`]+)`/g, '<code style="background:var(--bg4);padding:2px 6px;border-radius:4px;font-size:.82rem">$1</code>')
-    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\n/g, '<br>');
+    .replace(/```[\s\S]*?```/g, m => `<pre>${m.replace(/```\w*\n?/g,'').trim()}</pre>`)
+    .replace(/`([^`]+)`/g,'<code style="background:var(--bg4);padding:2px 5px;border-radius:4px;font-size:.82rem">$1</code>')
+    .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
+    .replace(/\n/g,'<br>');
 }
 
-function clearChat() {
-  _chatHistory = [];
-  const box = document.getElementById('chatBox');
-  box.innerHTML = '<div class="chat-msg chat-assistant"><div class="chat-label">ZAO AI</div>مرحباً! أنا مساعد ZAO الذكي. كيف يمكنني مساعدتك في تطوير البوت؟</div>';
-  api('/api/devhub/chat/clear', { target: 'all' });
-}
-
-// ── PIPELINE ──
-async function runPipeline() {
-  const prompt = document.getElementById('pipelinePrompt').value.trim();
+async function runAgentPipeline() {
+  const prompt = document.getElementById('agentInput').value.trim();
   if (!prompt) { toast('أدخل وصف المهمة', 'error'); return; }
-  const btn = document.getElementById('pipelineBtn');
-  btn.disabled = true; btn.textContent = '⏳ جارٍ التحليل...';
+  const btn = document.getElementById('agentBtn');
+  btn.disabled = true; btn.textContent = '⏳ جارٍ...';
+  document.getElementById('agentInput').value = '';
+  addChatMsg('agentChatBox', 'user', prompt, 'أنت');
+  const thinkDiv = addChatMsg('agentChatBox', 'assistant', '⏳ وكلاء AI يعملون... يرجى الانتظار', 'Pipeline');
   const r = await api('/api/devhub/ai/pipeline', { prompt });
-  btn.disabled = false; btn.textContent = '🚀 تشغيل Pipeline';
-  const el = document.getElementById('pipelineResult');
-  if (!r || !r.ok) {
-    el.style.display = 'block';
-    el.innerHTML = `<div class="card"><div style="color:#f87171">❌ ${escHtml(r?.error || 'فشل Pipeline')}</div></div>`;
-    return;
+  btn.disabled = false; btn.textContent = '🚀 تشغيل';
+  if (r?.ok && r.steps) {
+    thinkDiv.innerHTML = `<div class="chat-who">Pipeline</div>` + r.steps.map(s => `<div style="margin-bottom:8px"><strong style="color:var(--pink)">${escHtml(s.agent)}</strong><br>${formatAIReply(s.reply)}</div>`).join('<hr style="border-color:var(--border);margin:8px 0">');
+  } else {
+    thinkDiv.innerHTML = `<div class="chat-who">Pipeline</div><span style="color:#f87171">❌ ${escHtml(r?.error||'فشل Pipeline')}</span>`;
   }
-  el.style.display = 'block';
-  el.innerHTML = (r.steps || []).map(s => `
-    <div class="card" style="margin-bottom:10px">
-      <div class="card-title" style="margin-bottom:10px">${escHtml(s.agent)}</div>
-      <div style="font-size:.85rem;color:var(--text2);line-height:1.7">${formatAIReply(s.reply)}</div>
-    </div>`).join('');
+  document.getElementById('agentChatBox').scrollTop = 999999;
 }
 
-// ── FILE EXPLORER ──
+function clearAgentChat() { document.getElementById('agentChatBox').innerHTML = ''; }
+
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  const msg   = input.value.trim();
+  if (!msg) return;
+  input.value = '';
+  const model = document.getElementById('aiModel').value;
+  const mode  = document.getElementById('aiMode').value;
+  const btn   = document.getElementById('chatBtn');
+  btn.disabled = true;
+  addChatMsg('claudeChatBox', 'user', msg, 'أنت');
+  const thinkDiv = addChatMsg('claudeChatBox', 'assistant', '<span class="spinner"></span> جارٍ التفكير...', 'ZAO AI');
+  const endMap = { single:'/api/devhub/ai/single', advisor:'/api/devhub/ai/advisor', guide:'/api/devhub/ai/guide' };
+  const r = await api(endMap[mode]||'/api/devhub/ai/single', { model, message:msg, history:_chatHist.slice(-10) });
+  btn.disabled = false;
+  if (r?.ok && r.reply) {
+    thinkDiv.innerHTML = `<div class="chat-who">ZAO AI</div>${formatAIReply(r.reply)}`;
+    _chatHist.push({ role:'user', content:msg }, { role:'assistant', content:r.reply });
+    if (_chatHist.length > 20) _chatHist.splice(0, 2);
+  } else {
+    thinkDiv.innerHTML = `<div class="chat-who">ZAO AI</div><span style="color:#f87171">❌ ${escHtml(r?.error||'فشل AI')}</span>`;
+  }
+  document.getElementById('claudeChatBox').scrollTop = 999999;
+}
+
+function clearClaudeChat() {
+  _chatHist = [];
+  document.getElementById('claudeChatBox').innerHTML = '<div class="chat-msg assistant"><div class="chat-who">ZAO AI</div>مرحباً! أنا مساعد ZAO الذكي. كيف يمكنني مساعدتك؟</div>';
+  api('/api/devhub/chat/clear', { target:'all' });
+}
+
+async function runCodegen() {
+  const prompt = document.getElementById('codegenPrompt').value.trim();
+  const type   = document.getElementById('codegenType').value;
+  if (!prompt) { toast('أدخل وصف الكود', 'error'); return; }
+  const btn = document.getElementById('codegenBtn');
+  btn.disabled = true; btn.textContent = '⏳ جارٍ التوليد...';
+  const sysPrompt = type === 'command'
+    ? 'أنت مطور بوت Messenger. اكتب ملف أمر Node.js كامل بصيغة ZAO-CMDS (module.exports = {config:{name,description,usage,category,permission},run:async({api,event,args,db,prefix})=>{...}}). أعد الكود فقط.'
+    : 'أنت مطور بوت Messenger. اكتب الكود المطلوب بصيغة Node.js. أعد الكود فقط.';
+  const r = await api('/api/devhub/ai/single', { model:'openai', message:`${sysPrompt}\n\nالمطلوب: ${prompt}`, history:[] });
+  btn.disabled = false; btn.textContent = '💻 توليد الكود';
+  const el = document.getElementById('codegenResult');
+  if (r?.ok && r.reply) {
+    el.style.display = '';
+    const codeMatch = r.reply.match(/```[\w]*\n?([\s\S]*?)```/);
+    const code = codeMatch ? codeMatch[1] : r.reply;
+    el.innerHTML = `<div class="card" style="padding:0;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border)">
+        <div class="card-title">💻 الكود المولّد</div>
+        <button class="btn btn-outline btn-sm" onclick="copyCode(this)">📋 نسخ</button>
+      </div>
+      <pre style="background:#030712;padding:14px;overflow-x:auto;font-size:.74rem;line-height:1.65;color:#c9d1d9;white-space:pre-wrap;word-break:break-word">${escHtml(code)}</pre>
+    </div>`;
+  } else {
+    el.style.display = '';
+    el.innerHTML = `<div class="card"><div style="color:#f87171">❌ ${escHtml(r?.error||'فشل')}</div></div>`;
+  }
+}
+
+function copyCode(btn) {
+  const pre = btn.closest('.card').querySelector('pre');
+  navigator.clipboard.writeText(pre.textContent).then(() => toast('✅ تم النسخ', 'success'));
+}
+
+// ══════════════════════════════════
+//  FILE EXPLORER
+// ══════════════════════════════════
 async function loadFileTree() {
   const d = await api('/api/devhub/file/tree');
   if (!d || !d.tree) return;
-  const treeEl = document.getElementById('fileTree');
-  treeEl.innerHTML = '';
-  const tree = d.tree;
-  const order = ['root', ...Object.keys(tree).filter(k => k !== 'root').sort()];
+  const el = document.getElementById('fileTree');
+  el.innerHTML = '';
+  const order = ['root', ...Object.keys(d.tree).filter(k=>k!=='root').sort()];
   for (const dir of order) {
-    const files = tree[dir];
-    if (!files || !files.length) continue;
+    const files = d.tree[dir];
+    if (!files?.length) continue;
     const dirDiv = document.createElement('div');
-    dirDiv.className = 'tree-dir';
+    dirDiv.className = 'fe-dir';
     dirDiv.textContent = '📁 ' + (dir === 'root' ? 'الجذر' : dir);
-    treeEl.appendChild(dirDiv);
+    el.appendChild(dirDiv);
     files.forEach(f => {
       const fd = document.createElement('div');
-      fd.className = 'tree-file';
-      fd.textContent = f.name;
+      fd.className = 'fe-file';
+      fd.innerHTML = `<span>${getFileIcon(f.name)}</span>${escHtml(f.name)}`;
       fd.onclick = () => loadFile(f.path, fd);
-      treeEl.appendChild(fd);
+      el.appendChild(fd);
     });
   }
 }
 
+function getFileIcon(name) {
+  if (name.endsWith('.js')) return '🟡';
+  if (name.endsWith('.json')) return '🟠';
+  if (name.endsWith('.md')) return '📄';
+  return '📃';
+}
+
 async function loadFile(filePath, el) {
-  document.querySelectorAll('.tree-file').forEach(f => f.classList.remove('active'));
+  document.querySelectorAll('.fe-file').forEach(f => f.classList.remove('active'));
   if (el) el.classList.add('active');
   _currentFile = filePath;
   document.getElementById('fileEditorName').textContent = filePath;
@@ -1101,25 +1721,27 @@ async function saveFile() {
   if (!_currentFile) return;
   const content = document.getElementById('fileEditor').value;
   showLoad();
-  const r = await api('/api/devhub/file/write', { path: _currentFile, content });
+  const r = await api('/api/devhub/file/write', { path:_currentFile, content });
   hideLoad();
-  if (r?.ok) toast('✅ تم حفظ ' + _currentFile, 'success');
-  else toast('❌ ' + (r?.error || 'فشل الحفظ'), 'error');
+  toast(r?.ok ? `✅ تم حفظ ${_currentFile}` : '❌ ' + (r?.error||'فشل'), r?.ok?'success':'error');
 }
 
-// ── DEPLOY SNAPSHOTS ──
+function copyFileContent() {
+  const content = document.getElementById('fileEditor').value;
+  navigator.clipboard.writeText(content).then(() => toast('✅ تم النسخ', 'success'));
+}
+
+// ══════════════════════════════════
+//  SMART DEPLOY
+// ══════════════════════════════════
 async function loadSnapshots() {
   const d = await api('/api/devhub/smart-deploy/status');
   const el = document.getElementById('snapshotList');
-  if (!d || !d.ok) { el.innerHTML = '<div style="color:var(--text4)">غير متاح</div>'; return; }
+  if (!d?.ok) { el.innerHTML = '<div style="color:var(--text3)">غير متاح</div>'; return; }
   const versions = d.versions || [];
-  el.innerHTML = versions.length ? `
-    <div class="table" style="font-size:.82rem">
-      <table class="table">
-        <thead><tr><th>الاسم</th><th>التاريخ</th><th>الملفات</th></tr></thead>
-        <tbody>${versions.map(v => `<tr><td>${escHtml(v.label)}</td><td>${new Date(v.date).toLocaleString('ar')}</td><td>${v.fileCount}</td></tr>`).join('')}</tbody>
-      </table>
-    </div>` : '<div style="color:var(--text4);font-size:.85rem">لا توجد نسخ محفوظة</div>';
+  el.innerHTML = versions.length
+    ? versions.map(v => `<div class="sd-snap"><div><div class="sd-snap-label">📸 ${escHtml(v.label||'نسخة')}</div><div class="sd-snap-meta">${new Date(v.date).toLocaleString('ar')} • ${v.fileCount} ملف</div></div><button class="btn btn-outline btn-sm" onclick="restoreSnapshot('${escHtml(v.id||v.label||'')}')">↩️ استعادة</button></div>`).join('')
+    : '<div style="color:var(--text3);font-size:.84rem">لا توجد نسخ محفوظة بعد</div>';
 }
 
 async function createSnapshot() {
@@ -1127,16 +1749,25 @@ async function createSnapshot() {
   showLoad();
   const r = await api('/api/devhub/smart-deploy/create', { label });
   hideLoad();
-  if (r?.ok) { toast('✅ تم إنشاء النسخة: ' + r.label, 'success'); loadSnapshots(); document.getElementById('deployLabel').value = ''; }
+  if (r?.ok) { toast('✅ تم إنشاء النسخة: ' + (r.label||label), 'success'); loadSnapshots(); document.getElementById('deployLabel').value = ''; }
   else toast('❌ فشل إنشاء النسخة', 'error');
 }
 
-// ══════════════════════════════════════════════════════════
+async function restoreSnapshot(id) {
+  if (!confirm('استعادة هذه النسخة؟ سيتم استبدال الملفات الحالية.')) return;
+  showLoad();
+  const r = await api('/api/devhub/smart-deploy/restore', { id });
+  hideLoad();
+  toast(r?.ok ? '✅ تم الاستعادة بنجاح' : '❌ فشل: ' + (r?.error||''), r?.ok?'success':'error');
+}
+
+// ══════════════════════════════════
 //  INIT
-// ══════════════════════════════════════════════════════════
+// ══════════════════════════════════
 window.addEventListener('DOMContentLoaded', () => {
-  initDashboard();
+  loadDashboard();
   pollBotStatus();
+  connectSSE();
 });
 </script>
 </body>
