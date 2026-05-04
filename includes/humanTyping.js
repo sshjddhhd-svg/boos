@@ -68,14 +68,16 @@ function calcDelay(form) {
 
   // ── Attachment / sticker: simulate "picking" from gallery ─────────────────
   if (hasAttachment && !text) {
-    const pickDelay = 600 + Math.random() * 800;  // 0.6-1.4 s selection delay
-    const pickJitter = (Math.random() - 0.5) * 200;
-    return Math.round(Math.max(600, pickDelay + pickJitter));
+    // Human takes 1.8-4.0s to locate and select a photo/sticker from gallery
+    const pickDelay  = 1800 + Math.random() * 2200;
+    const pickJitter = (Math.random() - 0.5) * 400;
+    return Math.round(Math.max(1800, pickDelay + pickJitter));
   }
 
   // ── Very short messages: tap-to-reply floor ───────────────────────────────
   if (text.length <= 5) {
-    const tapDelay = 400 + Math.random() * 500;
+    // Even quick one-word replies take 800-1500ms — accounts for reading + tapping
+    const tapDelay = 800 + Math.random() * 700;
     return Math.round(tapDelay);
   }
 

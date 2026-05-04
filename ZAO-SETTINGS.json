@@ -10,14 +10,16 @@
 
     "humanTyping": {
         "enable": true,
-        "minDelay": 400,
-        "maxDelay": 2200,
-        "charsPerSecond": 16,
-        "jitterPercent": 20,
-        "nightModeMultiplier": 1.8,
-        "thinkingPauseChance": 0.08,
-        "thinkingPauseMs": 600,
-        "_note": "v3 FAST — snappy replies while still looking human. minDelay 1400→400ms, maxDelay 6500→2200ms, charsPerSecond 9→16, thinkingPauseChance 0.28→0.08, thinkingPauseMs 2400→600ms. Uptime photo and attachments now respond in ~0.6-1.4s instead of 3-8s."
+        "minDelay": 1200,
+        "maxDelay": 4800,
+        "charsPerSecond": 10,
+        "jitterPercent": 30,
+        "nightModeMultiplier": 2.4,
+        "thinkingPauseChance": 0.24,
+        "thinkingPauseMs": 1600,
+        "correctionChance": 0.20,
+        "arabicCharsPerSecond": 7,
+        "_note": "v4 SAFE — natural human-like timing restored after account ban in 15min with v3 FAST. minDelay 1200ms (was 400ms), maxDelay 4800ms (was 2200ms), charsPerSecond 10 (was 16 — humans type 7-12 CPS on mobile), thinkingPauseChance 0.24 (was 0.08), thinkingPauseMs 1600ms (was 600ms). Attachment delay restored to 1.8-4s. NEVER reduce below these values."
     },
 
     "humanSim": {
@@ -180,7 +182,7 @@
         "randomUserAgent": false,
         "persona": "desktop",
         "maxConcurrentRequests": 1,
-        "maxRequestsPerMinute": 14,
+        "maxRequestsPerMinute": 10,
         "requestCooldownMs": 90000,
         "errorCacheTtlMs": 300000,
         "logging": false,
@@ -396,13 +398,13 @@
         "warmupMinutes": 15,
         "_note": "Stealth Engine V2 — 10-layer human camouflage (presence cycling, page browsing, mark-read simulation, sleep mode, UA rotation, action jitter, outgoing throttle, HTTP fingerprinting, warmup mode, typing simulation). sleepHour* uses config.timeZone. warmupMinutes = minimal activity period after restart.",
         "outgoingThrottle": {
-            "maxPerThread": 12,
+            "maxPerThread": 8,
             "threadWindowMinutes": 5,
-            "maxGlobal": 40,
+            "maxGlobal": 25,
             "globalWindowMinutes": 10,
-            "coolingMinSeconds": 15,
-            "coolingMaxSeconds": 80,
-            "_note": "Layer 7 — per-thread and global message rate limits. Bot will pause and retry when limits are approached."
+            "coolingMinSeconds": 20,
+            "coolingMaxSeconds": 120,
+            "_note": "Layer 7 — per-thread and global message rate limits. Tightened: maxPerThread 12→8, maxGlobal 40→25, coolingMax 80→120s. Bot will pause and retry when limits are approached."
         },
         "burstCooling": {
             "enable": true,
@@ -433,12 +435,15 @@
     },
 
     "antiflood": {
-        "enable": true,
-        "sameMessageThreshold": 3,
-        "timeWindowSeconds": 6,
+        "enable": false,
+        "sameMessageThreshold": 4,
+        "timeWindowSeconds": 10,
+        "similarityThreshold": 0.82,
         "deleteFlood": true,
         "kickOnFlood": false,
-        "_note": "Anti-flood: detects the same (or very similar) message repeated >sameMessageThreshold times in timeWindowSeconds. deleteFlood=true removes flood messages. kickOnFlood=true kicks the user."
+        "silentMode": true,
+        "violationExpireMin": 30,
+        "_note": "v2 REBUILT — OFF by default (enable=true to activate). Now uses Levenshtein similarity detection (similarityThreshold 0.82 = 82% similar triggers flood). sameMessageThreshold raised 3→4 (less false positives). timeWindowSeconds raised 6→10s. silentMode=true (no warning message, avoids extra API calls). violationExpireMin=30 resets violation counter after 30min. Escalating: 1st=delete, 2nd=delete, 3rd+=delete+kick (if kickOnFlood)."
     },
 
     "antiImpersonation": {

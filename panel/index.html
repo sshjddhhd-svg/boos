@@ -425,9 +425,22 @@ tr:hover td{background:rgba(255,255,255,.02)}
       <div class="card">
         <div class="card-header">
           <div class="card-title">⚡ منفذ الأوامر — تشغيل أي أمر في أي مجموعة</div>
-          <button class="btn btn-outline btn-sm" onclick="loadCmdExecList()">🔁 تحديث قائمة الأوامر</button>
+          <button class="btn btn-outline btn-sm" onclick="loadCmdExecList()">🔁 تحديث الأوامر</button>
         </div>
-        <p style="font-size:.82rem;color:var(--text3);margin-bottom:16px">أدخل Thread ID ثم اكتب الأمر بدون prefix (مثلاً: <code style="background:var(--bg4);padding:2px 6px;border-radius:4px">uptime</code> أو <code style="background:var(--bg4);padding:2px 6px;border-radius:4px">motor start hello 10000</code>)</p>
+        <p style="font-size:.82rem;color:var(--text3);margin-bottom:16px">اختر المجموعة من القائمة أو أدخل Thread ID يدوياً، ثم اختر الأمر وشغّله.</p>
+
+        <!-- Group list selector -->
+        <div style="border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px;background:var(--bg2)">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <div style="font-size:.88rem;font-weight:700;color:var(--text1)">👥 اختر المجموعة</div>
+            <button class="btn btn-outline btn-sm" onclick="loadCeGroups()" id="ceGroupsBtn">📋 تحميل الغروبات</button>
+          </div>
+          <select id="ceGroupSelect" class="form-control" onchange="ceGroupSelected()" style="margin-bottom:6px">
+            <option value="">— اضغط "تحميل الغروبات" ثم اختر —</option>
+          </select>
+          <div id="ceGroupMeta" style="font-size:.75rem;color:var(--text3);min-height:16px"></div>
+        </div>
+
         <div class="form-grid">
           <div class="form-group">
             <label class="form-label">Thread ID (معرف المجموعة)</label>
@@ -2120,6 +2133,7 @@ async function createSnapshot() {
 
 // ── Command Executor ──────────────────────────────────
 let _ceLogLines = [];
+let _ceGroupsCache = [];
 
 async function loadCmdExecList() {
   try {
@@ -2129,6 +2143,48 @@ async function loadCmdExecList() {
     sel.innerHTML = '<option value="">— اختر من القائمة —</option>' +
       cmds.map(c => `<option value="${esc(c.name)}">${esc(c.name)}${c.category?' ('+esc(c.category)+')':''}</option>`).join('');
   } catch (e) { showToast('❌ فشل تحميل الأوامر: ' + e.message, 'error'); }
+}
+
+async function loadCeGroups() {
+  const btn = document.getElementById('ceGroupsBtn');
+  const sel = document.getElementById('ceGroupSelect');
+  const meta = document.getElementById('ceGroupMeta');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري التحميل...'; }
+  meta.textContent = '';
+  try {
+    const groups = await api('/api/bot/groups');
+    _ceGroupsCache = Array.isArray(groups) ? groups : [];
+    if (!_ceGroupsCache.length) {
+      sel.innerHTML = '<option value="">📭 البوت ليس في أي غروب</option>';
+      meta.textContent = 'لا توجد غروبات متاحة.';
+    } else {
+      sel.innerHTML = '<option value="">— اختر غروباً —</option>' +
+        _ceGroupsCache.map(g =>
+          `<option value="${esc(g.threadID)}" data-members="${g.members||0}">${esc(g.name)} (${g.members||'?'} عضو)</option>`
+        ).join('');
+      meta.textContent = `✅ تم تحميل ${_ceGroupsCache.length} غروب`;
+    }
+    showToast(`✅ تم تحميل ${_ceGroupsCache.length} غروب`, 'success');
+  } catch (e) {
+    sel.innerHTML = '<option value="">❌ فشل التحميل</option>';
+    meta.textContent = '❌ ' + e.message;
+    showToast('❌ فشل تحميل الغروبات: ' + e.message, 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🔁 تحديث الغروبات'; }
+  }
+}
+
+function ceGroupSelected() {
+  const sel  = document.getElementById('ceGroupSelect');
+  const tid  = sel.value;
+  const meta = document.getElementById('ceGroupMeta');
+  if (!tid) { meta.textContent = ''; return; }
+  document.getElementById('ceThreadID').value = tid;
+  const opt = sel.options[sel.selectedIndex];
+  const members = opt?.getAttribute('data-members') || '?';
+  const name = opt?.text || '';
+  meta.textContent = `✅ تم ملء Thread ID — ${name} · ${members} عضو`;
+  showToast('✅ تم اختيار: ' + name.split('(')[0].trim(), 'success');
 }
 
 function _ceAppendLog(line) {
@@ -2187,12 +2243,12 @@ async function loadUiSettings() {
     const _val = (id, val) => { const el = document.getElementById(id); if (el) el.value = (val !== undefined && val !== null) ? val : ''; };
 
     _chk('uis-ht-enable',     ht.enable !== false);
-    _val('uis-ht-minDelay',   ht.minDelay    ?? 400);
-    _val('uis-ht-maxDelay',   ht.maxDelay    ?? 2200);
-    _val('uis-ht-cps',        ht.charsPerSecond ?? 16);
-    _val('uis-ht-jitter',     ht.jitterPercent  ?? 20);
-    _val('uis-ht-thinkChance',ht.thinkingPauseChance ?? 0.08);
-    _val('uis-ht-thinkMs',    ht.thinkingPauseMs     ?? 600);
+    _val('uis-ht-minDelay',   ht.minDelay    ?? 1200);
+    _val('uis-ht-maxDelay',   ht.maxDelay    ?? 4800);
+    _val('uis-ht-cps',        ht.charsPerSecond ?? 10);
+    _val('uis-ht-jitter',     ht.jitterPercent  ?? 30);
+    _val('uis-ht-thinkChance',ht.thinkingPauseChance ?? 0.24);
+    _val('uis-ht-thinkMs',    ht.thinkingPauseMs     ?? 1600);
 
     _chk('uis-af-enable',    af.enable !== false);
     _chk('uis-af-kick',      af.kickOnFlood === true);
@@ -2231,12 +2287,12 @@ async function saveUiSettings() {
 
   cfg.humanTyping = Object.assign(cfg.humanTyping || {}, {
     enable:              _chkVal('uis-ht-enable'),
-    minDelay:            _intVal('uis-ht-minDelay', 400),
-    maxDelay:            _intVal('uis-ht-maxDelay', 2200),
-    charsPerSecond:      _numVal('uis-ht-cps', 16),
-    jitterPercent:       _numVal('uis-ht-jitter', 20),
-    thinkingPauseChance: _numVal('uis-ht-thinkChance', 0.08),
-    thinkingPauseMs:     _intVal('uis-ht-thinkMs', 600),
+    minDelay:            _intVal('uis-ht-minDelay', 1200),
+    maxDelay:            _intVal('uis-ht-maxDelay', 4800),
+    charsPerSecond:      _numVal('uis-ht-cps', 10),
+    jitterPercent:       _numVal('uis-ht-jitter', 30),
+    thinkingPauseChance: _numVal('uis-ht-thinkChance', 0.24),
+    thinkingPauseMs:     _intVal('uis-ht-thinkMs', 1600),
   });
 
   cfg.antiflood = Object.assign(cfg.antiflood || {}, {
