@@ -240,6 +240,70 @@
         "mirrorReactions": false,
         "_note": "TUNED v2 — burstThreshold lowered 5→4 (trips sooner). burstWindowMs explicit (30s). burstCooldownMs raised 8000→14000ms (longer cooldown after burst). readReceiptDelay raised 1500→2500ms (more human). mirrorReactions explicit false (was a known ban vector)."
     },
+
+    "stealth": {
+        "enable": true,
+        "sleepHourStart": 1,
+        "sleepHourEnd": 6,
+        "outgoingThrottle": {
+            "enable": true,
+            "maxPerThread": 12,
+            "threadWindowMinutes": 5,
+            "maxGlobal": 40,
+            "globalWindowMinutes": 10,
+            "coolingMinSeconds": 15,
+            "coolingMaxSeconds": 80,
+            "_note": "Message throttling: max 12 msgs/thread/5min, max 40 msgs global/10min. Admin IDs exempt."
+        },
+        "burstCooling": {
+            "enable": true,
+            "triggerCount": 3,
+            "triggerWindowMinutes": 25,
+            "coolingMinMinutes": 2,
+            "coolingMaxMinutes": 6,
+            "_note": "Burst cooling: after 3 global-limit fires in 25min, pause all sends for 2-6min"
+        }
+    },
+
+    "security": {
+        "enable": true,
+        "minMessageDelayMs": 1200,
+        "maxMessageDelayMs": 4800,
+        "sleepHourStart": 1,
+        "sleepHourEnd": 6,
+        "enableStateValidation": true,
+        "enableCookieValidation": true,
+        "enableGracefulShutdown": true,
+        "_note": "Core security: validates state files, ensures message delays, protects cookies from corruption"
+    },
+
+    "humanLike": {
+        "enable": true,
+        "chanceReact": 0.05,
+        "chanceMarkRead": 0.40,
+        "minTypingMs": 800,
+        "maxTypingMs": 2800,
+        "_note": "Human-like behavior: 5% react to messages, 40% mark threads read, typing indicators before sends"
+    },
+
+    "antispam": {
+        "enable": true,
+        "maxMessages": 6,
+        "timeWindowSeconds": 8,
+        "warnBeforeAction": true,
+        "action": "kick",
+        "_note": "Per-user spam protection: max 6 msgs/8s in groups. Warns first, then kicks."
+    },
+
+    "watchdog": {
+        "enable": true,
+        "maxRestarts": 20,
+        "baseDelayMs": 3000,
+        "maxDelayMs": 600000,
+        "resetAfterMs": 900000,
+        "backoffMultiplier": 1.6,
+        "_note": "Automatic restart system: max 20 restarts, exponential backoff, resets after 15min stable uptime"
+    },
     "version": "1.2.14",
     "help": {
         "autoUnsend": "",

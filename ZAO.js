@@ -25,6 +25,11 @@ try { require('fs-extra').ensureDirSync(require('path').join(process.cwd(), 'dat
 const nkxPatcher = require('./includes/nkxfcaPatcher');
 nkxPatcher.preventLoginHelperHandlers();
 
+// ─── Security & Anti-Detection Modules (merged from white) ────
+const atomicStateManager = require('./includes/atomicStateManager');
+const ZAOSecurityManager = require('./includes/ZAOSecurityManager');
+const humanLikeBehavior = require('./includes/humanLikeBehavior');
+
 const login = require('./includes/Emalogin');
 const modernizeNkxApi = require('./includes/nkxfcaModernizer');
 const listPackage = JSON.parse(readFileSync('./package.json'))['dependencies'];
@@ -302,6 +307,56 @@ async function onBot({ models }) {
 
     // Patch nkxfca's internal antiSuspension limits after the library is loaded
     nkxPatcher.patchAntiSuspensionLimits();
+
+    // ── Initialize Security & Anti-Detection Modules ───────────────────────
+    // [MERGED FROM WHITE] — Comprehensive security enhancements
+    try {
+      const securityMgr = require('./includes/ZAOSecurityManager');
+      securityMgr.validateStateFiles();
+      securityMgr.setupGracefulShutdown(_api);
+      logger.log([
+        { message: '[ SECURITY ]: ', color: ['red', 'cyan'] },
+        { message: '✓ Security Manager initialized', color: 'white' }
+      ]);
+    } catch (e) {
+      logger.log([
+        { message: '[ SECURITY ]: ', color: ['red', 'cyan'] },
+        { message: `Security Manager error: ${e.message}`, color: 'yellow' }
+      ]);
+    }
+
+    // Initialize human-like behavior module
+    try {
+      const humanLike = require('./includes/humanLikeBehavior');
+      humanLike.hookApi(_api);
+      humanLike.scheduleRareActivity();
+      logger.log([
+        { message: '[ HUMAN-LIKE ]: ', color: ['red', 'cyan'] },
+        { message: '✓ Human behavior module active', color: 'white' }
+      ]);
+    } catch (e) {
+      logger.log([
+        { message: '[ HUMAN-LIKE ]: ', color: ['red', 'cyan'] },
+        { message: `Error: ${e.message}`, color: 'yellow' }
+      ]);
+    }
+
+    // ── Initialize Advanced Anti-Detection Engine (Enhanced from White) ────
+    try {
+      const AntiDetectionEnhanced = require('./includes/AntiDetectionEnhanced');
+      AntiDetectionEnhanced.initialize(_api);
+      const status = AntiDetectionEnhanced.getStatus();
+      logger.log([
+        { message: '[ ANTI-DETECT ]: ', color: ['red', 'cyan'] },
+        { message: '✓ Advanced anti-detection engine v2 active', color: 'white' }
+      ]);
+    } catch (e) {
+      logger.log([
+        { message: '[ ANTI-DETECT ]: ', color: ['red', 'cyan'] },
+        { message: `Error: ${e.message}`, color: 'yellow' }
+      ]);
+    }
+
   } catch (e) {
     logger.log([
       { message: '[ Login ]: ', color: ['red', 'cyan'] },
