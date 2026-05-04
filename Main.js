@@ -27,6 +27,10 @@ const SESSION_TTL_MS = 12 * 60 * 60 * 1000;   // 12 h
 const _sessions      = new Map();               // token → { at }
 const PANEL_PASSWORD = process.env.PANEL_PASSWORD || 'zao2024';
 const _devhubHistory = { agents: [], claude: [] };
+const _loginAttempts = new Map(); // ip -> { count, firstAt, blockUntil }
+const LOGIN_WINDOW_MS = 10 * 60 * 1000;
+const LOGIN_MAX_ATTEMPTS = 12;
+const LOGIN_BLOCK_MS = 15 * 60 * 1000;
 
 function _parseCookies(str) {
   const out = {};
@@ -45,6 +49,28 @@ function isAuthed(req) {
   if (!s) return false;
   if (Date.now() - s.at > SESSION_TTL_MS) { _sessions.delete(tok); return false; }
   return true;
+}
+
+function _clientIp(req) {
+  const xf = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return xf || req.socket.remoteAddress || 'unknown';
+}
+function _loginGate(req) {
+  const ip = _clientIp(req);
+  const now = Date.now();
+  const rec = _loginAttempts.get(ip) || { count: 0, firstAt: now, blockUntil: 0 };
+  if (rec.blockUntil > now) return { blocked: true, retryAfterSec: Math.ceil((rec.blockUntil - now) / 1000) };
+  if (now - rec.firstAt > LOGIN_WINDOW_MS) { rec.count = 0; rec.firstAt = now; rec.blockUntil = 0; }
+  return { blocked: false, rec, ip };
+}
+function _recordFailedLogin(ip, rec) {
+  const now = Date.now();
+  rec.count += 1;
+  if (rec.count >= LOGIN_MAX_ATTEMPTS) rec.blockUntil = now + LOGIN_BLOCK_MS;
+  _loginAttempts.set(ip, rec);
+}
+function _recordSuccessfulLogin(ip) {
+  _loginAttempts.delete(ip);
 }
 function _loginPage(err) {
   return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>ZAO Bot — دخول</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet"/><style>*{margin:0;padding:0;box-sizing:border-box}body{background:#08101e;font-family:'Cairo',sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;color:#e2e8f0}.card{background:#0e1826;border:1px solid rgba(247,37,133,.28);border-radius:20px;padding:48px 40px;width:390px;max-width:92vw;box-shadow:0 30px 80px rgba(0,0,0,.8),0 0 60px rgba(247,37,133,.06)}.logo{text-align:center;margin-bottom:32px}.logo h1{font-size:2rem;font-weight:800;background:linear-gradient(135deg,#f72585,#3b82f6);-webkit-background-clip:text;-webkit-text-fill-color:transparent}.logo p{color:#4e6280;font-size:.85rem;margin-top:4px}label{display:block;font-size:.85rem;color:#94a3b8;margin-bottom:6px}input[type=password]{width:100%;background:#1a2840;border:1px solid rgba(247,37,133,.3);border-radius:10px;padding:12px 16px;color:#e2e8f0;font-family:'Cairo',sans-serif;font-size:.95rem;margin-bottom:20px;outline:none;transition:.2s}input[type=password]:focus{border-color:#f72585;box-shadow:0 0 0 3px rgba(247,37,133,.15)}button{width:100%;background:linear-gradient(135deg,#f72585,#c9184a);border:none;border-radius:10px;padding:14px;color:#fff;font-family:'Cairo',sans-serif;font-size:1rem;font-weight:700;cursor:pointer;transition:.2s}button:hover{opacity:.9;transform:translateY(-1px);box-shadow:0 8px 24px rgba(247,37,133,.35)}.err{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);border-radius:8px;padding:10px 14px;color:#f87171;font-size:.85rem;margin-bottom:16px;text-align:center}</style></head><body><div class="card"><div class="logo"><h1>🤖 ZAO Bot</h1><p>لوحة التحكم الأمنية</p></div>${err ? '<div class="err">❌ كلمة المرور غير صحيحة</div>' : ''}<form method="POST" action="/login"><label>كلمة المرور</label><input type="password" name="pw" placeholder="أدخل كلمة المرور..." autocomplete="current-password" autofocus/><button type="submit">🔐 دخول</button></form></div></body></html>`;
@@ -211,6 +237,9 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'same-origin');
 
   if (method === 'OPTIONS') { res.writeHead(204); return res.end(); }
 
@@ -225,10 +254,16 @@ const server = http.createServer(async (req, res) => {
       return res.end(_loginPage(false));
     }
     if (method === 'POST') {
+      const gate = _loginGate(req);
+      if (gate.blocked) {
+        res.writeHead(429, { 'Content-Type': 'text/html; charset=utf-8', 'Retry-After': String(gate.retryAfterSec), 'Cache-Control': 'no-store' });
+        return res.end(_loginPage(true));
+      }
       let body = '';
       try { body = await readBody(req); } catch (_) {}
       const pw = new URLSearchParams(body).get('pw') || '';
       if (pw === PANEL_PASSWORD) {
+        _recordSuccessfulLogin(gate.ip);
         const tok = _genToken();
         _sessions.set(tok, { at: Date.now() });
         res.writeHead(302, {
@@ -237,6 +272,7 @@ const server = http.createServer(async (req, res) => {
         });
         return res.end();
       }
+      _recordFailedLogin(gate.ip, gate.rec);
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       return res.end(_loginPage(true));
     }
@@ -477,6 +513,37 @@ const server = http.createServer(async (req, res) => {
         creds:     fileStatus(t.credsFile)
       }));
       return jsonRes(res, { tiers, activeTier: null, loginMethod: null });
+    }
+
+
+    // ── Unified Dashboard Overview (inspired by white dashboard/dev center) ──
+    if (pathname === '/api/dashboard/overview' && method === 'GET') {
+      const cfg = (() => { try { return JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf-8')); } catch (_) { return {}; } })();
+      const guards = {
+        stealthMode: !!cfg?.stealthMode?.enabled,
+        humanStealth: cfg?.humanStealth?.enable !== false,
+        humanSim: cfg?.humanSim?.enable !== false,
+        antiSpam: !!cfg?.antiSpam?.enable,
+        rateLimit: !!cfg?.rateLimit?.enable,
+        mqttHealthCheck: cfg?.mqttHealthCheck?.enable !== false
+      };
+      return jsonRes(res, {
+        ok: true,
+        runtime: {
+          botAlive: botChild !== null,
+          restarts,
+          uptimeSec: Math.floor(process.uptime()),
+          sseClients: sseClients.size,
+          logsBuffered: logBuffer.length
+        },
+        messageRate: _getMsgRateHistory().slice(-20),
+        devcenter: {
+          agentTurns: _devhubHistory.agents.length,
+          claudeTurns: _devhubHistory.claude.length
+        },
+        guards,
+        timestamp: new Date().toISOString()
+      });
     }
 
     if (pathname === '/api/stats' && method === 'GET') {
@@ -808,19 +875,23 @@ const server = http.createServer(async (req, res) => {
 
     // ── DevHub File Read ──────────────────────────────────────────────────
     if (pathname === '/api/devhub/file' && method === 'GET') {
-      const filePath = url.split('?path=')[1] || '';
-      if (!filePath) return jsonRes(res, { error: 'path required' }, 400);
-      const abs = path.join(__dir, decodeURIComponent(filePath));
-      if (!abs.startsWith(__dir)) return jsonRes(res, { error: 'invalid path' }, 403);
+      const queryPath = new URL(req.url, `http://${req.headers.host || 'localhost'}`).searchParams.get('path') || '';
+      if (!queryPath) return jsonRes(res, { error: 'path required' }, 400);
+      if (queryPath.includes('\0')) return jsonRes(res, { error: 'invalid path' }, 400);
+      const abs = path.resolve(__dir, decodeURIComponent(queryPath));
+      if (!abs.startsWith(__dir + path.sep) && abs !== __dir) return jsonRes(res, { error: 'invalid path' }, 403);
       try {
-        const content = fs.readFileSync(abs, 'utf-8').slice(0, 80000);
-        return jsonRes(res, { ok: true, path: filePath, content });
+        const raw = fs.readFileSync(abs);
+        if (raw.includes(0)) return jsonRes(res, { error: 'binary file not supported' }, 415);
+        const content = raw.toString('utf-8').slice(0, 80000);
+        return jsonRes(res, { ok: true, path: queryPath, content });
       } catch (e) { return jsonRes(res, { error: e.message }, 404); }
     }
 
     // ── DevHub File Write ─────────────────────────────────────────────────
     if (pathname === '/api/devhub/file/write' && method === 'POST') {
       const { path: filePath, content } = JSON.parse(await readBody(req));
+      if (typeof content === 'string' && Buffer.byteLength(content, 'utf8') > 1024 * 1024) return jsonRes(res, { error: 'content exceeds 1MB limit' }, 413);
       if (!filePath || typeof filePath !== 'string') return jsonRes(res, { error: 'path required' }, 400);
       // Null-byte injection guard + path traversal prevention via path.resolve
       if (filePath.includes('\0')) return jsonRes(res, { error: 'invalid path' }, 400);
