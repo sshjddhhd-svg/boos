@@ -192,7 +192,10 @@ class SessionStore {
     for (const [tid, st] of Object.entries(this._sessions)) {
       out.sessions[tid] = DR.serializeState(st);
     }
-    await fs.writeJSON(this._file, out, { spaces: 2 });
+    // Atomic write: tmp → rename so a mid-write crash never corrupts sessions.
+    const tmpFile = this._file + ".tmp";
+    await fs.writeJSON(tmpFile, out, { spaces: 2 });
+    await fs.move(tmpFile, this._file, { overwrite: true });
   }
 
   // ── Housekeeping ──────────────────────────────────────────────────────────

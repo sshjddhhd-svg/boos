@@ -18,7 +18,7 @@
 
 'use strict';
 
-const logger = require('./log.js');
+const logger = require('../utils/log.js');
 
 function log(level, msg) {
   try {
@@ -320,8 +320,12 @@ function cleanup() {
   }
 }
 
-// Cleanup every 15 minutes
-setInterval(cleanup, 15 * 60_000);
+// Cleanup every 15 minutes — guard so hot-reloads don't stack duplicate timers
+if (!global.__enhancedRateLimiterCleanTimer) {
+  global.__enhancedRateLimiterCleanTimer = setInterval(cleanup, 15 * 60_000);
+  if (global.__enhancedRateLimiterCleanTimer.unref)
+    global.__enhancedRateLimiterCleanTimer.unref();
+}
 
 module.exports = {
   applyThrottle,

@@ -1,0 +1,253 @@
+You are a senior software architect, security engineer, and code auditor.
+
+This is the **ULTIMATE FINAL PASS** on a production chatbot system.
+
+## 📁 CONTEXT
+
+The project contains:
+
+* **ZAO** (main bot — target system)
+* **/white** (secondary bot with additional systems)
+
+ZAO already contains **partial implementations** from `/white`, but they are:
+
+* Incomplete
+* Inconsistent
+* Possibly broken or poorly integrated
+
+---
+
+# 🔥 MISSION: TOTAL SYSTEM COMPLETION & PERFECTION
+
+You must:
+
+1. **Finish and perfect the merge (white → ZAO)**
+2. **Upgrade and improve all systems**
+3. **Harden security completely**
+4. **Verify and fix E2EE**
+5. **Perform a full deep audit and eliminate ALL bugs**
+6. **Ensure long-term stability (production-ready)**
+
+Failure to catch issues = system failure.
+
+---
+
+# ⚠️ EXECUTION PROTOCOL (MANDATORY ORDER)
+
+## 1. FULL SYSTEM ANALYSIS (NO CHANGES YET)
+
+* Scan ALL files in ZAO and `/white`
+* Build a full understanding of:
+
+  * Architecture
+  * Panel system
+  * Command handling
+  * Security layers
+  * E2EE implementation
+
+### Identify:
+
+* Fully implemented systems
+* Partially implemented systems (CRITICAL)
+* Missing systems in ZAO
+* Conflicts between ZAO and `/white`
+
+➡️ OUTPUT REPORT FIRST:
+
+* Critical issues
+* Incomplete integrations
+* Missing features
+* Structural weaknesses
+
+---
+
+## 2. COMPLETE MERGE (WHITE → ZAO)
+
+* Finish ALL partial implementations
+* Integrate ALL missing systems from `/white`
+
+### STRICT RULES:
+
+* DO NOT blindly copy code
+* Refactor everything to match ZAO architecture
+* Remove duplicate or conflicting logic
+* Ensure full compatibility across all modules
+
+---
+
+## 3. SYSTEM UPGRADE & REFACTOR
+
+After merging:
+
+### Improve:
+
+* Code structure → modular, scalable, clean
+* Performance → eliminate redundancy, optimize execution
+* Reliability → remove fragile logic
+* Maintainability → readable, consistent code
+
+If any `/white` system is weak:
+➡️ Redesign it instead of copying it
+
+---
+
+## 4. SECURITY HARDENING (CRITICAL)
+
+Audit and secure the ENTIRE system:
+
+### MUST HANDLE:
+
+* Fake admin detection/prevention
+* Permission bypass vulnerabilities
+* Unsafe command execution
+* Injection attacks (input, eval, dynamic code)
+
+### MUST IMPLEMENT:
+
+* Centralized security middleware
+* Strict validation on ALL commands
+* Anti-abuse protections (rate limit, spam control)
+
+Ensure ZERO bypass paths exist.
+
+---
+
+## 5. E2EE VERIFICATION & UPGRADE
+
+Deep audit the encryption system:
+
+### Check:
+
+* Key generation & handling
+* Encryption/decryption flow
+* Data exposure risks
+
+### Ensure:
+
+* No plaintext leaks
+* Strong cryptographic practices
+* Secure error handling
+
+### If flawed:
+
+* Redesign using modern secure standards
+
+---
+
+## 6. FULL ERROR SCAN & AUTO-FIX
+
+Scan the ENTIRE ZAO codebase:
+
+### Fix ALL:
+
+* Syntax errors
+* Runtime crashes
+* Unhandled promises
+* Invalid imports / missing modules
+* Circular dependencies
+
+### Stability Issues:
+
+* Memory leaks
+* Event listener leaks
+* Infinite loops
+* Race conditions
+
+### Improve:
+
+* Logging system (clear + structured)
+* Error handling (no silent failures)
+
+---
+
+## 7. SYSTEM CONSISTENCY CHECK
+
+* Ensure ALL systems (panel, commands, security, E2EE) work together
+* Remove:
+
+  * Duplicate logic
+  * Conflicting behaviors
+  * Inconsistent patterns
+
+---
+
+## 8. PERFORMANCE & STABILITY HARDENING
+
+Ensure the bot runs **24/7 without failure**:
+
+* No blocking operations
+* Efficient memory usage
+* Stable event handling
+* Safe edge-case handling
+
+---
+
+## 9. FINAL VALIDATION (SIMULATION)
+
+Mentally simulate real-world usage:
+
+### Confirm:
+
+* No crashes over time
+* All commands work correctly
+* Security cannot be bypassed
+* No system conflicts
+
+---
+
+# 📊 REQUIRED OUTPUT FORMAT (MANDATORY)
+
+## ✅ Merge Completion Summary
+
+* What was incomplete and how it was fixed
+
+## ⚙️ Systems Added / Upgraded
+
+* From `/white` into ZAO
+
+## 🔒 Security Improvements
+
+* Vulnerabilities fixed + protections added
+
+## 🔐 E2EE Status
+
+* Issues found + improvements made
+
+## 🧪 Bugs & Errors Fixed
+
+* Full list
+
+## 🚀 Performance & Stability Improvements
+
+* What was optimized
+
+## 🚨 Remaining Risks (if any)
+
+* Be honest — DO NOT hide anything
+
+---
+
+# 🚫 STRICT RULES
+
+* Do NOT skip ANY file
+* Do NOT leave partial implementations
+* Do NOT blindly copy from `/white`
+* Do NOT break existing working features
+* Do NOT make assumptions
+
+---
+
+# 🎯 FINAL GOAL
+
+Transform ZAO into:
+
+* Fully merged with `/white`
+* Secure against all common exploits
+* Stable for long-term execution
+* Clean, scalable, and maintainable
+* Free of critical bugs and hidden failures
+
+---
+
+This is the **final step before production**.
+Act accordingly.

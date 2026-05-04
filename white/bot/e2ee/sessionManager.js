@@ -17,7 +17,16 @@ const {
     parseHandshake
 } = require("./signalProtocol");
 const { encodePayload, decodePayload } = require("./crypto");
-const { log } = global.utils || { log: console };
+
+// FIX: global.utils may not be set when this module first loads (race with ZAO.js
+// initialisation). Use a lazy getter so we always resolve against the live value.
+function _log(...args) {
+  try {
+    const utils = global.utils;
+    if (utils && typeof utils.log === "function") return utils.log(...args);
+  } catch (_) {}
+  console.log(...args);
+}
 
 /**
  * Check if a message body contains an E2EE payload
@@ -35,11 +44,10 @@ function handleHandshake(senderID, payloadText) {
         const bundle = parseHandshake(payloadText);
         if (!bundle) return { success: false, error: "Invalid handshake bundle" };
 
-        // Bot is Party B — compute shared secret from A's bundle
-        const { masterSecret } = x3dhRespond(bundle, { iv: "0".repeat(24), ciphertext: "", tag: "0".repeat(32) });
-
-        // Actually for handshake-only, we just store the bundle and compute master secret
-        // The x3dhRespond expects to decrypt a message too — let's do it properly:
+        // FIX: removed dead x3dhRespond() call that was called with dummy zeroed
+        // ciphertext/iv/tag — its result was never used and could throw on strict
+        // validation. The X3DH math is correctly re-implemented below using the
+        // component DH operations from crypto.js directly.
         const spk = keyStore.getSignedPreKey();
         const { computeSharedSecret, hkdf, generateKeyPair } = require("./crypto");
         const IK_B = keyStore.getIdentityPrivateKey();

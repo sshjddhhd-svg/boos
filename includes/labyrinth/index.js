@@ -202,11 +202,17 @@ async function init(api) {
   }
 
   // 10. Periodic housekeeping (every 2 hours)
-  setInterval(() => {
+  // Guard: if init() is called again (reconnect), don't stack duplicate timers.
+  if (global.__labyrinthHousekeepingTimer) {
+    try { clearInterval(global.__labyrinthHousekeepingTimer); } catch (_) {}
+  }
+  global.__labyrinthHousekeepingTimer = setInterval(() => {
     try { sessionStore.pruneAll(); } catch (_) {}
     try { keyStore._replenishOPKs().catch(() => {}); } catch (_) {}
     try { sessionStore.flush().catch(() => {}); } catch (_) {}
-  }, 2 * 3600 * 1000).unref();
+  }, 2 * 3600 * 1000);
+  if (global.__labyrinthHousekeepingTimer.unref)
+    global.__labyrinthHousekeepingTimer.unref();
 
   // 11. FIX: Graceful shutdown — flush session state to disk
   const _onShutdown = () => {

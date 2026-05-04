@@ -7,7 +7,7 @@
 const crypto = require("crypto");
 
 const CURVE = "prime256v1"; // P-256 (same as used in Signal Protocol web)
-const KDF_ITERATIONS = 100000;
+const KDF_ITERATIONS = 210_000;
 const KDF_KEYLEN = 32;
 const KDF_DIGEST = "sha256";
 const AES_ALGO = "aes-256-gcm";

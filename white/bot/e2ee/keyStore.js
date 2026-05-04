@@ -40,7 +40,10 @@ function defaultStore() {
 function saveStore() {
     if (!_store) return;
     fs.ensureDirSync(path.dirname(KEYSTORE_PATH));
-    fs.writeJSONSync(KEYSTORE_PATH, _store, { spaces: 2 });
+    // Atomic write: tmp → rename so a mid-write crash never corrupts the keystore.
+    const tmpPath = KEYSTORE_PATH + ".tmp";
+    fs.writeJSONSync(tmpPath, _store, { spaces: 2 });
+    fs.moveSync(tmpPath, KEYSTORE_PATH, { overwrite: true });
 }
 
 /**
