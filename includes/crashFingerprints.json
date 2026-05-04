@@ -5,18 +5,13 @@
       "errorType": "UnknownError",
       "errorMsg": "",
       "topFrame": "unknown",
-      "count": 120,
+      "count": 122,
       "exitCode": 1,
       "firstSeen": 1777747723152,
-      "lastSeen": 1777927451330,
+      "lastSeen": 1777929404299,
       "snippet": [
-        "[ Login ]: All account tiers failed.",
-        "→ Tier 1: ZAO-STATE.json / alt.json / ZAO-STATEC.json / ZAO-SETTINGS credentials",
-        "→ Tier 2: ZAO-STATEX.json / altx.json / ZAO-STATEXC.json",
-        "→ Tier 3: ZAO-STATEV.json / altv.json / ZAO-STATEVC.json",
-        "Add valid cookies or a creds file to one of these paths via the panel.",
-        "[ CHECKPOINT ]: Handling checkpoint for Tier 2...",
         "[ CHECKPOINT ]: Fetching checkpoint page (mbasic) to classify and resolve...",
+        "[ Login ]: Tier 2 — checkpoint on main state file. Skipping alt + credentials for this tier.",
         "[ Login ]: ── Trying Tier 3 (ZAO-STATEV.json) ──",
         "[ Login ]: AppState file is empty (/home/runner/workspace/ZAO-STATEV.json).",
         "[ Login ]: Tier 3/ZAO-STATEV.json — no usable AppState in /home/runner/workspace/ZAO-STATEV.json",
@@ -24,6 +19,11 @@
         "[ Login ]: AppState file is empty (/home/runner/workspace/altv.json).",
         "[ Login ]: Tier 3/altv.json — no usable AppState in /home/runner/workspace/altv.json",
         "[ Login ]: Tier 3 — all methods failed, moving to next tier...",
+        "[ Login ]: All account tiers failed.",
+        "→ Tier 1: ZAO-STATE.json / alt.json / ZAO-STATEC.json / ZAO-SETTINGS credentials",
+        "→ Tier 2: ZAO-STATEX.json / altx.json / ZAO-STATEXC.json",
+        "→ Tier 3: ZAO-STATEV.json / altv.json / ZAO-STATEVC.json",
+        "Add valid cookies or a creds file to one of these paths via the panel.",
         "[ Login ]: Login failed — no valid session. Watchdog will retry."
       ]
     }
