@@ -7,7 +7,6 @@
     "autoClean": true,
     "adminOnly": false,
     "keyAdminOnly": "ZAO_X",
-
     "humanTyping": {
         "enable": true,
         "minDelay": 1200,
@@ -17,11 +16,10 @@
         "nightModeMultiplier": 2.4,
         "thinkingPauseChance": 0.24,
         "thinkingPauseMs": 1600,
-        "correctionChance": 0.20,
+        "correctionChance": 0.2,
         "arabicCharsPerSecond": 7,
         "_note": "v4 SAFE — natural human-like timing restored after account ban in 15min with v3 FAST. minDelay 1200ms (was 400ms), maxDelay 4800ms (was 2200ms), charsPerSecond 10 (was 16 — humans type 7-12 CPS on mobile), thinkingPauseChance 0.24 (was 0.08), thinkingPauseMs 1600ms (was 600ms). Attachment delay restored to 1.8-4s. NEVER reduce below these values."
     },
-
     "humanSim": {
         "enable": true,
         "firstCycleMinMin": 12,
@@ -44,7 +42,6 @@
         "searchTerms": [],
         "_note": "Human Activity Simulator v4 TUNED — more conservative for old accounts. firstCycle raised to 12-22min (cold start buffer). cycleMin/Max raised to 28-58min (longer between activity bursts). maxActionsPerCycle reduced 3→2. interAction delays widened to 12-45s. These settings reduce the pattern-regularity detection signal."
     },
-
     "mqttHealthCheck": {
         "enable": true,
         "silentTimeoutMinutes": 8,
@@ -58,7 +55,6 @@
         "notifyAdmins": true,
         "_note": "v2 UPGRADED — double-confirm (60s) before restart to eliminate false trips. Network probe pre-check avoids wasted relogins on Replit blips. Auto-resets restartCount after 20 min of healthy MQTT. maxRestarts raised to 8."
     },
-
     "notiWhenListenMqttError": {
         "minIntervalMinutes": 10,
         "telegram": {
@@ -72,14 +68,12 @@
         },
         "_note": "Pushes session-expired / listener errors to Telegram and/or Discord webhook. Throttled. Channels stay disabled until enable=true and credentials are filled."
     },
-
     "autoUptime": {
         "enable": false,
         "url": "",
         "intervalSeconds": 180,
         "_note": "Optional external-URL ping for free hosts (Render/Glitch/Replit deploys). Leave url blank to auto-detect from REPLIT_DEV_DOMAIN / REPL_SLUG. Off by default — Main.js already pings localhost every 10 s."
     },
-
     "autoLock": {
         "enable": true,
         "maxCommands": 15,
@@ -90,34 +84,32 @@
         "notifyAdmins": true,
         "_note": "v2 UPGRADED — per-sender sub-rate-limit (10 cmds/20s) warns before global lock triggers. Progressive global lockout: 1st=10min, 2nd=20min, 3rd+=40min. Distinct raider IDs logged on each lock."
     },
-
     "reactUnsend": {
         "enable": true,
         "onlyAdmin": true,
-        "emojis": ["😡", "😠"],
+        "emojis": [
+            "😡",
+            "😠"
+        ],
         "_note": "React to any bot message with these emojis to unsend it. onlyAdmin=true means only ADMINBOT IDs can trigger it."
     },
-
     "whiteListMode": {
         "enable": false,
         "whiteListIds": [],
         "_note": "If enabled, only users whose IDs are in whiteListIds can use the bot."
     },
-
     "whiteListModeThread": {
         "enable": false,
         "whiteListThreadIds": [],
         "_note": "If enabled, only threads whose IDs are in whiteListThreadIds can use the bot."
     },
-
     "intervalGetNewCookieMinutes": 1440,
     "commandDisabled": [],
     "data": {
-      "type": "sqlite",
-      "uriMongodb": ""
+        "type": "sqlite",
+        "uriMongodb": ""
     },
     "eventDisabled": [],
-
     "OTPKEY": "",
     "BOTNAME": "✺ ⚆  -- ➢ ZAO✸  ⟽  ",
     "PREFIX": ".",
@@ -127,7 +119,7 @@
         "100000422915498",
         "61580909023665",
         "61566669951133",
-        "61573327406251", 
+        "61573327406251",
         "61563569887283"
     ],
     "BOTID": "",
@@ -156,11 +148,11 @@
     "AutoPendingGroupChat": "disable",
     "AutoBioStatus": "enable",
     "AutoBioStatusSetPerHour": "1",
-    "BioStatus": "Prefix:[♕] \n made by: ⋕ 𝗖𝗿͡𝗲𝗮͜𝘁𝗼𝗿 ‹〄› 𝐒𝖆̶𝖎̶ ₰", 
+    "BioStatus": "Prefix:[♕] \n made by: ⋕ 𝗖𝗿͡𝗲𝗮͜𝘁𝗼𝗿 ‹〄› 𝐒𝖆̶𝖎̶ ₰",
     "AutoLeave": "disable",
     "RandomRedditMemes": "disable",
     "RandomRedditMemesSendPerHour": "1",
-    "creator":"⋕ 𝗖𝗿͡𝗲𝗮͜𝘁𝗼𝗿 ‹〄› 𝐒𝖆̶𝖎̶ ₰",
+    "creator": "⋕ 𝗖𝗿͡𝗲𝗮͜𝘁𝗼𝗿 ‹〄› 𝐒𝖆̶𝖎̶ ₰",
     "Uptimelogs": true,
     "DATABASE": {
         "sqlite": {
@@ -204,7 +196,6 @@
         "sendWindowLimit": 12,
         "sqliteCacheFile": "cache/nkx-cache.json"
     },
-
     "e2ee": {
         "enabled": false,
         "autoEncryptDMs": true,
@@ -213,7 +204,6 @@
         "announcePublicKey": true,
         "_note": "Legacy X25519 ECDH + HKDF + AES-256-GCM. Use labyrinth block below for the full Signal Protocol system."
     },
-
     "labyrinth": {
         "enabled": true,
         "pin": "",
@@ -221,9 +211,9 @@
         "sessionFile": "data/labyrinth-sessions.json",
         "autoHandshake": true,
         "announceReady": true,
-        "_note": "Signal Protocol E2EE (Facebook Labyrinth-style). pin protects the identity private key with PBKDF2+AES-256-GCM — set a strong PIN to secure keys at rest. autoHandshake=true means the bot automatically completes X3DH handshakes. Messages are encrypted with the Double Ratchet algorithm (AES-256-GCM + HMAC-SHA256). MQTT E2EE patch intercepts &&;) / 000000 messages and attempts decryption. Commands: .e2ee bundle | handshake | send | status | drop | list"
+        "_note": "Signal Protocol E2EE (Facebook Labyrinth-style). pin protects the identity private key with PBKDF2+AES-256-GCM — set a strong PIN to secure keys at rest. autoHandshake=true means the bot automatically completes X3DH handshakes. Messages are encrypted with the Double Ratchet algorithm (AES-256-GCM + HMAC-SHA256). MQTT E2EE patch intercepts &&;) / 000000 messages and attempts decryption. Commands: .e2ee bundle | handshake | send | status | drop | list",
+        "enable": true
     },
-
     "stealthMode": {
         "enabled": true,
         "nightModeStart": 1,
@@ -240,20 +230,20 @@
         "mirrorReactions": false,
         "_note": "TUNED v2 — burstThreshold lowered 5→4 (trips sooner). burstWindowMs explicit (30s). burstCooldownMs raised 8000→14000ms (longer cooldown after burst). readReceiptDelay raised 1500→2500ms (more human). mirrorReactions explicit false (was a known ban vector)."
     },
-
     "stealth": {
         "enable": true,
         "sleepHourStart": 1,
-        "sleepHourEnd": 6,
+        "sleepHourEnd": 8,
+        "warmupMinutes": 15,
+        "_note": "Stealth Engine V2 — 10-layer human camouflage (presence cycling, page browsing, mark-read simulation, sleep mode, UA rotation, action jitter, outgoing throttle, HTTP fingerprinting, warmup mode, typing simulation). sleepHour* uses config.timeZone. warmupMinutes = minimal activity period after restart.",
         "outgoingThrottle": {
-            "enable": true,
-            "maxPerThread": 12,
+            "maxPerThread": 8,
             "threadWindowMinutes": 5,
-            "maxGlobal": 40,
+            "maxGlobal": 25,
             "globalWindowMinutes": 10,
-            "coolingMinSeconds": 15,
-            "coolingMaxSeconds": 80,
-            "_note": "Message throttling: max 12 msgs/thread/5min, max 40 msgs global/10min. Admin IDs exempt."
+            "coolingMinSeconds": 20,
+            "coolingMaxSeconds": 120,
+            "_note": "Layer 7 — per-thread and global message rate limits. Tightened: maxPerThread 12→8, maxGlobal 40→25, coolingMax 80→120s. Bot will pause and retry when limits are approached."
         },
         "burstCooling": {
             "enable": true,
@@ -261,10 +251,9 @@
             "triggerWindowMinutes": 25,
             "coolingMinMinutes": 2,
             "coolingMaxMinutes": 6,
-            "_note": "Burst cooling: after 3 global-limit fires in 25min, pause all sends for 2-6min"
+            "_note": "Forced silence when global limit fires 3+ times in 25 min — prevents detection from sustained high-volume activity."
         }
     },
-
     "security": {
         "enable": true,
         "minMessageDelayMs": 1200,
@@ -276,25 +265,22 @@
         "enableGracefulShutdown": true,
         "_note": "Core security: validates state files, ensures message delays, protects cookies from corruption"
     },
-
     "humanLike": {
         "enable": true,
         "chanceReact": 0.05,
-        "chanceMarkRead": 0.40,
+        "chanceMarkRead": 0.4,
         "minTypingMs": 800,
         "maxTypingMs": 2800,
         "_note": "Human-like behavior: 5% react to messages, 40% mark threads read, typing indicators before sends"
     },
-
     "antispam": {
         "enable": true,
         "maxMessages": 6,
         "timeWindowSeconds": 8,
         "warnBeforeAction": true,
         "action": "kick",
-        "_note": "Per-user spam protection: max 6 msgs/8s in groups. Warns first, then kicks."
+        "_note": "Anti-spam: warn then kick users who send >maxMessages in timeWindowSeconds. action: 'kick' or 'warn'. Admins (ADMINBOT) are always exempt."
     },
-
     "watchdog": {
         "enable": true,
         "maxRestarts": 20,
@@ -449,55 +435,17 @@
         "notiMaxIntervalMin": 180,
         "_note": "pingMin/MaxIntervalMin widened to 10-25 min (human-like browse cadence). enableNotificationVisit disabled — adds GraphQL detection surface with little benefit."
     },
-
     "motorSafeSend": {
         "hardMinMs": 5000,
         "_note": "Absolute minimum interval (ms) between motor messages per thread. Raise if you get spam flags, lower for faster motors. Default: 5000 (5s)."
     },
-
-    "stealth": {
-        "enable": true,
-        "sleepHourStart": 1,
-        "sleepHourEnd": 8,
-        "warmupMinutes": 15,
-        "_note": "Stealth Engine V2 — 10-layer human camouflage (presence cycling, page browsing, mark-read simulation, sleep mode, UA rotation, action jitter, outgoing throttle, HTTP fingerprinting, warmup mode, typing simulation). sleepHour* uses config.timeZone. warmupMinutes = minimal activity period after restart.",
-        "outgoingThrottle": {
-            "maxPerThread": 8,
-            "threadWindowMinutes": 5,
-            "maxGlobal": 25,
-            "globalWindowMinutes": 10,
-            "coolingMinSeconds": 20,
-            "coolingMaxSeconds": 120,
-            "_note": "Layer 7 — per-thread and global message rate limits. Tightened: maxPerThread 12→8, maxGlobal 40→25, coolingMax 80→120s. Bot will pause and retry when limits are approached."
-        },
-        "burstCooling": {
-            "enable": true,
-            "triggerCount": 3,
-            "triggerWindowMinutes": 25,
-            "coolingMinMinutes": 2,
-            "coolingMaxMinutes": 6,
-            "_note": "Forced silence when global limit fires 3+ times in 25 min — prevents detection from sustained high-volume activity."
-        }
-    },
-
     "dmLock": {
         "_note": "DM Lock is controlled by the root allowInbox flag. Set allowInbox=false to block all non-admin private messages. dmLock.js tracks abuse attempts automatically."
     },
-
     "aiUsers": {
         "file": "data/ai-users.json",
         "_note": "قاعدة بيانات شخصيات المستخدمين — تعديلها مباشرة في data/ai-users.json بدون إعادة تشغيل البوت."
     },
-
-    "antispam": {
-        "enable": true,
-        "maxMessages": 6,
-        "timeWindowSeconds": 8,
-        "warnBeforeAction": true,
-        "action": "kick",
-        "_note": "Anti-spam: warn then kick users who send >maxMessages in timeWindowSeconds. action: 'kick' or 'warn'. Admins (ADMINBOT) are always exempt."
-    },
-
     "antiflood": {
         "enable": false,
         "sameMessageThreshold": 4,
@@ -509,24 +457,35 @@
         "violationExpireMin": 30,
         "_note": "v2 REBUILT — OFF by default (enable=true to activate). Now uses Levenshtein similarity detection (similarityThreshold 0.82 = 82% similar triggers flood). sameMessageThreshold raised 3→4 (less false positives). timeWindowSeconds raised 6→10s. silentMode=true (no warning message, avoids extra API calls). violationExpireMin=30 resets violation counter after 30min. Escalating: 1st=delete, 2nd=delete, 3rd+=delete+kick (if kickOnFlood)."
     },
-
     "antiImpersonation": {
         "enable": true,
         "_note": "Anti-impersonation: detects users who change their nickname to impersonate admins/bot/authority roles (e.g. '[ADMIN]', '[BOT]', '[OWNER]'). Reverts nickname and warns the group."
     },
-
     "groupLocks": {
         "_note": "Group nick locks are controlled per-thread via the grouplock command. Protected nicknames are stored in thread data under groupLocks.protectedNicks."
     },
-
     "extremismFilter": {
         "enable": true,
         "_note": "Auto-leave groups that contain extremist/threat trigger phrases in messages or group names.",
         "triggers": []
     },
-
     "badwords": {
         "_note": "Bad words filter — per-group settings stored in thread data. Use /badwords commands to manage. This section is for global defaults.",
         "globalEnable": false
+    },
+    "humanStealth": {
+        "enable": true
+    },
+    "antiSpam": {
+        "enable": false
+    },
+    "rateLimit": {
+        "enable": false
+    },
+    "antiSuspension": {
+        "enable": false
+    },
+    "accountRotation": {
+        "enable": false
     }
 }
