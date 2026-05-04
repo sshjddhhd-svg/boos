@@ -815,9 +815,60 @@ tr:hover td{background:rgba(255,255,255,.02)}
 
     <!-- ════════ SMART DEPLOY ════════ -->
     <div class="page" id="page-smartdeploy">
-      <div class="page-header"><div class="page-title">🚀 Smart Deploy</div><div class="page-sub">إنشاء ومتابعة نسخ النظام</div></div>
+      <div class="page-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div><div class="page-title">🚀 Smart Deploy</div><div class="page-sub">Push to GitHub — إنشاء نسخ — استعادة</div></div>
+        <button class="btn btn-outline btn-sm" onclick="loadGitStatus();loadSnapshots()">🔁 تحديث</button>
+      </div>
+
+      <!-- ── GITHUB PUSH ── -->
+      <div class="card" style="border-color:rgba(247,37,133,.22)">
+        <div class="card-header">
+          <div class="card-title">🐙 Push to GitHub</div>
+          <div id="gitRepoBadge" style="font-size:.76rem;color:var(--text3)">جارٍ التحميل...</div>
+        </div>
+
+        <!-- Git status -->
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+          <span style="font-size:.8rem;color:var(--text3)">الفرع:</span>
+          <span class="badge badge-blue" id="gitBranch">—</span>
+          <span style="font-size:.8rem;color:var(--text3);margin-right:6px">التغييرات:</span>
+          <span class="badge" id="gitChangedBadge" style="background:rgba(245,158,11,.14);color:#fcd34d;border:1px solid rgba(245,158,11,.3)">—</span>
+          <button class="btn btn-outline btn-sm" style="margin-right:auto" onclick="loadGitStatus()">🔁 فحص</button>
+        </div>
+
+        <!-- Recent commits -->
+        <div id="gitRecentBox" class="git-box" style="display:none"></div>
+
+        <!-- Changed files -->
+        <div id="gitChangedBox" style="margin-bottom:10px;display:none">
+          <div style="font-size:.76rem;font-weight:700;color:var(--text3);margin-bottom:5px">الملفات المتغيرة:</div>
+          <div id="gitChangedFiles" style="font-family:monospace;font-size:.74rem;background:#030712;border:1px solid var(--border);border-radius:8px;padding:10px;max-height:140px;overflow-y:auto;line-height:1.8"></div>
+        </div>
+
+        <!-- Commit message + push -->
+        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+          <input type="text" class="form-control" id="commitMsg"
+            placeholder="رسالة الـ commit — مثال: feat: إضافة أمر جديد"
+            style="flex:1;min-width:200px"
+            onkeydown="if(event.key==='Enter')gitPush()"/>
+          <button class="btn btn-primary" id="pushBtn" onclick="gitPush()">
+            ⬆️ Push
+          </button>
+        </div>
+
+        <!-- Push result -->
+        <div id="pushResult" style="display:none;border-radius:9px;padding:11px 13px;font-size:.82rem;line-height:1.8"></div>
+
+        <!-- Action row -->
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:10px;border-top:1px solid var(--border)">
+          <button class="btn btn-outline btn-sm" onclick="toggleGitHistory()">📜 آخر الـ Commits</button>
+          <button class="btn btn-danger btn-sm" onclick="confirmGitRevert()" id="revertBtn">↩️ Revert آخر commit</button>
+        </div>
+      </div>
+
+      <!-- ── SNAPSHOT CREATE ── -->
       <div class="card">
-        <div class="card-header"><div class="card-title">📸 إنشاء نسخة جديدة</div></div>
+        <div class="card-header"><div class="card-title">📸 إنشاء نسخة محلية</div></div>
         <p style="font-size:.81rem;color:var(--text3);margin-bottom:12px">احفظ لقطة من حالة النظام الحالية للعودة إليها لاحقاً.</p>
         <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
           <input type="text" class="form-control" id="deployLabel" placeholder="اسم النسخة (اختياري)" style="flex:1;min-width:160px"/>
@@ -1072,7 +1123,7 @@ function onPageEnter(page) {
   else if (page === 'jsonconfig') loadJsonConfig();
   else if (page === 'devhub') {}
   else if (page === 'fileexplorer') loadFileTree();
-  else if (page === 'smartdeploy') loadSnapshots();
+  else if (page === 'smartdeploy') { loadGitStatus(); loadSnapshots(); }
   else if (page === 'cmdexec') loadCmdExecList();
   else if (page === 'keysettings') loadKeySettings();
 }
@@ -1844,6 +1895,149 @@ async function saveFile() {
 function copyFileContent() {
   const content = document.getElementById('fileEditor').value;
   navigator.clipboard.writeText(content).then(() => toast('✅ تم النسخ', 'success'));
+}
+
+// ══════════════════════════════════
+//  GIT / GITHUB PUSH
+// ══════════════════════════════════
+let _gitHistoryVisible = false;
+
+async function loadGitStatus() {
+  const [status, cfg] = await Promise.all([
+    api('/api/devcenter/git-status'),
+    api('/api/devcenter/config')
+  ]);
+
+  // Repo badge
+  const repoBadge = document.getElementById('gitRepoBadge');
+  if (repoBadge && cfg) {
+    if (cfg.githubRepo) {
+      repoBadge.innerHTML = `<a href="https://github.com/${escHtml(cfg.githubRepo)}" target="_blank" style="color:var(--pink);text-decoration:none">🔗 ${escHtml(cfg.githubRepo)}</a>`;
+    } else {
+      repoBadge.innerHTML = '<span style="color:#f87171">⚠️ المستودع غير مُعيَّن — اذهب إلى المفاتيح والرموز</span>';
+    }
+  }
+
+  if (!status || !status.ok) {
+    setEl('gitBranch', 'خطأ');
+    setEl('gitChangedBadge', '—');
+    return;
+  }
+
+  // Branch
+  setEl('gitBranch', status.branch || 'main');
+
+  // Changed files
+  const changedLines = (status.status || '').split('\n').filter(Boolean);
+  const changedBadge = document.getElementById('gitChangedBadge');
+  if (changedBadge) {
+    if (changedLines.length === 0) {
+      changedBadge.textContent = '✅ لا تغييرات';
+      changedBadge.style.background = 'rgba(16,185,129,.14)';
+      changedBadge.style.color = '#6ee7b7';
+      changedBadge.style.borderColor = 'rgba(16,185,129,.3)';
+    } else {
+      changedBadge.textContent = `${changedLines.length} ملف متغير`;
+      changedBadge.style.background = 'rgba(245,158,11,.14)';
+      changedBadge.style.color = '#fcd34d';
+      changedBadge.style.borderColor = 'rgba(245,158,11,.3)';
+    }
+  }
+
+  // Changed files list
+  const changedBox = document.getElementById('gitChangedBox');
+  const changedFiles = document.getElementById('gitChangedFiles');
+  if (changedLines.length > 0 && changedBox && changedFiles) {
+    changedBox.style.display = '';
+    changedFiles.innerHTML = changedLines.map(l => {
+      const type = l.slice(0, 2).trim();
+      const file = escHtml(l.slice(3));
+      const color = type === 'M' ? '#fcd34d' : type === 'A' ? '#6ee7b7' : type === 'D' ? '#f87171' : '#93c5fd';
+      const label = type === 'M' ? 'M' : type === 'A' ? 'A' : type === 'D' ? 'D' : type || '?';
+      return `<div><span style="color:${color};font-weight:700;min-width:18px;display:inline-block">${label}</span> ${file}</div>`;
+    }).join('');
+  } else if (changedBox) {
+    changedBox.style.display = 'none';
+  }
+
+  // Recent commits (only shown when toggled)
+  const recentBox = document.getElementById('gitRecentBox');
+  if (recentBox && status.recentCommits) {
+    recentBox.textContent = status.recentCommits;
+    if (_gitHistoryVisible) recentBox.style.display = '';
+  }
+}
+
+function toggleGitHistory() {
+  _gitHistoryVisible = !_gitHistoryVisible;
+  const box = document.getElementById('gitRecentBox');
+  if (box) box.style.display = _gitHistoryVisible ? '' : 'none';
+}
+
+async function gitPush() {
+  const msgInput = document.getElementById('commitMsg');
+  const msg = msgInput?.value?.trim();
+  if (!msg) { toast('أدخل رسالة الـ commit أولاً', 'error'); return; }
+
+  const btn = document.getElementById('pushBtn');
+  const resultEl = document.getElementById('pushResult');
+  btn.disabled = true;
+  btn.textContent = '⏳ جارٍ الرفع...';
+  resultEl.style.display = 'none';
+
+  const r = await api('/api/devcenter/commit', { message: msg });
+
+  btn.disabled = false;
+  btn.textContent = '⬆️ Push';
+
+  if (r?.ok) {
+    const isNoop = r.noop;
+    resultEl.style.display = '';
+    if (isNoop) {
+      resultEl.style.background = 'rgba(59,130,246,.08)';
+      resultEl.style.border = '1px solid rgba(59,130,246,.25)';
+      resultEl.innerHTML = `<div style="color:#93c5fd">ℹ️ ${escHtml(r.message)}</div>`;
+      toast('ℹ️ لا توجد تغييرات للرفع', 'info');
+    } else {
+      resultEl.style.background = 'rgba(16,185,129,.08)';
+      resultEl.style.border = '1px solid rgba(16,185,129,.25)';
+      resultEl.innerHTML = `
+        <div style="color:#6ee7b7;font-weight:700;margin-bottom:6px">✅ تم الرفع بنجاح!</div>
+        <div style="color:var(--text2)">📌 ${escHtml(r.message)}</div>
+        ${r.commit ? `<div style="font-family:monospace;font-size:.76rem;color:var(--text3);margin-top:4px">${escHtml(r.commit)}</div>` : ''}`;
+      toast('✅ تم الـ Push بنجاح!', 'success');
+      msgInput.value = '';
+      // Refresh git status
+      setTimeout(loadGitStatus, 800);
+    }
+  } else {
+    resultEl.style.display = '';
+    resultEl.style.background = 'rgba(239,68,68,.08)';
+    resultEl.style.border = '1px solid rgba(239,68,68,.25)';
+    const errMsg = r?.error || 'فشل الرفع';
+    const isConfig = errMsg.includes('token') || errMsg.includes('repository');
+    resultEl.innerHTML = `
+      <div style="color:#f87171;font-weight:700;margin-bottom:5px">❌ فشل الرفع</div>
+      <div style="color:#fca5a5;font-size:.8rem">${escHtml(errMsg)}</div>
+      ${isConfig ? `<div style="margin-top:8px"><button class="btn btn-outline btn-sm" onclick="showPage('keysettings')" style="font-size:.76rem">⚙️ إعداد GitHub Token والمستودع</button></div>` : ''}`;
+    toast('❌ ' + errMsg.slice(0, 60), 'error');
+  }
+}
+
+async function confirmGitRevert() {
+  const recentBox = document.getElementById('gitRecentBox');
+  const lastCommit = recentBox?.textContent?.split('\n')[0] || 'آخر commit';
+  if (!confirm(`↩️ Revert آخر commit؟\n\n${lastCommit}\n\nسيتم إنشاء commit جديد يعكس هذا التغيير.`)) return;
+  const btn = document.getElementById('revertBtn');
+  btn.disabled = true; btn.textContent = '⏳ جارٍ...';
+  const r = await api('/api/devcenter/revert', {});
+  btn.disabled = false; btn.textContent = '↩️ Revert آخر commit';
+  if (r?.ok) {
+    toast('✅ تم الـ Revert: ' + (r.lastCommit || ''), 'success');
+    setTimeout(loadGitStatus, 800);
+  } else {
+    toast('❌ فشل الـ Revert: ' + (r?.error || ''), 'error');
+  }
 }
 
 // ══════════════════════════════════
