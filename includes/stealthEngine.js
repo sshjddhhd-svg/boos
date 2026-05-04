@@ -7,7 +7,7 @@
  *  - Burst protection: sliding-window throttles responses when many messages arrive rapidly
  *  - Adaptive jitter: response jitter scales UP with burst frequency — the busier a thread
  *    the longer the random pause, making busy-group behaviour look more human
- *  - Minimum response gap (250 ms floor): never reply in sub-human-fast time
+ *  - Minimum response gap (1200 ms floor): never reply in sub-human-fast time
  *  - Night-mode awareness: quieter behavior during configured night hours
  *  - Read-receipt randomization: delays/randomizes autoMarkRead timing
  *  - Per-thread response jitter: each thread gets unique response timing
@@ -65,8 +65,10 @@ const MODERN_USER_AGENTS = [
 ];
 
 // ── Minimum human response time (ms) ─────────────────────────────────────────
-// A real human cannot physically read and act on a message in under 250 ms.
-const MIN_RESPONSE_GAP_MS = 250;
+// A human needs time to read the message AND then physically type/tap.
+// 250 ms was unrealistically fast — matches a machine, not a person.
+// 1200 ms aligns with humanTyping.js minDelay and antiSuspension.messageDelayMs.
+const MIN_RESPONSE_GAP_MS = 1200;
 
 function getCfg() {
   return global.config?.stealthMode || {};

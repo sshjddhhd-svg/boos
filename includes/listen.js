@@ -402,7 +402,20 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
           // ── Human Activity Simulator — record real activity ────────────────
           try {
             const hs = require('./HumanActivitySimulator');
-            if (typeof hs.recordRealActivity === 'function') hs.recordRealActivity();
+            if (typeof hs.recordRealActivity === 'function') {
+              hs.recordRealActivity(event.threadID, event.body || '');
+            }
+          } catch (_) {}
+
+          // ── humanTyping adaptive engine — prime incoming context ───────────
+          // Lets the adaptive typing engine know the length of the incoming
+          // message so the NEXT calcDelay() for this thread includes a realistic
+          // "reading time" before composing the reply.
+          try {
+            const ht = require('./humanTyping');
+            if (typeof ht.recordIncoming === 'function') {
+              ht.recordIncoming(event.threadID, event.body || '');
+            }
           } catch (_) {}
 
           try {

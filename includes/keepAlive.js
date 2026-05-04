@@ -383,7 +383,7 @@ function schedulePing() {
   const maxMin = Math.max(cfgMax, cfgMin + 1) * baseFactor;
 
   // Adaptive: if recent MQTT activity, stretch interval; if circuit tripped, suppress non-essential pings
-  const adaptive = cfg.adaptivePing || false;
+  const adaptive = cfg.adaptivePing !== false; // ON by default — opt-out via keepAlive.adaptivePing:false
   const circuitQuiet = cfg.circuitQuietMode || false;
   const recentMqttMs = Number(global.lastMqttActivity) || 0;
   const circuitTripped = (() => {
@@ -466,7 +466,7 @@ function startKeepAlive() {
   if (primingTimer) clearTimeout(primingTimer);
 
   const cfg = _loadSettings();
-  log('info', `Session keep-alive started. Adaptive: ${cfg.adaptivePing || false}, Circuit quiet: ${cfg.circuitQuietMode || false}.`);
+  log('info', `Session keep-alive started. Adaptive: ${cfg.adaptivePing !== false}, Circuit quiet: ${cfg.circuitQuietMode || false}.`);
 
   // Priming ping fires 10-30 s after login (was 30-90 s) for faster activity signal
   const primingMs = (10 + Math.floor(Math.random() * 21)) * 1000;

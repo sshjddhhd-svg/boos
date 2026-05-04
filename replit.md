@@ -6,6 +6,47 @@ ZAO is a sophisticated Facebook Messenger chatbot built on Node.js, designed for
 
 ## Recent Changes (May 2026)
 
+### Session — Adaptive humanTyping v3.0 + System Upgrades
+
+1. **`includes/humanTyping.js` — Full Adaptive Rewrite (v3.0)**
+   - Per-thread `Map` state: ring buffer of last 8 inter-response gaps → derives conversation `tempo` (fast/normal/slow)
+   - Ring buffer of last 6 incoming message lengths → scales "reading time" before reply
+   - `jitterSeed` grows when consecutive delays cluster (pattern detected by FB), widens jitter range automatically
+   - **Message classifier**: micro / emoji / quick / short / medium / question / long / long_essay / url_share / urgent / attachment — each gets its own timing profile
+   - **Adaptive CPS** (5-14 range): Arabic ratio, tempo, and message class all tune chars-per-second independently
+   - **Thinking pauses**: questions → 70% chance; emoji → 10%; long essays → 2-3 pauses; incoming message length adds proportional reading time (~8 chars/sec)
+   - **Cold-thread context-switch cost**: 0ms (< 3 min gap) → 4500ms (> 2 hours idle)
+   - **Risk multiplier**: antiSuspension circuit breaker → ×3.5; activityPressure > 0.7 → up to ×1.6
+   - **Time-of-day curve**: deep night ×2.8 → daytime ×1.0 → late night ×1.6
+   - **Hard floor raised**: `Math.max(800, ...)` (was 300ms — too low)
+   - New exports: `recordIncoming(threadID, msg)`, `getThreadProfile(threadID)` — diagnostic per-thread state snapshot
+   - Periodic stale-state eviction (threads inactive > 4 hours cleaned up)
+
+2. **`includes/HumanActivitySimulator.js` — Circuit Breaker + Adaptive Upgrades**
+   - `_runCycle()` now checks `global._antiSuspension.isCircuitBreakerTripped()` at entry — all cycles (including burst) are blocked when the circuit is tripped
+   - `recordRealActivity(threadID, messageBody)` now forwards thread context to `humanTyping.recordIncoming()` so the adaptive engine is primed on every real user message
+   - Signature is backward-compatible (args are optional)
+
+3. **`includes/stealthEngine.js` — Bug Fix**
+   - `MIN_RESPONSE_GAP_MS`: 250 → 1200 ms (was unrealistically fast — matched machine speed, not human)
+   - Docstring updated to match
+
+4. **`includes/outgoingThrottle.js` — Bug Fix**
+   - `getStatus()` default fallbacks: `maxGlobal` 40→25, `maxPerThread` 12→8 (now matches v4 SAFE settings in ZAO-SETTINGS.json)
+
+5. **`includes/keepAlive.js` — Bug Fix**
+   - `adaptivePing` is now **ON by default** (`cfg.adaptivePing !== false`) — previously defaulted to `false` meaning the intelligent stretch-on-activity logic never activated
+   - Log message corrected to match
+
+6. **`includes/listen.js` — recordIncoming Wiring**
+   - On every incoming `message` / `message_reply` event, calls `humanTyping.recordIncoming(threadID, body)` to prime the adaptive engine
+   - `recordRealActivity()` call updated to pass `threadID` and `body` to the upgraded HAS signature
+
+7. **Handler callers wired with threadID** — `includes/handle/handleCommand.js`, `handleReply.js`, `handleReaction.js`, `handleCommandEvent.js`, `includes/nkxfcaModernizer.js`:
+   - All `calcDelay(msg)` calls updated to `calcDelay(msg, _target)` so the per-thread adaptive state is populated from actual bot responses (not just the global fallback state)
+
+### Previous Changes
+
 1. **Anti-flood silent mode** — `SCRIPTS/ZAO-EVTS/antiflood.js`: Removed the `api.sendMessage` flood notification. Bot now silently deletes flood messages without announcing it in the group.
 
 2. **Faster command responses** — `includes/humanTyping.js` + `ZAO-SETTINGS.json`:

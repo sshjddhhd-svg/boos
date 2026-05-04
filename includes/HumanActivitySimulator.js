@@ -940,6 +940,23 @@ async function _runCycle(isBurst) {
     return;
   }
 
+  // ── Circuit breaker guard (antiSuspension integration) ────────────────────
+  // If the suspension circuit breaker has tripped, ALL simulated activity
+  // stops immediately — no browsing, no typing, no inbox reads — until the
+  // cooldown expires.  Burst cycles are also blocked: a tripped circuit means
+  // the account is already under scrutiny and any additional traffic is risky.
+  try {
+    const as = global._antiSuspension;
+    if (as && typeof as.isCircuitBreakerTripped === 'function' && as.isCircuitBreakerTripped()) {
+      const remMs  = typeof as.getCircuitBreakerRemainingMs === 'function'
+        ? as.getCircuitBreakerRemainingMs()
+        : 0;
+      const remMin = Math.ceil(remMs / 60000);
+      _log(`Circuit breaker TRIPPED — all activity suspended for ${remMin} more min. Skipping cycle.`);
+      return;
+    }
+  } catch (_) {}
+
   // Error backoff: if too many consecutive failures occurred, pause all cycles
   if (!isBurst && _errorBackoffUntil > Date.now()) {
     const remMin = Math.round((_errorBackoffUntil - Date.now()) / 60000);
@@ -1139,9 +1156,18 @@ function onPresenceOffline() {
   _scheduleNext();
 }
 
-function recordRealActivity() {
-  _lastRealMsgTs = Date.now();
+function recordRealActivity(threadID, messageBody) {
+  _lastRealMsgTs    = Date.now();
   _activityPressure = Math.min(1, _activityPressure + 0.08);
+  // Notify humanTyping adaptive engine so it tracks this thread's incoming pace
+  if (threadID != null) {
+    try {
+      const ht = require('./humanTyping');
+      if (typeof ht.recordIncoming === 'function') {
+        ht.recordIncoming(threadID, messageBody || 0);
+      }
+    } catch (_) {}
+  }
 }
 
 function getStatus() {

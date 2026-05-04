@@ -150,8 +150,8 @@ class OutgoingThrottle {
       globalCount:   this._global.length,
       threadCount:   this._perThread.size,
       burstFires:    this._burstFires.length,
-      maxGlobal:     cfg.maxGlobal ?? 40,
-      maxPerThread:  cfg.maxPerThread ?? 12,
+      maxGlobal:     cfg.maxGlobal ?? 25,
+      maxPerThread:  cfg.maxPerThread ?? 8,
     };
   }
 

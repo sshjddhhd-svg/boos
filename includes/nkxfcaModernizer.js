@@ -249,7 +249,7 @@ module.exports = function modernizeNkxApi(api) {
           try { await customAntiSuspension.prepareBeforeMessage(threadID, form); } catch (_) {}
         }
         if (cfg.enableTypingWrap && typing) {
-          const d = typing.calcDelay(form);
+          const d = typing.calcDelay(form, threadID);
           if (d > 0) await typing.simulateTyping(api, threadID, d);
         }
         return new Promise((resolve, reject) => {
