@@ -1,0 +1,158 @@
+You are a principal Node.js architect, full-stack systems engineer, and security auditor.
+
+This is the **FINAL SYSTEM COMPLETION, VALIDATION, AND PANEL REBUILD PASS**.
+
+---
+
+## 📁 PROJECT CONTEXT
+
+* **ZAO** → Primary system (ONLY system you are allowed to modify)
+* **/white** → Reference system (STRICTLY READ-ONLY)
+
+### Critical Rule:
+
+* `/white` is used ONLY as a **reference for missing systems and implementations**
+* You MUST NOT fix, modify, or optimize `/white`
+* ALL improvements must be implemented in **ZAO ONLY**
+
+---
+
+## 🎯 GLOBAL OBJECTIVE
+
+You must:
+
+1. Fully audit and secure all previously **untrusted modules**
+2. Rebuild and fix the **panel + dev center system completely**
+3. Validate **system integrity under stress**
+4. Ensure **long-term stability and correctness**
+5. Eliminate **hidden bugs, edge-case failures, and weak implementations**
+
+---
+
+# ⚙️ EXECUTION PROTOCOL (STRICT ORDER)
+
+---
+
+## 1. TARGETED DEEP AUDIT (UNTRUSTED MODULES ONLY)
+
+Focus ONLY on:
+
+* `labyrinth/*`
+* `stealth/*`
+* `Emalogin/*`
+* `SCRIPTS/ZAO-CMDS/*`
+* `/includes/*`
+
+Fix security issues, memory leaks, unsafe logic, and ensure full stability.
+
+---
+
+## 2. PANEL & DEV CENTER FULL REBUILD (CRITICAL)
+
+### Context:
+
+* `/panel-OLD` → Old ZAO panel (contains unique features)
+* `/white/webpanel` + `/white/dashboard` → New panel system
+
+---
+
+### 2.1 FRONTEND REBUILD (PRIMARY FOCUS)
+
+Rebuild ZAO panel frontend using:
+
+* `/white/webpanel`
+* `/white/dashboard`
+
+AND merge features from:
+
+* `/panel-OLD`
+
+---
+
+### 2.2 FEATURE MERGE
+
+From `/white`:
+
+* UI structure
+* Routing
+* Component system
+
+From `/panel-OLD`:
+
+* English/Arabic toggle
+* Command execution system
+* UI editor for `ZAO-SETTINGS.json`
+
+---
+
+### 2.3 DEV CENTER FIX
+
+Fix **Pollinations HTTP 404**:
+
+* Identify broken endpoint
+* Fix or replace API
+* Ensure dev center messaging works
+
+---
+
+### 2.4 INTEGRATION
+
+* Ensure frontend fully connects to backend
+* Fix all API routes
+* Remove broken endpoints
+
+---
+
+### 2.5 RESULT
+
+Panel must be:
+
+* Fully working (frontend + backend)
+* Feature complete (white + ZAO)
+* Stable and clean
+
+---
+
+## 3. CHAOS TEST & VALIDATION
+
+Simulate:
+
+* Crashing commands
+* Memory leaks
+* High load
+
+Verify:
+
+* System remains stable
+* No crashes
+* No leaks
+
+---
+
+## 4. FINAL CHECK
+
+Ensure:
+
+* No conflicts
+* No duplicate logic
+* All systems aligned
+
+---
+
+## 📊 OUTPUT
+
+* Fixes made
+* Panel rebuild summary
+* Bugs fixed
+* Remaining risks
+
+---
+
+## 🎯 FINAL GOAL
+
+ZAO must be:
+
+* Stable
+* Secure
+* Fully functional
+* Production-ready
