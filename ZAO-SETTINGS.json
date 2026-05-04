@@ -483,9 +483,9 @@
         "enable": false
     },
     "antiSuspension": {
-        "enable": false
+        "enable": true
     },
     "accountRotation": {
-        "enable": false
+        "enable": true
     }
 }
