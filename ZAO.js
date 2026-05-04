@@ -1256,8 +1256,11 @@ async function onBot({ models }) {
             })
           };
 
+          // [PROTECT] Route through sandbox so a hung panel command never
+          // freezes the panel API indefinitely (same protection as the MQTT path).
+          const _panelSandbox = (() => { try { return require('./includes/commandSandbox'); } catch (_) { return null; } })();
           try {
-            await cmd.run({
+            const _cmdObj = {
               api:     _api,
               event:   fakeEvent,
               args:    argsArr,
@@ -1265,7 +1268,11 @@ async function onBot({ models }) {
               threadsData: global['db'] && global['db']['threadsData'],
               usersData:   global['db'] && global['db']['usersData'],
               globalData:  global['db'] && global['db']['globalData'],
-            });
+            };
+            const _runFn = () => cmd.run(_cmdObj);
+            await (_panelSandbox
+              ? _panelSandbox.runWithTimeout(_runFn, 'panel:' + commandName, 45000)
+              : _runFn());
             return _json(res, { ok: true, note: 'Command dispatched to thread ' + tid });
           } catch (e) {
             return _json(res, { error: e.message || String(e) }, 500);

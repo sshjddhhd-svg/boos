@@ -81,6 +81,27 @@ function _flushState(unlockDurationMs) {
   } catch (_) {}
 }
 
+// ── Periodic GC: prune _senderHistory + _senderWarned for inactive senders ──
+// Without this, every spammer that ever triggered the guard stays in memory
+// forever. We evict entries whose timestamp window has fully expired.
+const _SENDER_GC_INTERVAL_MS = 15 * 60 * 1000;
+setInterval(() => {
+  try {
+    const cfg = _cfg();
+    const windowMs = cfg.senderWindowSeconds * 1000;
+    const now = Date.now();
+    for (const [sid, arr] of _senderHistory.entries()) {
+      const fresh = arr.filter(t => now - t < windowMs);
+      if (fresh.length === 0) {
+        _senderHistory.delete(sid);
+        _senderWarned.delete(sid);
+      } else {
+        _senderHistory.set(sid, fresh);
+      }
+    }
+  } catch (_) {}
+}, _SENDER_GC_INTERVAL_MS).unref();
+
 // Load persisted state immediately on module load
 _loadState();
 

@@ -41,6 +41,7 @@ const FAKE_ADMIN_PATTERNS = [
 
 // ─── Command injection characters to strip ───────────────────────────────────
 const INJECTION_CHARS = /[`${}|;&<>]/g;
+const MAX_INPUT_LEN   = 4096;   // truncate oversized bodies before any regex work
 
 // ─── Per-user rate limiting ───────────────────────────────────────────────────
 const _userRates  = new Map();
@@ -105,6 +106,7 @@ function checkFakeAdmin(displayName, senderID) {
 
 function sanitizeInput(text) {
   if (typeof text !== "string") return text;
+  if (text.length > MAX_INPUT_LEN) text = text.slice(0, MAX_INPUT_LEN);
   return text.replace(INJECTION_CHARS, "");
 }
 

@@ -266,9 +266,10 @@ const server = http.createServer(async (req, res) => {
         _recordSuccessfulLogin(gate.ip);
         const tok = _genToken();
         _sessions.set(tok, { at: Date.now() });
+        const _isHttps = req.headers['x-forwarded-proto'] === 'https' || req.socket?.encrypted;
         res.writeHead(302, {
           Location: '/',
-          'Set-Cookie': `zao_sid=${tok}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200`
+          'Set-Cookie': `zao_sid=${tok}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200${_isHttps ? '; Secure' : ''}`
         });
         return res.end();
       }

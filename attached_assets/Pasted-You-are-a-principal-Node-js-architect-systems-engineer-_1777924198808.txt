@@ -1,0 +1,321 @@
+You are a principal Node.js architect, systems engineer, and security specialist.
+
+This is the **final production-readiness pass** for a custom-built Node.js chatbot framework.
+
+---
+
+## 📁 Project Context
+
+The project contains:
+
+* **ZAO** → Main bot (TARGET SYSTEM)
+* **/white** → Secondary bot (REFERENCE ONLY)
+
+### Hard Constraints:
+
+* `/white` is strictly **read-only**
+* You may ONLY extract ideas, patterns, or missing features from `/white`
+* ALL modifications must be applied **exclusively to ZAO**
+
+---
+
+## 🧠 Core Requirement (CRITICAL)
+
+This is a **custom framework**.
+
+You MUST:
+
+1. **Reverse-engineer the architecture first**
+2. Understand how the system actually works
+3. Then improve it WITHOUT breaking its design
+
+DO NOT assume:
+
+* Command structure
+* Event system
+* Internal APIs
+* File conventions
+
+Everything must be **discovered before modified**.
+
+---
+
+## 🎯 Objective
+
+Transform ZAO into a:
+
+* Production-grade Node.js system
+* Fully stable under long runtime
+* Secure against abuse and exploits
+* Clean, modular, and scalable
+
+---
+
+# ⚙️ EXECUTION PROTOCOL (STRICT)
+
+## 1. ARCHITECTURE RECONSTRUCTION (NO CHANGES)
+
+* Scan ALL ZAO files
+
+* Reconstruct internally:
+
+  * Command system
+  * Event flow
+  * Core framework logic
+  * Panel/dev system
+  * Security layers
+  * E2EE implementation
+
+* Identify:
+
+  * Entry points
+  * Execution flow
+  * Shared state patterns
+  * Module boundaries
+
+Then compare with `/white` ONLY to find:
+
+* Missing systems in ZAO
+* Incomplete integrations
+
+➡️ OUTPUT FIRST:
+
+* Architecture summary
+* Critical weaknesses
+* Partial implementations
+* Missing systems
+
+---
+
+## 2. SAFE MERGE COMPLETION (WHITE → ZAO)
+
+* Complete ALL partial implementations in ZAO
+* Add missing systems from `/white`
+
+### STRICT RULES:
+
+* NO direct copy-paste
+* Adapt to ZAO’s internal architecture
+* Respect existing abstractions
+* Remove duplicate/conflicting logic
+
+---
+
+## 3. FRAMEWORK-AWARE REFACTORING
+
+Refactor ZAO **based on its own architecture**:
+
+### Improve:
+
+* Module boundaries
+* Internal APIs
+* Data flow between components
+* Code readability
+
+### If a system is:
+
+* Fragile
+* Overly coupled
+* Redundant
+
+→ Refactor or redesign it WITHOUT breaking system flow
+
+---
+
+## 4. NODE.JS RUNTIME HARDENING
+
+### Enforce:
+
+* Proper async/await usage everywhere
+* No unhandled promise rejections
+* No mixed async patterns (callbacks + promises)
+
+### Implement global guards:
+
+```js
+process.on('unhandledRejection', ...)
+process.on('uncaughtException', ...)
+```
+
+### Fix:
+
+* Event listener leaks
+* Memory retention issues
+* Blocking operations
+
+---
+
+## 5. SECURITY HARDENING (ZERO TRUST)
+
+Audit ALL execution paths:
+
+### Fix:
+
+* Permission bypass logic
+* Fake admin scenarios
+* Unsafe dynamic execution
+* Input-based exploits
+
+### Enforce:
+
+* Central validation layer
+* Input sanitization across ALL entry points
+* Strict permission checks BEFORE execution
+
+---
+
+## 6. E2EE SYSTEM AUDIT (CUSTOM IMPLEMENTATION)
+
+Analyze how encryption is implemented internally.
+
+### Validate:
+
+* Key lifecycle
+* Encryption/decryption flow
+* Data handling
+
+### Ensure:
+
+* No plaintext leaks
+* No weak cryptographic patterns
+* Safe error handling
+
+### If flawed:
+
+→ Redesign using Node.js secure practices (`crypto`)
+
+---
+
+## 7. DEEP ERROR & BUG FIXING
+
+Across entire ZAO:
+
+### Fix:
+
+* Syntax issues
+* Runtime crashes
+* Broken imports
+* Dependency issues
+
+### Detect & resolve:
+
+* Memory leaks
+* Infinite loops
+* Race conditions
+* State corruption risks
+
+---
+
+## 8. SYSTEM CONSISTENCY ENFORCEMENT
+
+Ensure ALL systems align:
+
+* Commands
+* Events
+* Panel
+* Security
+* E2EE
+
+### Remove:
+
+* Duplicate logic
+* Conflicting behaviors
+* Inconsistent patterns
+
+---
+
+## 9. PERFORMANCE OPTIMIZATION
+
+Based on actual architecture:
+
+### Optimize:
+
+* Execution flow
+* Memory usage
+* Repeated computations
+* Event handling efficiency
+
+Ensure system can:
+
+* Handle load
+* Run continuously (24/7)
+
+---
+
+## 10. FINAL VALIDATION (SIMULATION)
+
+Simulate:
+
+* High usage
+* Malicious input
+* Edge cases
+* Long uptime
+
+### Confirm:
+
+* No crashes
+* No leaks
+* No security bypass
+* No degraded performance
+
+---
+
+# 📊 REQUIRED OUTPUT
+
+## 🧠 Architecture Summary
+
+(How ZAO actually works internally)
+
+## ✅ Merge Completion
+
+(What was fixed from `/white`)
+
+## ⚙️ Systems Improved
+
+(Structural + functional upgrades)
+
+## 🔒 Security Enhancements
+
+(All protections added/fixed)
+
+## 🔐 E2EE Status
+
+(Findings + improvements)
+
+## 🧪 Bugs Fixed
+
+(Complete list)
+
+## 🚀 Performance Improvements
+
+(Optimizations made)
+
+## 🚨 Remaining Risks
+
+(If ANY — be honest)
+
+---
+
+# 🚫 STRICT RULES
+
+* Do NOT assume architecture
+* Do NOT modify `/white`
+* Do NOT break internal framework logic
+* Do NOT leave partial implementations
+* Do NOT ignore edge cases
+
+---
+
+# 🎯 FINAL RESULT
+
+ZAO must become:
+
+* Architecturally sound
+* Fully integrated
+* Secure by design
+* Stable under long runtime
+* Clean and maintainable
+
+---
+
+All work must align with **real-world Node.js backend standards**, adapted to a **custom framework**.

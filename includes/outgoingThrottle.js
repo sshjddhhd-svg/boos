@@ -54,6 +54,17 @@ class OutgoingThrottle {
     this._global      = [];         // [timestamps]
     this._burstFires  = [];         // timestamps of global-limit fires
     this._coolingUntil = 0;
+
+    // Periodic GC: remove empty per-thread arrays so the Map doesn't grow
+    // unboundedly as the bot joins more and more groups over its lifetime.
+    const _gcTimer = setInterval(() => {
+      try {
+        for (const [tid, arr] of this._perThread.entries()) {
+          if (arr.length === 0) this._perThread.delete(tid);
+        }
+      } catch (_) {}
+    }, 20 * 60 * 1000);
+    if (_gcTimer && typeof _gcTimer.unref === 'function') _gcTimer.unref();
   }
 
   _pruneWindow(arr, windowMs) {

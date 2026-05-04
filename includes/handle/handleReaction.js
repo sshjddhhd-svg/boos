@@ -1,5 +1,7 @@
 module.exports = function ({ api, models, Users, Threads, Currencies, globalData, usersData, threadsData, message }) {
   const humanTyping = (() => { try { return require("../humanTyping"); } catch (_) { return null; } })();
+  const _sandbox    = (() => { try { return require("../commandSandbox");     } catch (_) { return null; } })();
+  const _errBudget  = (() => { try { return require("../commandErrorBudget"); } catch (_) { return null; } })();
 
   return function ({ event, message: _message }) {
     const message = _message;
@@ -66,16 +68,20 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
         handleReaction: indexOfMessage,
         getText: getText2
       };
-      const reactResult = handleNeedExec.handleReaction(Obj);
-      if (reactResult && typeof reactResult.catch === 'function') {
-        reactResult.catch(error => {
-          console.error(
-            '[handleReaction] Unhandled rejection in handleReaction:',
-            indexOfMessage?.name,
-            error?.message || error
-          );
-        });
-      }
+      // [PROTECT] Wrap in sandbox timeout so a hung handleReaction can never
+      // freeze the listener. Error budget tallies failures for repeat-offenders.
+      const _reactionLabel = 'react:' + (indexOfMessage.name || 'unknown');
+      const _runPromise = _sandbox
+        ? _sandbox.runWithTimeout(() => handleNeedExec.handleReaction(Obj), _reactionLabel)
+        : Promise.resolve().then(() => handleNeedExec.handleReaction(Obj));
+      _runPromise.catch(error => {
+        console.error(
+          '[handleReaction] Unhandled rejection in handleReaction:',
+          indexOfMessage?.name,
+          error?.message || error
+        );
+        try { if (_errBudget) _errBudget.record(indexOfMessage.name || 'unknown', error); } catch (_) {}
+      });
     } catch (error) {
       return api.sendMessage(global.getText('handleReaction', 'executeError', error), threadID, messageID);
     }
