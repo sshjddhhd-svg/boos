@@ -15,7 +15,9 @@ function loadBans() {
 function saveBans(data) {
   try {
     fs.ensureDirSync(path.dirname(BAN_FILE));
-    fs.writeFileSync(BAN_FILE, JSON.stringify(data, null, 2), "utf8");
+    const tmp = BAN_FILE + ".tmp";
+    fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
+    fs.renameSync(tmp, BAN_FILE);
   } catch (e) { console.error("[ban.js:save]", e.message); }
 }
 

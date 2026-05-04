@@ -30,6 +30,7 @@ const PERSIST_FILE = path.join(process.cwd(), 'data', 'err-budget-state.json');
 
 const errorTimes = new Map(); // commandName -> number[] (timestamps)
 const tripped    = new Map(); // commandName -> { untripAt, tripCount }
+const tripCounts = new Map(); // commandName -> total trip count (persists across untrip)
 const notifiedAt = new Map(); // commandName -> last notify ms
 
 // ── Persistence ──────────────────────────────────────────────────────────────
@@ -43,8 +44,12 @@ function _loadPersistedTrips() {
     const now  = Date.now();
     for (const [name, entry] of Object.entries(data)) {
       if (!entry || typeof entry.untripAt !== 'number') continue;
-      if (entry.untripAt <= now) continue; // already expired — skip
-      tripped.set(name, { untripAt: entry.untripAt, tripCount: entry.tripCount || 1 });
+      // Always restore the total trip count so graduated durations work after restart
+      if (typeof entry.tripCount === 'number' && entry.tripCount > 0) {
+        tripCounts.set(name, entry.tripCount);
+      }
+      if (entry.untripAt <= now) continue; // already expired — skip active trip
+      tripped.set(name, { untripAt: entry.untripAt });
     }
   } catch (_) {}
 }
@@ -54,8 +59,15 @@ function _persistTrips() {
     const dir = path.dirname(PERSIST_FILE);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     const out = {};
-    for (const [name, entry] of tripped.entries()) {
-      out[name] = entry;
+    // Merge all known names (active trips + total counts)
+    const allNames = new Set([...tripped.keys(), ...tripCounts.keys()]);
+    for (const name of allNames) {
+      const entry = tripped.get(name);
+      const tc    = tripCounts.get(name) || 0;
+      out[name] = {
+        untripAt:  entry ? entry.untripAt : 0,
+        tripCount: tc
+      };
     }
     const tmp = PERSIST_FILE + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(out, null, 2), 'utf-8');
@@ -134,13 +146,16 @@ function record(name, err) {
   const weighted = _weightedCount(arr);
 
   if (weighted >= THRESHOLD && !tripped.has(name)) {
-    const existing   = tripped.get(name);
-    const prevCount  = existing ? existing.tripCount : 0;
+    // Use tripCounts (separate from active trip map) so graduated durations
+    // correctly escalate across multiple trips — the old code always read
+    // tripped.get(name) which is always undefined inside this !tripped.has() guard.
+    const prevCount  = tripCounts.get(name) || 0;
     const newCount   = prevCount + 1;
+    tripCounts.set(name, newCount);
     const durMs      = _tripDuration(newCount);
     const untripAt   = now + durMs;
 
-    tripped.set(name, { untripAt, tripCount: newCount });
+    tripped.set(name, { untripAt });
     _persistTrips();
 
     const log = _logger();
@@ -148,7 +163,7 @@ function record(name, err) {
       log.log([
         { message: '[ ERR-BUDGET ]: ', color: ['red', 'cyan'] },
         { message:
-          `Command "${name}" tripped #${newCount} — weighted score ${weighted.toFixed(1)} ` +
+          `Command "${name}" tripped #${newCount} (graduated) — weighted score ${weighted.toFixed(1)} ` +
           `(threshold ${THRESHOLD}). Disabled for ${Math.round(durMs / 60000)} min until ` +
           `${new Date(untripAt).toLocaleTimeString()}.` +
           (err && err.message ? ` Last: ${String(err.message).slice(0, 180)}` : ''),
@@ -164,20 +179,19 @@ function isTripped(name) {
   const entry = tripped.get(name);
   if (!entry) return false;
   if (Date.now() >= entry.untripAt) {
-    // Keep tripCount so next trip uses graduated duration
-    const survived = { untripAt: 0, tripCount: entry.tripCount };
-    tripped.set(name, survived);
+    // Active trip is over — remove it but keep tripCounts for future graduated escalation
+    tripped.delete(name);
     errorTimes.delete(name);
     notifiedAt.delete(name);
     _persistTrips();
     const log = _logger();
     if (log) {
+      const tc = tripCounts.get(name) || 1;
       log.log([
         { message: '[ ERR-BUDGET ]: ', color: ['red', 'cyan'] },
-        { message: `Command "${name}" cooldown over — re-enabled (trip #${entry.tripCount} history retained).`, color: 'white' }
+        { message: `Command "${name}" cooldown over — re-enabled (trip #${tc} history retained for escalation).`, color: 'white' }
       ]);
     }
-    tripped.delete(name); // remove now that cooldown done
     return false;
   }
   return true;
@@ -187,10 +201,12 @@ function reset(name) {
   if (name) {
     errorTimes.delete(name);
     tripped.delete(name);
+    tripCounts.delete(name);
     notifiedAt.delete(name);
   } else {
     errorTimes.clear();
     tripped.clear();
+    tripCounts.clear();
     notifiedAt.clear();
   }
   _persistTrips();
@@ -199,16 +215,17 @@ function reset(name) {
 function getStatus() {
   const out = {};
   const now = Date.now();
-  const seen = new Set([...errorTimes.keys(), ...tripped.keys()]);
+  const seen = new Set([...errorTimes.keys(), ...tripped.keys(), ...tripCounts.keys()]);
   for (const n of seen) {
-    const arr = (errorTimes.get(n) || []).filter(t => now - t < WINDOW_MS);
+    const arr   = (errorTimes.get(n) || []).filter(t => now - t < WINDOW_MS);
     const entry = tripped.get(n);
+    const tc    = tripCounts.get(n) || 0;
     out[n] = {
       errorsInWindow:  arr.length,
       weightedScore:   +_weightedCount(arr).toFixed(2),
       tripped:         !!(entry && entry.untripAt > now),
-      tripCount:       entry ? entry.tripCount : 0,
-      untilAt:         (entry && entry.untripAt > now) ? entry.untilAt : null
+      tripCount:       tc,
+      untilAt:         (entry && entry.untripAt > now) ? entry.untripAt : null
     };
   }
   return out;

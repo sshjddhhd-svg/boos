@@ -11,6 +11,10 @@ const LIBERTY_PFX = "🔒E2EE:";
 
 module.exports.run = async function ({ api, event }) {
   try {
+    // Guard against the E2EE init race — if labyrinth hasn't finished
+    // initialising yet (global._e2eeReady=false) there is nothing we can do.
+    if (global._e2eeReady === false) return;
+
     const body     = event.body || "";
     const lab      = global._labyrinth || null;
     const threadID = event.threadID;

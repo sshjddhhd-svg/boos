@@ -370,20 +370,27 @@ async function onBot({ models }) {
 
   // ── Labyrinth E2EE — Signal Protocol (X3DH + Double Ratchet) ──────────
   // Boots AFTER login so the MQTT patch can hook into parseDelta.
+  // We set global._e2eeReady=false now and flip to true when init resolves,
+  // so any handler that needs E2EE can guard with that flag instead of
+  // assuming it's ready (which caused a race when handlers started first).
+  global._e2eeReady = false;
   try {
     const labyrinthBoot = require('./includes/labyrinth');
     labyrinthBoot.init(_api).then(() => {
+      global._e2eeReady = true;
       logger.log([
         { message: '[ LABYRINTH ]: ', color: ['red', 'cyan'] },
         { message: 'Signal-Protocol E2EE (X3DH + Double Ratchet) active ✓', color: 'white' }
       ]);
     }).catch(e => {
+      global._e2eeReady = false;
       logger.log([
         { message: '[ LABYRINTH ]: ', color: ['red', 'cyan'] },
         { message: `E2EE init error: ${e.message || e}`, color: 'white' }
       ]);
     });
   } catch (e) {
+    global._e2eeReady = false;
     logger.log([
       { message: '[ LABYRINTH ]: ', color: ['red', 'cyan'] },
       { message: `E2EE boot failed: ${e.message || e}`, color: 'white' }

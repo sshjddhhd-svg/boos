@@ -16,6 +16,7 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
   // [PROTECT] sandbox + per-command error budget
   const _sandbox    = (() => { try { return require("../commandSandbox");      } catch (_) { return null; } })();
   const _errBudget  = (() => { try { return require("../commandErrorBudget");  } catch (_) { return null; } })();
+  const _security   = (() => { try { return require("../securityMiddleware");  } catch (_) { return null; } })();
   
  return async function ({ event, message: _message }) {
     const message = _message;
@@ -42,6 +43,12 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
 
     // Drop messages with no text (attachments, stickers, etc.)
     if (!body || !body.trim()) return;
+
+    // ── [SECURITY] Sanitize input against command injection ───────────────
+    if (_security && typeof _security.sanitizeInput === 'function') {
+      body = _security.sanitizeInput(body);
+      if (!body || !body.trim()) return;
+    }
 
     const isDM = senderID === threadID;
 
@@ -135,6 +142,16 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
     if (!commandName) return;
     // Lowercase only for ASCII — preserve Arabic/non-Latin characters
     commandName = commandName.replace(/[a-zA-Z]/g, c => c.toLowerCase());
+
+    // ── [SECURITY] Fake-admin name detection ──────────────────────────────
+    // Log a warning if a non-admin user has a display name that impersonates
+    // admin roles (e.g. contains "admin", "owner", "مشرف", etc.).
+    if (_security && typeof _security.checkFakeAdmin === 'function') {
+      try {
+        const displayName = global.data?.userName?.get(senderID) || '';
+        if (displayName) _security.checkFakeAdmin(displayName, senderID);
+      } catch (_) {}
+    }
 
     // ── Auto-lock raid guard ────────────────────────────────
     // Tally non-admin command attempts in a rolling window. If the

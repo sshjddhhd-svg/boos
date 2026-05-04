@@ -2,7 +2,7 @@ const axios = require("axios");
 const fs    = require("fs");
 const path  = require("path");
 
-const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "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";
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || null;
 
 // ── Free OpenRouter models, ranked best-first.
 // The bot tries them in order and moves to the next one whenever it hits
@@ -681,6 +681,8 @@ async function askAI(history, senderID) {
 }
 
 module.exports.handleEvent = async function ({ api, event }) {
+  if (!OPENROUTER_API_KEY) return;
+
   const { threadID, messageID, senderID, body, messageReply } = event;
 
   if (!messageReply) return;
@@ -737,6 +739,14 @@ module.exports.handleEvent = async function ({ api, event }) {
 
 module.exports.run = async function ({ api, event, args }) {
   const { threadID, messageID, senderID } = event;
+
+  // Guard: OPENROUTER_API_KEY must be set via environment variable
+  if (!OPENROUTER_API_KEY) {
+    return api.sendMessage(
+      "⚠️ OPENROUTER_API_KEY is not configured. Set it via environment secrets to enable AI.",
+      threadID, messageID
+    );
+  }
 
   const userMsg = args.join(" ").trim();
 
