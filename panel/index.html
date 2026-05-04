@@ -321,6 +321,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <div class="nav-item" onclick="showPage('devhub')"><span class="ico">🤖</span> مركز الذكاء الاصطناعي</div>
     <div class="nav-item" onclick="showPage('fileexplorer')"><span class="ico">🗂️</span> مستكشف الملفات</div>
     <div class="nav-item" onclick="showPage('smartdeploy')"><span class="ico">🚀</span> Smart Deploy</div>
+    <div class="nav-item" onclick="showPage('keysettings')"><span class="ico">🔑</span> المفاتيح والرموز</div>
   </nav>
   <div class="sidebar-footer">
     <button onclick="botAction('restart')">🔄 إعادة تشغيل البوت</button>
@@ -829,6 +830,117 @@ tr:hover td{background:rgba(255,255,255,.02)}
       </div>
     </div>
 
+    <!-- ════════ KEY SETTINGS ════════ -->
+    <div class="page" id="page-keysettings">
+      <div class="page-header"><div class="page-title">🔑 المفاتيح والرموز</div><div class="page-sub">GitHub Token — OpenRouter API Key — إعدادات المستودع</div></div>
+
+      <!-- Info box -->
+      <div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.28);border-radius:12px;padding:14px 16px;margin-bottom:18px;font-size:.82rem;color:#fcd34d;line-height:1.8">
+        <strong>⚠️ ملاحظة أمان:</strong> القيم التي تدخلها هنا تُحفظ في ملف <code style="background:rgba(0,0,0,.3);padding:1px 5px;border-radius:4px">devcenter.config.json</code> محلياً.
+        للحماية القصوى، استخدم <strong>Replit Secrets</strong> بدلاً من ذلك: اسم المتغيرات هو <code style="background:rgba(0,0,0,.3);padding:1px 5px;border-radius:4px">GITHUB_TOKEN</code> و <code style="background:rgba(0,0,0,.3);padding:1px 5px;border-radius:4px">OPENROUTER_API_KEY</code>.
+        متغيرات البيئة تُعطى الأولوية تلقائياً على ما هو محفوظ في الملف.
+      </div>
+
+      <!-- GitHub -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🐙 GitHub</div>
+          <div id="githubTokenStatus"></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">GitHub Token (Personal Access Token)</label>
+            <input type="password" class="form-control" id="ks-githubToken" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="new-password"/>
+            <div class="form-hint">يُستخدم لدفع التحديثات ونسخ الكود عبر GitHub API — اتركه فارغاً للإبقاء على القيمة الحالية</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">GitHub Username</label>
+            <input type="text" class="form-control" id="ks-githubUser" placeholder="اسم المستخدم في GitHub"/>
+            <div class="form-hint">مثل: castrolmocro</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">اسم المستودع (Repo)</label>
+            <input type="text" class="form-control" id="ks-githubRepo" placeholder="username/repo-name"/>
+            <div class="form-hint">الصيغة: username/repo — مثل: castrolmocro/ZAO-BOT</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">الفرع (Branch)</label>
+            <input type="text" class="form-control" id="ks-githubBranch" placeholder="main"/>
+            <div class="form-hint">الفرع الافتراضي للعمل عليه</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- OpenRouter -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🤖 OpenRouter AI</div>
+          <div id="openrouterStatus"></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">OpenRouter API Key</label>
+            <input type="password" class="form-control" id="ks-openrouterKey" placeholder="sk-or-v1-xxxxxxxxxxxx" autocomplete="new-password"/>
+            <div class="form-hint">احصل على مفتاحك من <strong>openrouter.ai</strong> — يُستخدم في Dev Center و Code Gen — اتركه فارغاً للإبقاء على القيمة الحالية</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">النموذج الافتراضي (Model)</label>
+            <select class="form-control" id="ks-openrouterModel">
+              <option value="anthropic/claude-3.5-sonnet">Claude 3.5 Sonnet (موصى)</option>
+              <option value="anthropic/claude-3-haiku">Claude 3 Haiku (أسرع)</option>
+              <option value="openai/gpt-4o">GPT-4o</option>
+              <option value="openai/gpt-4o-mini">GPT-4o Mini (اقتصادي)</option>
+              <option value="openai/o1-mini">o1-mini</option>
+              <option value="google/gemini-pro-1.5">Gemini Pro 1.5</option>
+              <option value="meta-llama/llama-3.1-70b-instruct">LLaMA 3.1 70B</option>
+              <option value="mistralai/mistral-large">Mistral Large</option>
+            </select>
+          </div>
+        </div>
+        <div class="toggle-row">
+          <div><div class="toggle-label">Pipeline Mode</div><div class="toggle-sub">تحليل متعدد المراحل بدل رد واحد</div></div>
+          <label class="toggle"><input type="checkbox" id="ks-pipelineMode"/><span class="toggle-slider"></span></label>
+        </div>
+      </div>
+
+      <!-- Panel Password -->
+      <div class="card">
+        <div class="card-header"><div class="card-title">🔒 كلمة مرور اللوحة</div></div>
+        <div class="form-group">
+          <label class="form-label">كلمة المرور الحالية / الجديدة</label>
+          <input type="password" class="form-control" id="ks-panelPass" placeholder="zao2024 (الافتراضية)"/>
+          <div class="form-hint">الافتراضية: <code>zao2024</code> — غيّرها عبر متغير البيئة <code>PANEL_PASSWORD</code> في Replit Secrets</div>
+        </div>
+        <div style="background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.25);border-radius:9px;padding:12px;font-size:.8rem;color:#93c5fd;line-height:1.8">
+          <strong>🔵 لتغيير كلمة مرور اللوحة بشكل دائم:</strong><br>
+          اذهب إلى <strong>Secrets</strong> في Replit ← أضف متغيراً باسم <code>PANEL_PASSWORD</code> بالقيمة الجديدة ← أعد تشغيل البوت.
+        </div>
+      </div>
+
+      <!-- Save row -->
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+        <button class="btn btn-primary" onclick="saveKeySettings()">💾 حفظ جميع الإعدادات</button>
+        <button class="btn btn-outline" onclick="loadKeySettings()">🔁 إعادة تحميل</button>
+      </div>
+      <div id="ksResult" style="font-size:.83rem;margin-top:6px"></div>
+
+      <!-- Env vars guide -->
+      <div class="card" style="margin-top:18px;border-color:rgba(16,185,129,.22)">
+        <div class="card-header"><div class="card-title" style="color:var(--green)">📋 متغيرات البيئة (Replit Secrets)</div></div>
+        <p style="font-size:.81rem;color:var(--text3);margin-bottom:12px">أضف هذه المتغيرات في قسم <strong>Secrets</strong> في Replit لأقصى حماية:</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>اسم المتغير</th><th>الاستخدام</th><th>الحالة</th></tr></thead>
+            <tbody id="envStatusTable">
+              <tr><td><code>GITHUB_TOKEN</code></td><td>GitHub API — دفع الكود والتحديثات</td><td><span class="badge badge-yellow" id="env-github">⏳ جاري الفحص</span></td></tr>
+              <tr><td><code>OPENROUTER_API_KEY</code></td><td>نماذج AI في Dev Center</td><td><span class="badge badge-yellow" id="env-openrouter">⏳ جاري الفحص</span></td></tr>
+              <tr><td><code>PANEL_PASSWORD</code></td><td>كلمة مرور لوحة التحكم</td><td><span class="badge badge-yellow" id="env-panelpass">⏳ جاري الفحص</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
   </div><!-- end .content -->
 </div><!-- end #main -->
 
@@ -853,6 +965,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <div class="mbn-item" onclick="showPage('fileexplorer')"><div class="mbn-icon">🗂️</div><div class="mbn-label">ملفات</div></div>
     <div class="mbn-item" onclick="showPage('smartdeploy')"><div class="mbn-icon">🚀</div><div class="mbn-label">Deploy</div></div>
     <div class="mbn-item" onclick="showPage('cmdexec')"><div class="mbn-icon">⚡</div><div class="mbn-label">منفذ</div></div>
+    <div class="mbn-item" onclick="showPage('keysettings')"><div class="mbn-icon">🔑</div><div class="mbn-label">مفاتيح</div></div>
   </div>
 </nav>
 
@@ -883,7 +996,8 @@ const PAGE_TITLES = {
   account:'🔐 الحساب والكوكيز', config:'⚙️ الإعدادات', uisettings:'🎛️ إعدادات تفصيلية',
   commands:'🧩 الأوامر', send:'📨 إرسال رسالة', groups:'👥 المجموعات', cmdexec:'⚡ منفذ الأوامر',
   security:'🛡️ منظومة الأمان', stealth:'🕵️ Stealth Engine V2', jsonconfig:'📝 محرر JSON',
-  devhub:'🤖 مركز الذكاء الاصطناعي', fileexplorer:'🗂️ مستكشف الملفات', smartdeploy:'🚀 Smart Deploy'
+  devhub:'🤖 مركز الذكاء الاصطناعي', fileexplorer:'🗂️ مستكشف الملفات', smartdeploy:'🚀 Smart Deploy',
+  keysettings:'🔑 المفاتيح والرموز'
 };
 
 // ══════════════════════════════════
@@ -960,6 +1074,7 @@ function onPageEnter(page) {
   else if (page === 'fileexplorer') loadFileTree();
   else if (page === 'smartdeploy') loadSnapshots();
   else if (page === 'cmdexec') loadCmdExecList();
+  else if (page === 'keysettings') loadKeySettings();
 }
 
 // ══════════════════════════════════
@@ -1759,6 +1874,105 @@ async function restoreSnapshot(id) {
   const r = await api('/api/devhub/smart-deploy/restore', { id });
   hideLoad();
   toast(r?.ok ? '✅ تم الاستعادة بنجاح' : '❌ فشل: ' + (r?.error||''), r?.ok?'success':'error');
+}
+
+// ══════════════════════════════════
+//  KEY SETTINGS
+// ══════════════════════════════════
+async function loadKeySettings() {
+  const d = await api('/api/devcenter/config');
+  if (!d) return;
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+  const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
+
+  // Fill non-secret fields
+  if (d.githubRepo) {
+    const parts = d.githubRepo.split('/');
+    if (parts.length === 2) {
+      setVal('ks-githubUser', parts[0]);
+      setVal('ks-githubRepo', d.githubRepo);
+    } else {
+      setVal('ks-githubRepo', d.githubRepo);
+    }
+  }
+  setVal('ks-githubBranch', d.githubBranch || 'main');
+  setVal('ks-openrouterModel', d.openrouterModel);
+  setChk('ks-pipelineMode', d.pipelineMode);
+
+  // Status badges
+  const ghEl = document.getElementById('githubTokenStatus');
+  if (ghEl) ghEl.innerHTML = d.githubTokenSet
+    ? '<span class="badge badge-green">✅ مُعيَّن</span>'
+    : '<span class="badge badge-red">❌ غير مُعيَّن</span>';
+  const orEl = document.getElementById('openrouterStatus');
+  if (orEl) orEl.innerHTML = d.openrouterApiKeySet
+    ? '<span class="badge badge-green">✅ مُعيَّن</span>'
+    : '<span class="badge badge-red">❌ غير مُعيَّن</span>';
+
+  // Env var table
+  checkEnvStatus();
+}
+
+async function checkEnvStatus() {
+  const d = await api('/api/devcenter/config');
+  if (!d) return;
+  const set = (id, ok) => {
+    const el = document.getElementById(id);
+    if (el) el.outerHTML = `<span class="badge ${ok?'badge-green':'badge-red'}" id="${id}">${ok?'✅ مُعيَّن':'❌ مفقود'}</span>`;
+  };
+  set('env-github', d.githubTokenSet);
+  set('env-openrouter', d.openrouterApiKeySet);
+  // Panel password — always shows as set (server default if not env)
+  const ppEl = document.getElementById('env-panelpass');
+  if (ppEl) ppEl.outerHTML = '<span class="badge badge-yellow" id="env-panelpass">⚠️ الافتراضية</span>';
+}
+
+async function saveKeySettings() {
+  const get = id => document.getElementById(id)?.value?.trim() || '';
+  const getChk = id => document.getElementById(id)?.checked;
+
+  const githubUser = get('ks-githubUser');
+  const githubRepo = get('ks-githubRepo');
+  const githubBranch = get('ks-githubBranch') || 'main';
+  const githubToken = get('ks-githubToken');
+  const openrouterKey = get('ks-openrouterKey');
+  const openrouterModel = get('ks-openrouterModel');
+  const pipelineMode = getChk('ks-pipelineMode');
+
+  // Build repo path: if user typed username/repo keep as is, else combine
+  let repoPath = githubRepo;
+  if (githubUser && githubRepo && !githubRepo.includes('/')) {
+    repoPath = `${githubUser}/${githubRepo}`;
+  } else if (githubUser && !githubRepo) {
+    toast('أدخل اسم المستودع', 'error'); return;
+  }
+
+  const body = {
+    githubRepo: repoPath || undefined,
+    githubBranch: githubBranch,
+    openrouterModel: openrouterModel,
+    pipelineMode: pipelineMode
+  };
+  if (githubToken) body.githubToken = githubToken;
+  if (openrouterKey) body.openrouterApiKey = openrouterKey;
+
+  showLoad();
+  const r = await api('/api/devcenter/config', body);
+  hideLoad();
+
+  const rEl = document.getElementById('ksResult');
+  if (r?.ok || r?.openrouterModel !== undefined) {
+    toast('✅ تم حفظ الإعدادات بنجاح', 'success');
+    rEl.innerHTML = '<span class="badge badge-green">✅ تم الحفظ — أعد تشغيل البوت لتطبيق التغييرات</span>';
+    // Clear token fields for security
+    document.getElementById('ks-githubToken').value = '';
+    document.getElementById('ks-openrouterKey').value = '';
+    // Reload status
+    setTimeout(loadKeySettings, 600);
+  } else {
+    toast('❌ ' + (r?.error || 'فشل الحفظ'), 'error');
+    rEl.innerHTML = `<span class="badge badge-red">❌ ${escHtml(r?.error || 'فشل')}</span>`;
+  }
 }
 
 // ══════════════════════════════════
